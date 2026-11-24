@@ -145,7 +145,7 @@ public class RelativePlacementPlanner {
 
     private static FurnitureItem probe(FurnitureItem template, String id, double x, double z, double rotation) {
         return new FurnitureItem(id, template.catalogId(), template.name(), template.category(), x, z, rotation,
-                template.color(), template.size());
+                template.color(), template.locked(), template.variantId(), template.size());
     }
 
     private static double round(double value) {

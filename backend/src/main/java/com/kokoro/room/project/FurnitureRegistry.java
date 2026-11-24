@@ -31,6 +31,7 @@ public class FurnitureRegistry {
         metadata = catalog.path("source");
         JsonNode sources = resource("furniture-source-assets.json");
         for (JsonNode item : catalog.path("items")) {
+            if (!item.has("modelUrl") && !item.has("provenance")) continue;
             JsonNode provenance = item.path("provenance");
             if (!hasKnownOrigin(item, sources)
                     || !"example".equals(provenance.path("dimensionKind").asString())

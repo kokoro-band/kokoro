@@ -107,6 +107,12 @@ public class RoomModelValidator {
                         add(errors, path, "방 이름은 1~80자여야 합니다.");
                         continue;
                     }
+                    if (label.finish() != null) {
+                        if (!FinishCatalog.supports(label.finish().floor(), "floor"))
+                            add(errors, path + ".finish.floor", "등록된 바닥 마감재를 선택해 주세요.");
+                        if (!FinishCatalog.supports(label.finish().wall(), "wall"))
+                            add(errors, path + ".finish.wall", "등록된 벽 마감재를 선택해 주세요.");
+                    }
                     if (polygon(label.polygon(), bounds, path + ".polygon", errors) && outlineValid) {
                         Area outside = new Area(shape(label.polygon()));
                         outside.subtract(new Area(shape(room.outline())));

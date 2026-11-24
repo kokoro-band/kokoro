@@ -85,7 +85,14 @@ public final class ProjectModels {
             @NotNull Double top
     ) {}
 
-    public record RoomLabel(String name, List<Point> polygon) {}
+    public record RoomLabel(
+            String name,
+            List<Point> polygon,
+            @JsonInclude(JsonInclude.Include.NON_NULL) RoomFinish finish
+    ) {}
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record RoomFinish(String floor, String wall) {}
 
     public record RoomSource(double areaPyeong, int roomCount, String preset) {}
 
@@ -119,20 +126,35 @@ public final class ProjectModels {
             @NotNull Double z,
             @NotNull Double rotation,
             @NotBlank String color,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Boolean locked,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String variantId,
             @JsonInclude(JsonInclude.Include.NON_NULL) FurnitureSize size
     ) {
-        /** Catalog furniture takes its footprint from the catalog and carries no size. */
-        public FurnitureItem(String id, String catalogId, String name, String category,
-                             Double x, Double z, Double rotation, String color) {
-            this(id, catalogId, name, category, x, z, rotation, color, null);
+        public FurnitureItem(String id, String catalogId, String name, String category, Double x, Double z,
+                             Double rotation, String color) {
+            this(id, catalogId, name, category, x, z, rotation, color, null, null, null);
+        }
+
+        public FurnitureItem(String id, String catalogId, String name, String category, Double x, Double z,
+                             Double rotation, String color, Boolean locked) {
+            this(id, catalogId, name, category, x, z, rotation, color, locked, null, null);
+        }
+
+        public FurnitureItem(String id, String catalogId, String name, String category, Double x, Double z,
+                             Double rotation, String color, FurnitureSize size) {
+            this(id, catalogId, name, category, x, z, rotation, color, null, null, size);
+        }
+
+        public boolean lockEnabled() {
+            return Boolean.TRUE.equals(locked);
         }
 
         public FurnitureItem moved(double x, double z) {
-            return new FurnitureItem(id, catalogId, name, category, x, z, rotation, color, size);
+            return new FurnitureItem(id, catalogId, name, category, x, z, rotation, color, locked, variantId, size);
         }
 
         public FurnitureItem rotated(double rotation) {
-            return new FurnitureItem(id, catalogId, name, category, x, z, rotation, color, size);
+            return new FurnitureItem(id, catalogId, name, category, x, z, rotation, color, locked, variantId, size);
         }
     }
 
@@ -140,6 +162,20 @@ public final class ProjectModels {
     public record FurnitureSize(Double width, Double depth, Double height) {
         public static final String CATALOG_ID = "custom-box";
     }
+
+    /**
+     * One storey. The first entry names the floor stored in {@link RenovationProject#room()} and
+     * {@link RenovationProject#furniture()}, so it has no room or furniture of its own.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record ProjectFloor(
+            String id,
+            String name,
+            Double elevation,
+            Double height,
+            @Valid RoomModel room,
+            List<@NotNull @Valid FurnitureItem> furniture
+    ) {}
 
     public record RenovationProject(
             String id,
@@ -151,27 +187,56 @@ public final class ProjectModels {
             FloorPlan floorPlan,
             List<FurnitureItem> furniture,
             Instant updatedAt,
-            long revision
+            long revision,
+            @JsonInclude(JsonInclude.Include.NON_NULL) List<ProjectFloor> floors
+    ) {
+        public RenovationProject(String id, String ownerId, String name, String roomType, Dimensions dimensions,
+                                 RoomModel room, FloorPlan floorPlan, List<FurnitureItem> furniture,
+                                 Instant updatedAt, long revision) {
+            this(id, ownerId, name, roomType, dimensions, room, floorPlan, furniture, updatedAt, revision, null);
+        }
+    }
+
+    public record SaveFloorsRequest(
+            @Valid RoomModel room,
+            @NotNull List<@NotNull @Valid FurnitureItem> furniture,
+            @NotNull List<@NotNull @Valid ProjectFloor> floors,
+            @PositiveOrZero Long expectedRevision
     ) {}
 
-    public record SaveRoomRequest(@NotNull @Valid RoomModel room, @PositiveOrZero Long expectedRevision) {}
+    public record SaveRoomRequest(
+            @NotNull @Valid RoomModel room,
+            @PositiveOrZero Long expectedRevision,
+            List<@NotNull @Valid FurnitureItem> furniture
+    ) {}
 
+    /** {@code room}, {@code furniture} and {@code floors} are optional so a filled project is created in one revision. */
     public record CreateProjectRequest(
             @NotBlank String name,
             @NotBlank String roomType,
-            @NotNull @Valid Dimensions dimensions
+            @NotNull @Valid Dimensions dimensions,
+            @Valid RoomModel room,
+            List<@NotNull @Valid FurnitureItem> furniture,
+            List<@NotNull @Valid ProjectFloor> floors
     ) {}
+
+    public record RenameProjectRequest(@NotBlank String name, @PositiveOrZero Long expectedRevision) {}
+
+    public record DuplicateProjectRequest(String name) {}
 
     public record SaveLayoutRequest(@NotNull List<@Valid FurnitureItem> furniture, @PositiveOrZero Long expectedRevision) {}
 
-    public record ChatCommandRequest(@NotBlank String message, String furnitureId, @PositiveOrZero Long expectedRevision) {}
+    /** {@code floorId} picks the floor to change; null means the first floor. */
+    public record ChatCommandRequest(@NotBlank String message, String furnitureId, @PositiveOrZero Long expectedRevision,
+                                     String floorId) {}
 
     public record ConfirmCommandRequest(@NotBlank String proposalId) {}
 
     /** {@code selections} maps a 0-based intent index to the furnitureId the user picked among candidates. */
     public record LayoutIntentRequest(@NotNull tools.jackson.databind.JsonNode intent,
                                       java.util.Map<String, String> selections,
-                                      @PositiveOrZero Long expectedRevision) {}
+                                      @PositiveOrZero Long expectedRevision,
+                                      String floorId) {}
 
     public enum LayoutActionType { ADD, MOVE, ROTATE, REMOVE, CLEAR }
 
@@ -196,7 +261,8 @@ public final class ProjectModels {
             List<LayoutCommand> commands,
             Instant createdAt,
             Instant expiresAt,
-            Instant consumedAt
+            Instant consumedAt,
+            String floorId
     ) {}
 
     public record ChatCommandResponse(

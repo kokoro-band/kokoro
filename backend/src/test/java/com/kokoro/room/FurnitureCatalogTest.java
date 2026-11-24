@@ -62,7 +62,7 @@ class FurnitureCatalogTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("ID");
         for (String value : List.of("0", "-1", "null", "\"2\"")) {
-            for (String field : List.of("width", "depth")) {
+            for (String field : List.of("width", "depth", "height")) {
                 var changed = root.deepCopy();
                 ((ObjectNode) changed.path("items").get(0)).set(field, mapper.readTree(value));
                 assertThatThrownBy(() -> FurnitureCatalog.parse(changed.toString()))

@@ -1,6 +1,6 @@
 # Shared Web-Server Contracts
 
-The JSON files in this directory (`furniture-catalog.json`, `local-layout-intent.schema.json`, `fixtures/*.json`) are read directly by the frontend build and backend resources/tests. Both `frontend/` and `backend/` source builds require `docs/contracts/` at the repo root.
+The JSON files in this directory (`furniture-catalog.json`, `finish-catalog.json`, `local-layout-intent.schema.json`, `fixtures/*.json`) are read directly by the frontend build and backend resources/tests. Both `frontend/` and `backend/` source builds require `docs/contracts/` at the repo root.
 
 ## Room coordinate system (`RoomModel` v2)
 
@@ -24,6 +24,13 @@ blender -b --factory-startup -P tools/blender/furniture.py -- --output /tmp/koko
 Copy the GLBs and their `thumbnails/` directory into `frontend/public/models/`. For entries with `provenance.kind` set to `kokoro-blender`, update the shipped GLB's SHA-256 in the catalog. The original eight entries retain the source filenames and checksums from the Kenney kit. [Source and license](../../frontend/public/models/LICENSE.txt)
 
 The web tests read every GLB and thumbnail and check model dimensions, floor alignment and fallback behavior. The server tests compare the shipped Kokoro models with the catalog checksums. Run both suites after changing an asset. [Web model tests](../../frontend/src/features/studio/furniture-models.test.ts) and [server registry tests](../../backend/src/test/java/com/kokoro/room/FurnitureRegistryTest.java).
+
+## Projects, floors, and finishes
+
+- **Project list and copies:** `GET /projects` returns only the caller's projects, newest `updatedAt` first. `PATCH /projects/{id}` renames (optional `expectedRevision`, `409` when stale). `POST /projects/{id}/duplicate` returns `201` with a new id, revision `0`, an `EMPTY` floor plan, and the source's room, furniture, and floors. An omitted name appends ` 사본` and trims to 1024 UTF-16 units. Missing or foreign projects return `404`.
+- **Floors (`PUT /projects/{id}/floors`):** Saves every floor in one revision. The first entry describes `Project.room` and `Project.furniture` and must not carry its own. 1 to 20 floors with unique ids, non-blank names, and bounded `elevation`/`height`. Single-floor responses omit `floors`. `POST /layout/commands` and `/layout/intents` take an optional `floorId` (unknown ids return `400`); proposals store their floor, so `confirm` still takes only `proposalId`. All floors share one `revision`.
+- **Finishes:** Each `RoomModel.rooms[]` entry may carry `finish: { floor?, wall? }` with ids from `finish-catalog.json`. Missing means the default look.
+- **Furniture fields:** `locked: true` makes AI commands and intents reject changes to that item. `variantId` stores a catalog `variants[].id` color choice. Catalog entries may add optional `height`, `placement` (`floor`, `wall`, `ceiling`), `tags`, and `variants`.
 
 ## Manual vs AI placement validation
 

@@ -5,6 +5,7 @@ import com.kokoro.room.project.ProjectModels.Dimensions;
 import com.kokoro.room.project.ProjectModels.FloorPlan;
 import com.kokoro.room.project.ProjectModels.FurnitureItem;
 import com.kokoro.room.project.ProjectModels.FurnitureSize;
+import com.kokoro.room.project.ProjectModels.ProjectFloor;
 import com.kokoro.room.project.ProjectModels.RenovationProject;
 import com.kokoro.room.project.ProjectModels.RoomModel;
 import tools.jackson.databind.ObjectMapper;
@@ -46,7 +47,7 @@ public class JdbcProjectRepository implements ProjectRepository {
                        floor_plan_file_name, floor_plan_size, floor_plan_status,
                        floor_plan_progress, floor_plan_uploaded_at, floor_plan_job_id,
                        floor_plan_object_key, floor_plan_error_code, floor_plan_error_message,
-                       floor_plan_retryable, updated_at, revision
+                       floor_plan_retryable, updated_at, revision, floors
                   FROM projects ORDER BY updated_at DESC
                 """, (rs, rowNum) -> mapProject(rs))
                 .forEach(project -> projects.put(project.id(), project));
@@ -80,7 +81,7 @@ public class JdbcProjectRepository implements ProjectRepository {
                        floor_plan_file_name, floor_plan_size, floor_plan_status,
                        floor_plan_progress, floor_plan_uploaded_at, floor_plan_job_id,
                        floor_plan_object_key, floor_plan_error_code, floor_plan_error_message,
-                       floor_plan_retryable, updated_at, revision
+                       floor_plan_retryable, updated_at, revision, floors
                   FROM projects WHERE id = ?
                 """ + (lock ? " FOR UPDATE" : ""), (rs, rowNum) -> mapProject(rs), id);
         if (projects.isEmpty()) return Optional.empty();
@@ -123,16 +124,27 @@ public class JdbcProjectRepository implements ProjectRepository {
                     floor_plan_file_name, floor_plan_size, floor_plan_status,
                     floor_plan_progress, floor_plan_uploaded_at, floor_plan_job_id,
                     floor_plan_object_key, floor_plan_error_code, floor_plan_error_message,
-                    floor_plan_retryable, updated_at, revision
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    floor_plan_retryable, updated_at, revision, floors
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)
                 """, project.id(), project.ownerId(), project.name(), project.roomType(),
                 project.dimensions().width(), project.dimensions().depth(), project.dimensions().height(),
                 writeRoom(project.room()),
                 project.floorPlan().fileName(), project.floorPlan().size(), project.floorPlan().status().name(),
                 project.floorPlan().progress(), timestamp(project.floorPlan().uploadedAt()), project.floorPlan().jobId(),
                 project.floorPlan().objectKey(), project.floorPlan().errorCode(), project.floorPlan().errorMessage(),
-                project.floorPlan().retryable(), timestamp(project.updatedAt()), project.revision());
+                project.floorPlan().retryable(), timestamp(project.updatedAt()), project.revision(),
+                writeFloors(project.floors()));
         insertFurniture(project);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void rename(String id, String name, Instant updatedAt, long expectedRevision) {
+        int changed = jdbc.update("""
+                UPDATE projects SET name = ?, updated_at = ?, revision = revision + 1
+                 WHERE id = ? AND revision = ?
+                """, name, timestamp(updatedAt), id, expectedRevision);
+        requireUpdated(changed);
     }
 
     @Override
@@ -144,7 +156,7 @@ public class JdbcProjectRepository implements ProjectRepository {
                        floor_plan_file_name = ?, floor_plan_size = ?, floor_plan_status = ?,
                        floor_plan_progress = ?, floor_plan_uploaded_at = ?, floor_plan_job_id = ?,
                        floor_plan_object_key = ?, floor_plan_error_code = ?, floor_plan_error_message = ?,
-                       floor_plan_retryable = ?, updated_at = ?, revision = ?
+                       floor_plan_retryable = ?, updated_at = ?, revision = ?, floors = ?::jsonb
                  WHERE id = ? AND revision = ?
                 """, project.ownerId(), project.name(), project.roomType(),
                 project.dimensions().width(), project.dimensions().depth(), project.dimensions().height(),
@@ -152,10 +164,14 @@ public class JdbcProjectRepository implements ProjectRepository {
                 project.floorPlan().progress(), timestamp(project.floorPlan().uploadedAt()), project.floorPlan().jobId(),
                 project.floorPlan().objectKey(), project.floorPlan().errorCode(), project.floorPlan().errorMessage(),
                 project.floorPlan().retryable(), timestamp(project.updatedAt()), project.revision(),
-                project.id(), project.revision() - 1);
-        if (changed != 1) throw new ResponseStatusException(CONFLICT, "프로젝트가 변경되었습니다. 최신 상태를 불러와 주세요.");
+                writeFloors(project.floors()), project.id(), project.revision() - 1);
+        requireUpdated(changed);
         jdbc.update("DELETE FROM furniture_items WHERE project_id = ?", project.id());
         insertFurniture(project);
+    }
+
+    private static void requireUpdated(int changed) {
+        if (changed != 1) throw new ResponseStatusException(CONFLICT, "프로젝트가 변경되었습니다. 최신 상태를 불러와 주세요.");
     }
 
     @Override
@@ -165,12 +181,14 @@ public class JdbcProjectRepository implements ProjectRepository {
 
     private RenovationProject replaceFurniture(RenovationProject project) {
         List<FurnitureItem> furniture = jdbc.query("""
-                SELECT id, catalog_id, name, category, x, z, rotation, color, size_width, size_depth, size_height
+                SELECT id, catalog_id, name, category, x, z, rotation, color, locked, variant_id,
+                       size_width, size_depth, size_height
                   FROM furniture_items WHERE project_id = ? ORDER BY item_order, id
                 """, (rs, rowNum) -> new FurnitureItem(
                 rs.getString("id"), rs.getString("catalog_id"), rs.getString("name"),
                 rs.getString("category"), rs.getDouble("x"), rs.getDouble("z"),
-                rs.getDouble("rotation"), rs.getString("color"),
+                rs.getDouble("rotation"), rs.getString("color"), rs.getObject("locked", Boolean.class),
+                rs.getString("variant_id"),
                 rs.getObject("size_width") == null ? null : new FurnitureSize(rs.getDouble("size_width"),
                         rs.getDouble("size_depth"), rs.getDouble("size_height"))), project.id());
         project.furniture().clear();
@@ -184,10 +202,10 @@ public class JdbcProjectRepository implements ProjectRepository {
             jdbc.update("""
                     INSERT INTO furniture_items (
                         project_id, id, catalog_id, name, category, x, z, rotation, color, item_order,
-                        size_width, size_depth, size_height
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        locked, variant_id, size_width, size_depth, size_height
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, project.id(), item.id(), item.catalogId(), item.name(), item.category(),
-                    item.x(), item.z(), item.rotation(), item.color(), index,
+                    item.x(), item.z(), item.rotation(), item.color(), index, item.locked(), item.variantId(),
                     item.size() == null ? null : item.size().width(),
                     item.size() == null ? null : item.size().depth(),
                     item.size() == null ? null : item.size().height());
@@ -204,7 +222,18 @@ public class JdbcProjectRepository implements ProjectRepository {
                         instant(rs.getTimestamp("floor_plan_uploaded_at")), rs.getString("floor_plan_job_id"),
                         rs.getString("floor_plan_object_key"), rs.getString("floor_plan_error_code"),
                         rs.getString("floor_plan_error_message"), rs.getBoolean("floor_plan_retryable")),
-                new ArrayList<>(), instant(rs.getTimestamp("updated_at")), rs.getLong("revision"));
+                new ArrayList<>(), instant(rs.getTimestamp("updated_at")), rs.getLong("revision"),
+                readFloors(rs.getString("floors")));
+    }
+
+    private String writeFloors(List<ProjectFloor> floors) {
+        if (floors == null) return null;
+        return objectMapper.writeValueAsString(floors);
+    }
+
+    private List<ProjectFloor> readFloors(String json) {
+        if (json == null || json.isBlank()) return null;
+        return new ArrayList<>(List.of(objectMapper.readValue(json, ProjectFloor[].class)));
     }
 
     private String writeRoom(RoomModel room) {

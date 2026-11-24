@@ -13,7 +13,9 @@ export function createVrAim(
 ) {
   const surfaces: THREE.Mesh[] = []
   room.traverse((part) => {
-    if (part instanceof THREE.Mesh) surfaces.push(part)
+    // A floor finish lies just above the slab; aim at the slab beneath it.
+    if (part instanceof THREE.Mesh && part.userData.finishKind !== "floor")
+      surfaces.push(part)
   })
   const raycaster = new THREE.Raycaster()
   const hits: THREE.Intersection[] = []

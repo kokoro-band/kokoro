@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import type { ReactNode } from "react"
 import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
@@ -7,6 +8,7 @@ import App from "./App"
 import { sampleProject } from "./features/studio/data"
 import { makeFurniture } from "./features/studio/project-api"
 import type { Project } from "./features/studio/types"
+import { readActiveLocalProjectRaw } from "./features/studio/local-project-store"
 
 vi.hoisted(() => vi.stubEnv("VITE_API_MODE", "local"))
 const viewport = vi.hoisted(() => ({ mobile: false }))
@@ -14,11 +16,17 @@ vi.mock("./lib/use-media-query", () => ({
   useMediaQuery: () => viewport.mobile,
 }))
 vi.mock("./features/studio/components/SceneEditor", () => ({
-  SceneEditor: () => <div>WebGL 경계</div>,
+  SceneEditor: ({ trailingControls }: { trailingControls?: ReactNode }) => (
+    <div>
+      WebGL 경계
+      {trailingControls}
+    </div>
+  ),
 }))
 const cleanups: (() => void)[] = []
 afterEach(() => {
   cleanups.splice(0).forEach((cleanup) => cleanup())
+  history.replaceState(null, "", "/")
   localStorage.clear()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
@@ -34,6 +42,7 @@ async function setup(furniture = sampleProject.furniture) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
   const initial: Project = { ...structuredClone(sampleProject), furniture }
   localStorage.setItem("kokoro-remodel-project-v1", JSON.stringify(initial))
+  history.replaceState(null, "", `/#/project/${initial.id}`)
   const client = new QueryClient()
   const container = document.createElement("div")
   document.body.append(container)
@@ -83,8 +92,7 @@ async function setup(furniture = sampleProject.furniture) {
     await click("요청 보내기")
     return input
   }
-  const saved = (): Project =>
-    JSON.parse(localStorage.getItem("kokoro-remodel-project-v1")!)
+  const saved = (): Project => JSON.parse(readActiveLocalProjectRaw()!)
   return { initial, send, click, saved }
 }
 

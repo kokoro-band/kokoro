@@ -4,23 +4,26 @@ import { request } from "@/lib/http-client"
 import { sampleProject } from "./data"
 import { constrainFurniturePose } from "./furniture-motion"
 import { footprint, insideRoom, overlaps, wallBox } from "./placement-issues"
+import { localProjectKey } from "./local-project-store"
 import { parseStoredProject } from "./project-validation"
 import type { Project } from "./types"
 
-vi.mock("@/lib/http-client", () => ({
+vi.mock("@/lib/http-client", async (original) => ({
+  ...(await original<object>()),
   request: vi.fn(),
   UPLOAD_TIMEOUT_MS: 60_000,
 }))
-let saved: string | null = null
+const values = new Map<string, string>()
 beforeEach(() => {
   vi.resetModules()
   vi.clearAllMocks()
-  saved = null
+  values.clear()
   vi.stubGlobal("localStorage", {
-    getItem: () => saved,
-    setItem: (_key: string, value: string) => {
-      saved = value
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      values.set(key, value)
     },
+    removeItem: (key: string) => values.delete(key),
   })
 })
 afterEach(() => {
@@ -47,9 +50,10 @@ describe("fractional rotation persistence", () => {
       await local.saveProject(source)
       const restored = local.readSavedProjectWithRecovery().project
       expect(restored.furniture[0].rotation).toBe(rotation)
-      expect(parseStoredProject(JSON.parse(saved!)).furniture[0].rotation).toBe(
-        rotation
-      )
+      expect(
+        parseStoredProject(JSON.parse(values.get(localProjectKey(source.id))!))
+          .furniture[0].rotation
+      ).toBe(rotation)
 
       vi.resetModules()
       vi.stubEnv("VITE_API_MODE", "server")
@@ -98,7 +102,7 @@ describe.each(["local", "server"])("%s invalid rotation", (mode) => {
       } as unknown as Project
       await expect(saveProject(invalid)).rejects.toThrow()
       expect(request).not.toHaveBeenCalled()
-      expect(saved).toBeNull()
+      expect(values.size).toBe(0)
       expect(source.furniture[0].rotation).toBe(0)
     }
   )

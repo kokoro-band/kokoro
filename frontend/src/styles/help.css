@@ -1,0 +1,338 @@
+:root {
+  --layout-guide-toc: 13rem;
+  --layout-reading: 44rem;
+}
+
+.home-nav-footer {
+  margin-top: auto;
+  padding-top: var(--seed-dimension-x3);
+  border-top: 1px solid var(--line);
+}
+
+.home-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--seed-dimension-x1);
+  margin-left: auto;
+}
+
+.activity-bell {
+  position: relative;
+}
+
+.activity-menu {
+  width: min(22rem, calc(100vw - var(--seed-dimension-x8)));
+  max-height: min(28rem, 70vh);
+}
+
+.activity-item[data-unread="true"] {
+  background: var(--seed-color-bg-brand-weak);
+}
+
+.guide-search {
+  max-width: 28rem;
+}
+
+.guide-layout {
+  display: grid;
+  grid-template-columns: var(--layout-guide-toc) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--seed-dimension-x8);
+}
+
+.guide-toc {
+  position: sticky;
+  top: var(--seed-dimension-x6);
+  margin-inline-start: calc(-1 * var(--seed-dimension-x3));
+}
+
+.guide-toc ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seed-dimension-x0_5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guide-toc a {
+  display: block;
+  padding: var(--seed-dimension-x1_5) var(--seed-dimension-x3);
+  color: var(--seed-color-fg-neutral-muted);
+  text-decoration: none;
+  border-radius: var(--seed-radius-r2);
+}
+
+.guide-toc a > * {
+  color: inherit;
+}
+
+.guide-toc a:hover {
+  background: var(--seed-color-bg-transparent-pressed);
+}
+
+.guide-toc a[aria-current="location"] {
+  color: var(--seed-color-fg-neutral);
+  background: var(
+    --seed-color-bg-transparent-selected,
+    var(--seed-color-bg-neutral-weak)
+  );
+}
+
+.guide-sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seed-dimension-x10);
+  max-width: var(--layout-reading);
+  min-width: 0;
+}
+
+.guide-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seed-dimension-x4);
+  scroll-margin-top: calc(var(--layout-app-bar) + var(--seed-dimension-x4));
+  outline: none;
+}
+
+.guide-section:focus-visible {
+  outline: 2px solid var(--seed-color-stroke-brand-weak, var(--line));
+  outline-offset: var(--seed-dimension-x2);
+  border-radius: var(--seed-radius-r2);
+}
+
+.guide-section h2,
+.guide-section h3,
+.guide-section p,
+.updates-entry h2 {
+  margin: 0;
+  word-break: keep-all;
+}
+
+.guide-section-head,
+.guide-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seed-dimension-x2);
+}
+
+.guide-anchor {
+  color: inherit;
+  text-decoration: none;
+}
+
+.guide-anchor:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* flex 목록은 글머리 기호가 사라지므로 블록 목록으로 둡니다. */
+.guide-bullets {
+  margin: 0;
+  padding-left: var(--seed-dimension-x5);
+  word-break: keep-all;
+  list-style: disc;
+}
+
+.guide-bullets > li + li {
+  margin-top: var(--seed-dimension-x1_5);
+}
+
+.guide-bullets > li::marker {
+  color: var(--seed-color-fg-neutral-subtle);
+}
+
+.guide-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--seed-dimension-x2);
+}
+
+.guide-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  align-items: start;
+  gap: var(--seed-dimension-x6);
+}
+
+.guide-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--seed-dimension-x2);
+  padding-block: var(--seed-dimension-x8);
+}
+
+.guide-empty p {
+  margin: 0;
+}
+
+.updates-list {
+  display: flex;
+  flex-direction: column;
+  max-width: var(--layout-reading);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.updates-entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seed-dimension-x3);
+  padding-block: var(--seed-dimension-x6);
+  border-bottom: 1px solid var(--line);
+}
+
+.updates-list > li:first-child .updates-entry {
+  padding-top: 0;
+}
+
+.updates-entry-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--seed-dimension-x2);
+}
+
+.updates-tags {
+  display: flex;
+  gap: var(--seed-dimension-x1);
+}
+
+.settings-page {
+  max-width: 60rem;
+}
+
+.settings-panel {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--seed-dimension-x4);
+  padding-inline: var(--seed-dimension-x5);
+  background: var(--seed-color-bg-layer-default);
+  border: 1px solid var(--line);
+  border-radius: var(--seed-radius-r3);
+}
+
+.settings-panel[hidden] {
+  display: none;
+}
+
+.settings-section {
+  display: grid;
+  grid-template-columns: minmax(0, 16rem) minmax(0, 1fr);
+  gap: var(--seed-dimension-x3) var(--seed-dimension-x8);
+  padding-block: var(--seed-dimension-x5);
+}
+
+.settings-section + .settings-section {
+  border-top: 1px solid var(--line);
+}
+
+.settings-section-head,
+.settings-section-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seed-dimension-x1);
+  min-width: 0;
+}
+
+.settings-section-body {
+  gap: var(--seed-dimension-x3);
+  max-width: 32rem;
+}
+
+.settings-section h2,
+.settings-section p {
+  margin: 0;
+  word-break: keep-all;
+}
+
+.settings-inline-form {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--seed-dimension-x2);
+}
+
+.settings-inline-form > :first-child {
+  flex: 1;
+}
+
+.settings-choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seed-dimension-x3);
+}
+
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--seed-dimension-x2);
+}
+
+.settings-facts {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.settings-facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--seed-dimension-x1) var(--seed-dimension-x4);
+  padding-block: var(--seed-dimension-x2_5);
+}
+
+.settings-facts > div + div {
+  border-top: 1px solid var(--line);
+}
+
+.settings-facts > div:first-child {
+  padding-top: 0;
+}
+
+.settings-facts dd {
+  margin: 0;
+}
+
+@media (max-width: 820px) {
+  .guide-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--seed-dimension-x6);
+  }
+
+  .guide-toc {
+    position: static;
+    margin-inline-start: 0;
+  }
+
+  .guide-toc ul {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--seed-dimension-x1);
+  }
+
+  .guide-toc a {
+    padding: var(--seed-dimension-x1) var(--seed-dimension-x2_5);
+    background: var(--seed-color-bg-layer-default);
+    border: 1px solid var(--line);
+  }
+
+  .settings-section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-panel {
+    padding-inline: var(--seed-dimension-x4);
+  }
+}
+
+:root[data-reduce-motion] *,
+:root[data-reduce-motion] *::before,
+:root[data-reduce-motion] *::after {
+  scroll-behavior: auto !important;
+  transition-duration: 0s !important;
+  animation-duration: 0s !important;
+  animation-iteration-count: 1 !important;
+}

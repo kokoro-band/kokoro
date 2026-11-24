@@ -29,7 +29,8 @@ type Session = {
 export function useStructureDrag(
   active: boolean,
   state: StructureState,
-  commit: (state: StructureState) => void
+  commit: (state: StructureState) => void,
+  keepOrigin = false
 ) {
   const session = useRef<Session | null>(null)
   const [preview, setPreview] = useState<{
@@ -131,7 +132,11 @@ export function useStructureDrag(
     if (!current || current.pointerId !== event.pointerId) return
     move(event)
     if (JSON.stringify(current.next) !== JSON.stringify(current.initial)) {
-      commit({ ...current.next, draft: normalizeDraft(current.next.draft) })
+      commit(
+        keepOrigin
+          ? current.next
+          : { ...current.next, draft: normalizeDraft(current.next.draft) }
+      )
     }
     cancel()
   }

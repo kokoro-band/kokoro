@@ -9,6 +9,7 @@ import { useStudioController } from "../hooks/useStudioController"
 import { sampleProject } from "../data"
 import { placementIssues } from "../placement-issues"
 import type { Furniture, Point2, Project } from "../types"
+import { readActiveLocalProjectRaw } from "../local-project-store"
 
 // Only WebGL is replaced. The scene editor, controller and storage are real.
 const scene: { forward: { current: Point2 } | null } = { forward: null }
@@ -115,15 +116,14 @@ async function setup(
     })
   /** Chooses the chair in the placed-furniture list, as a keyboard user does. */
   async function choose() {
-    await click('[role="tab"]', "배치한 가구")
+    await click('[role="tab"]', "놓은 가구")
     const item = find<HTMLButtonElement>('[data-furniture-id="chair-01"]')
     item.focus()
     await act(async () => item.click())
     expect(item.getAttribute("aria-pressed")).toBe("true")
     return item
   }
-  const project = () =>
-    JSON.parse(localStorage.getItem("kokoro-remodel-project-v1")!) as Project
+  const project = () => JSON.parse(readActiveLocalProjectRaw()!) as Project
   const saved = () =>
     project().furniture.find((item) => item.id === "chair-01")!
   return { container, find, click, press, choose, project, saved, controller }
@@ -255,4 +255,29 @@ describe("keyboard furniture editing", () => {
     expect(ui.saved().x).toBeCloseTo(4.4, 9)
     expect(ui.saved().z).toBe(chair.z)
   })
+})
+
+it("hides a layer from the scene without saving visibility and persists its lock", async () => {
+  const ui = await setup()
+  await ui.click('[role="tab"]', "놓은 가구")
+  await ui.click(".layers-item button", `${chair.name} 숨기기`)
+  expect(ui.controller.current!.visibleProject.furniture).toEqual([])
+  expect(ui.saved()).toEqual(chair)
+  expect(ui.controller.current!.canUndo).toBe(false)
+  await ui.click(".layers-item button", `${chair.name} 잠금`)
+  expect(ui.saved().locked).toBe(true)
+  await ui.click(".layers-item button", `${chair.name} 보이기`)
+  expect(ui.controller.current!.visibleProject.furniture).toEqual([
+    { ...chair, locked: true },
+  ])
+  const item = ui.find<HTMLButtonElement>(
+    ".layers-item button[aria-pressed]",
+    chair.name
+  )
+  await act(async () => item.click())
+  await ui.press(item, "keydown", "ArrowRight")
+  await ui.press(item, "keyup", "ArrowRight")
+  await ui.press(item, "keydown", "KeyR")
+  await ui.press(item, "keydown", "Delete")
+  expect(ui.saved()).toEqual({ ...chair, locked: true })
 })

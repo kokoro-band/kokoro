@@ -3,7 +3,8 @@ import { request } from "@/lib/http-client"
 import { sampleProject } from "./data"
 import { sampleRoom } from "./sample-room"
 
-vi.mock("@/lib/http-client", () => ({
+vi.mock("@/lib/http-client", async (original) => ({
+  ...(await original<object>()),
   request: vi.fn(),
   UPLOAD_TIMEOUT_MS: 60_000,
 }))

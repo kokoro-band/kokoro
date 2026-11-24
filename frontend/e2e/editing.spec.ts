@@ -78,7 +78,7 @@ async function stableCanvas(canvas: Locator) {
   // rendered room only, not transient save notices or the floating toolbar.
   const options = {
     style:
-      ".viewport-overlay, .seed-snackbar__root { visibility: hidden !important; }",
+      ".viewport-overlay, .viewport-toolbar, .seed-snackbar__root { visibility: hidden !important; }",
   }
   let previous = await canvas.screenshot(options)
   let equalFrames = 0
@@ -127,10 +127,10 @@ suite(
     await expect(
       page.getByRole("textbox", { name: "가로", exact: true })
     ).toHaveValue("6.5")
-    await page.getByRole("radio", { name: "나누기", exact: true }).click()
+    await page.getByRole("button", { name: "나누기", exact: true }).click()
     await clickPlan(page, 3, 2)
     await expect(page.locator(".plan-room")).toHaveCount(2)
-    await page.getByRole("radio", { name: "이동", exact: true }).click()
+    await page.getByRole("button", { name: "이동", exact: true }).click()
     await page
       .getByRole("button", { name: "거실 선택", exact: true })
       .press("Enter")
@@ -160,7 +160,7 @@ suite(
   async ({ page, projectIds }) => {
     const initial = await createRoom(page, (id) => projectIds.push(id))
     await rectangle(page)
-    await page.getByRole("radio", { name: "문·창", exact: true }).click()
+    await page.getByRole("button", { name: "문·창", exact: true }).click()
     await clickPlan(page, 2, 0)
     const door = page.getByRole("button", { name: /^문 선택 / })
     await door.press("Enter")
@@ -192,10 +192,10 @@ suite(
     await reloadProject(page, saved)
     await page.getByRole("button", { name: "구조", exact: true }).click()
     await expect(page.locator(".plan-opening")).toHaveCount(2)
-    await page.getByRole("radio", { name: "나누기", exact: true }).click()
+    await page.getByRole("button", { name: "나누기", exact: true }).click()
     await clickPlan(page, 3, 2)
     await expect(page.locator(".plan-room")).toHaveCount(2)
-    await page.getByRole("radio", { name: "문·창", exact: true }).click()
+    await page.getByRole("button", { name: "문·창", exact: true }).click()
     await page.getByRole("radio", { name: "문", exact: true }).click()
     await clickPlan(page, 3, 2)
     await expect(page.locator(".plan-opening")).toHaveCount(3)
@@ -204,7 +204,7 @@ suite(
     expect(divided.room!.openings).toHaveLength(3)
     await reloadProject(page, divided)
     await page.getByRole("button", { name: "구조", exact: true }).click()
-    await page.getByRole("radio", { name: "합치기", exact: true }).click()
+    await page.getByRole("button", { name: "합치기", exact: true }).click()
     await clickPlan(page, 3, 0.5)
     await expect(page.locator(".plan-room")).toHaveCount(1)
     await expect(page.locator(".plan-opening")).toHaveCount(2)
@@ -280,7 +280,7 @@ suite(
   async ({ page, projectIds }, info) => {
     const initial = await createRoom(page, (id) => projectIds.push(id))
     await rectangle(page)
-    await page.getByRole("radio", { name: "문·창", exact: true }).click()
+    await page.getByRole("button", { name: "문·창", exact: true }).click()
     await clickPlan(page, 2, 0)
     await expect(page.locator(".plan-opening")).toHaveCount(1)
     const saved = await saveStructure(page, initial)

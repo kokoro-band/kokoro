@@ -7,6 +7,7 @@ import {
   bindSceneInteraction,
   type CursorTool,
   type SceneHit,
+  type ScreenBox,
 } from "./scene-interaction"
 
 const cleanups: (() => void)[] = []
@@ -15,7 +16,10 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-function setup(tool: CursorTool = "move") {
+function setup(
+  tool: CursorTool = "move",
+  onBox?: (box: ScreenBox | null, complete: boolean, extend: boolean) => void
+) {
   const element = document.createElement("canvas")
   document.body.append(element)
   Object.defineProperties(element, {
@@ -47,6 +51,8 @@ function setup(tool: CursorTool = "move") {
   const onMove = vi.fn(() => true)
   const onCommit = vi.fn()
   const onToggleDoor = vi.fn()
+  const onContext = vi.fn()
+  const canMove = vi.fn(() => true)
   const interaction = bindSceneInteraction({
     element,
     initialTool: tool,
@@ -56,6 +62,9 @@ function setup(tool: CursorTool = "move") {
     onMove,
     onCommit,
     onToggleDoor,
+    onContext,
+    onBox,
+    canMove,
     setCameraEnabled: (enabled) => {
       controls.enabled = enabled
     },
@@ -95,6 +104,8 @@ function setup(tool: CursorTool = "move") {
   ]
   return {
     onToggleDoor,
+    onContext,
+    canMove,
     element,
     captures,
     camera,
@@ -321,4 +332,62 @@ describe("scene gesture ownership", () => {
     s.pointer("pointerup")
     expect(s.onCommit).not.toHaveBeenCalled()
   })
+})
+
+it("picks a furniture context menu and cancels it after an orbit drag", () => {
+  const scene = setup("pan")
+  scene.element.dispatchEvent(
+    new MouseEvent("contextmenu", { button: 2, clientX: 110, clientY: 120 })
+  )
+  expect(scene.onContext).toHaveBeenCalledExactlyOnceWith({
+    id: "chair",
+    point: [11, 12],
+    clientX: 110,
+    clientY: 120,
+  })
+  scene.pointer("pointerdown", 110, 120, { button: 2, buttons: 2 })
+  scene.pointer("pointermove", 130, 150, { button: 2, buttons: 2 })
+  scene.pointer("pointerup", 130, 150, { button: 2 })
+  scene.element.dispatchEvent(
+    new MouseEvent("contextmenu", { button: 2, clientX: 130, clientY: 150 })
+  )
+  expect(scene.onContext).toHaveBeenCalledTimes(1)
+})
+
+it("opens a touch menu on hold and cancels when the finger moves", () => {
+  vi.useFakeTimers()
+  try {
+    const scene = setup()
+    scene.pointer("pointerdown", 100, 100, { pointerType: "touch" })
+    vi.advanceTimersByTime(550)
+    scene.pointer("pointerup", 100, 100, { pointerType: "touch" })
+    expect(scene.onContext).toHaveBeenCalledTimes(1)
+    scene.pointer("pointerdown", 100, 100, { pointerType: "touch" })
+    scene.pointer("pointermove", 120, 120, { pointerType: "touch" })
+    vi.advanceTimersByTime(550)
+    expect(scene.onContext).toHaveBeenCalledTimes(1)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it("shift-selects, draws a floor selection box and refuses a locked drag", () => {
+  const onBox = vi.fn()
+  const scene = setup("move", onBox)
+  scene.pointer("pointerdown", 100, 100, { shiftKey: true })
+  expect(scene.onSelect).toHaveBeenCalledWith("chair", true)
+  scene.canMove.mockReturnValue(false)
+  scene.pointer("pointerdown")
+  scene.pointer("pointermove", 150, 170)
+  expect(scene.onMove).not.toHaveBeenCalled()
+  scene.pick.mockReturnValue(null)
+  scene.pointer("pointerdown", 100, 100)
+  scene.pointer("pointermove", 140, 150)
+  scene.pointer("pointerup", 160, 180)
+  expect(onBox).toHaveBeenLastCalledWith(
+    { left: 100, top: 100, right: 160, bottom: 180 },
+    true,
+    false
+  )
+  expect(scene.captures.size).toBe(0)
 })

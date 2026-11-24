@@ -23,7 +23,7 @@ test("VR entry controls and starting rooms remain reachable in a short viewport"
       },
     })
   })
-  await page.goto("./")
+  await page.goto("./#/project/living-room-01")
   await page.getByRole("radio", { name: "VR", exact: true }).click()
   const entry = page.getByRole("region", { name: "VR 둘러보기" })
   await entry.getByText("컨트롤러 조작법", { exact: true }).click()

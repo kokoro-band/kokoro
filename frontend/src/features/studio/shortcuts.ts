@@ -17,9 +17,17 @@ export type Shortcut = {
   display?: string[][]
   /** 누르고 있을 때 반복해서 실행합니다. */
   repeat?: boolean
+  section?: string
 }
 
 const arrows = ["arrowup", "arrowdown", "arrowleft", "arrowright"]
+
+export const walkDirections = [
+  { codes: ["keya", "arrowleft"], strafe: -1, forward: 0 },
+  { codes: ["keyd", "arrowright"], strafe: 1, forward: 0 },
+  { codes: ["keyw", "arrowup"], strafe: 0, forward: 1 },
+  { codes: ["keys", "arrowdown"], strafe: 0, forward: -1 },
+]
 
 export const shortcuts = {
   guide: { keys: ["shift+slash"], label: "단축키 보기", group: "app" },
@@ -35,7 +43,8 @@ export const shortcuts = {
     repeat: true,
   },
 
-  toolSelect: { keys: ["m"], label: "이동 도구", group: "structure" },
+  toolSelect: { keys: ["v"], label: "이동 도구", group: "structure" },
+  toolMeasure: { keys: ["m"], label: "측정 도구", group: "structure" },
   toolSplit: { keys: ["x"], label: "나누기 도구", group: "structure" },
   toolErase: { keys: ["e"], label: "합치기 도구", group: "structure" },
   toolOpening: { keys: ["o"], label: "문·창 도구", group: "structure" },
@@ -47,7 +56,7 @@ export const shortcuts = {
   addRoom: { keys: ["n"], label: "방 추가", group: "structure" },
   deleteRoom: {
     keys: ["delete", "backspace"],
-    label: "선택한 방 삭제",
+    label: "선택한 측정 또는 방 삭제",
     group: "structure",
   },
   structureEscape: {
@@ -56,27 +65,181 @@ export const shortcuts = {
     group: "structure",
   },
 
-  toggleDimension: { keys: ["v"], label: "2D와 3D 바꾸기", group: "arrange" },
-  cursorSelect: { keys: ["1"], label: "선택 도구", group: "arrange" },
-  cursorMove: { keys: ["2"], label: "가구 이동 도구", group: "arrange" },
-  cursorPan: { keys: ["3"], label: "화면 이동 도구", group: "arrange" },
-  fullscreen: { keys: ["f"], label: "전체 화면", group: "arrange" },
+  toggleDimension: {
+    keys: ["v"],
+    label: "2D와 3D 바꾸기",
+    group: "arrange",
+    section: "화면",
+  },
+  cursorSelect: {
+    keys: ["1"],
+    label: "선택 도구",
+    group: "arrange",
+    section: "도구와 탐색",
+  },
+  cursorMove: {
+    keys: ["2"],
+    label: "가구 이동 도구",
+    group: "arrange",
+    section: "도구와 탐색",
+  },
+  cursorPan: {
+    keys: ["3"],
+    label: "화면 이동 도구",
+    group: "arrange",
+    section: "도구와 탐색",
+  },
+  fullscreen: {
+    keys: ["f"],
+    label: "전체 화면",
+    group: "arrange",
+    section: "화면",
+  },
+  duplicate: {
+    keys: ["mod+d"],
+    label: "가구 복제",
+    group: "arrange",
+    section: "복사와 그룹",
+  },
+  copyFurniture: {
+    keys: ["mod+c"],
+    label: "가구 복사",
+    group: "arrange",
+    section: "복사와 그룹",
+  },
+  pasteFurniture: {
+    keys: ["mod+v"],
+    label: "가구 붙여넣기",
+    group: "arrange",
+    section: "복사와 그룹",
+  },
+  toggleLayers: {
+    keys: ["shift+l"],
+    label: "놓은 가구 목록 열기·닫기",
+    group: "arrange",
+    section: "도구와 탐색",
+  },
+  lockFurniture: {
+    keys: ["l"],
+    label: "가구 잠금·해제",
+    group: "arrange",
+    section: "선택한 가구",
+  },
+  wallFurniture: {
+    keys: ["shift+w"],
+    label: "벽에 붙이기",
+    group: "arrange",
+    section: "선택한 가구",
+  },
+  centerFurniture: {
+    keys: ["shift+c"],
+    label: "방 가운데로",
+    group: "arrange",
+    section: "선택한 가구",
+  },
+  groupFurniture: {
+    keys: ["mod+g"],
+    label: "가구 그룹 만들기",
+    group: "arrange",
+    section: "복사와 그룹",
+  },
+  ungroupFurniture: {
+    keys: ["mod+shift+g"],
+    label: "가구 그룹 해제",
+    group: "arrange",
+    section: "복사와 그룹",
+  },
+  alignFurniture: {
+    keys: ["shift+a"],
+    label: "정렬 메뉴 열기",
+    group: "arrange",
+    section: "복사와 그룹",
+  },
+  contextMenu: {
+    keys: ["shift+f10", "contextmenu"],
+    label: "캔버스 메뉴 열기",
+    group: "arrange",
+    section: "도구와 탐색",
+  },
+  orbitCamera: {
+    keys: ["4"],
+    label: "궤도 보기",
+    group: "arrange",
+    section: "화면",
+  },
+  walkCamera: { keys: ["5"], label: "걷기", group: "arrange", section: "화면" },
+  topCamera: {
+    keys: ["6"],
+    label: "위에서 보기",
+    group: "arrange",
+    section: "화면",
+  },
+  fitCamera: {
+    keys: ["shift+f"],
+    label: "화면 맞춤",
+    group: "arrange",
+    section: "화면",
+  },
+  resetCamera: {
+    keys: ["0"],
+    label: "시점 초기화",
+    group: "arrange",
+    section: "화면",
+  },
+  zoomIn: {
+    keys: ["equal", "shift+equal", "numpadadd"],
+    label: "화면 확대",
+    group: "arrange",
+    section: "화면",
+    repeat: true,
+    display: [["plus"]],
+  },
+  zoomOut: {
+    keys: ["minus", "numpadsubtract"],
+    display: [["minus"]],
+    label: "화면 축소",
+    group: "arrange",
+    section: "화면",
+    repeat: true,
+  },
+  walkMovement: {
+    keys: walkDirections.map(({ codes }) => codes[0].slice(3)),
+    display: [["w", "a", "s", "d"], arrows],
+    label: "걷기 모드에서 이동",
+    group: "arrange",
+    section: "화면",
+    repeat: true,
+  },
+  toggleNavigator: {
+    keys: ["backslash"],
+    label: "방과 가구 패널 접기·펼치기",
+    group: "arrange",
+    section: "도구와 탐색",
+  },
   previousRoom: {
     keys: ["bracketleft"],
     label: "이전 방",
     group: "arrange",
+    section: "도구와 탐색",
   },
-  nextRoom: { keys: ["bracketright"], label: "다음 방", group: "arrange" },
+  nextRoom: {
+    keys: ["bracketright"],
+    label: "다음 방",
+    group: "arrange",
+    section: "도구와 탐색",
+  },
   focusAssistant: {
     keys: ["slash"],
     label: "AI 배치에 요청 쓰기",
     group: "arrange",
+    section: "도구와 탐색",
   },
   nudge: {
     keys: arrows,
     display: [arrows],
     label: "선택한 가구 0.1 m 옮기기",
     group: "arrange",
+    section: "선택한 가구",
     repeat: true,
   },
   nudgeFar: {
@@ -84,27 +247,32 @@ export const shortcuts = {
     display: [["shift", ...arrows]],
     label: "선택한 가구 0.5 m 옮기기",
     group: "arrange",
+    section: "선택한 가구",
     repeat: true,
   },
   rotate: {
     keys: ["r"],
     label: "선택한 가구 90° 돌리기",
     group: "arrange",
+    section: "선택한 가구",
   },
   rotateBack: {
     keys: ["shift+r"],
     label: "반대로 90° 돌리기",
     group: "arrange",
+    section: "선택한 가구",
   },
   deleteFurniture: {
     keys: ["delete", "backspace"],
     label: "선택한 가구 빼기",
     group: "arrange",
+    section: "선택한 가구",
   },
   arrangeEscape: {
     keys: ["escape"],
     label: "선택 풀기, 집 전체로 나가기",
     group: "arrange",
+    section: "도구와 탐색",
   },
 } satisfies Record<string, Shortcut>
 
@@ -116,7 +284,29 @@ export const shortcutGroups: { id: ShortcutGroup; label: string }[] = [
   { id: "arrange", label: "배치" },
 ]
 
-function isApplePlatform() {
+/**
+ * 안내에서 작은 제목의 순서입니다. 두 단으로 흐를 때 길이가 비슷해지도록
+ * 화면·선택한 가구를 한 단에, 도구와 탐색·복사와 그룹을 다른 단에 둡니다.
+ */
+const sectionOrder = ["화면", "선택한 가구", "도구와 탐색", "복사와 그룹"]
+
+export function shortcutSections(group: ShortcutGroup) {
+  const sections: { label: string | null; ids: ShortcutId[] }[] = []
+  for (const id of Object.keys(shortcuts) as ShortcutId[]) {
+    const shortcut: Shortcut = shortcuts[id]
+    if (shortcut.group !== group) continue
+    const label = shortcut.section ?? null
+    const section = sections.find((entry) => entry.label === label)
+    if (section) section.ids.push(id)
+    else sections.push({ label, ids: [id] })
+  }
+  return sections.sort(
+    (a, b) =>
+      sectionOrder.indexOf(a.label ?? "") - sectionOrder.indexOf(b.label ?? "")
+  )
+}
+
+export function isApplePlatform() {
   if (typeof navigator === "undefined") return false
   return /mac|iphone|ipad|ipod/i.test(navigator.userAgent)
 }
@@ -152,7 +342,14 @@ const commonKeys: Record<string, string> = {
   slash: "/",
   bracketleft: "[",
   bracketright: "]",
+  backslash: "\\",
+  equal: "=",
+  numpadadd: "+",
+  numpadsubtract: "−",
   space: "Space",
+  plus: "+",
+  minus: "−",
+  contextmenu: "Context Menu",
 }
 
 /** Shift와 함께 누르면 다른 글자가 되는 키는 그 글자로 보여 줍니다. */

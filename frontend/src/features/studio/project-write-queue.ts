@@ -88,6 +88,15 @@ export class ProjectWriteQueue {
     this.options.onChange?.()
   }
 
+  async whenIdle() {
+    while (this.busy && !this.closed) await this.idle
+  }
+
+  reproject(change: (saved: Project) => Project) {
+    if (this.busy) throw new Error("저장이 끝난 뒤 다시 시도해 주세요.")
+    this.savedProject = change(this.savedProject)
+  }
+
   suspend(error: unknown) {
     this.conflict = error
     this.rejectPending(new WriteSkippedError(error))
@@ -224,7 +233,12 @@ export class ClosingWrites {
 }
 
 function sameItem(a: Furniture | undefined, b: Furniture | undefined) {
-  return a === b || JSON.stringify(a) === JSON.stringify(b)
+  if (a === b) return true
+  if (!a || !b) return false
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)])
+  return [...keys].every(
+    (key) => a[key as keyof Furniture] === b[key as keyof Furniture]
+  )
 }
 
 export function sameFurniture(a: Furniture[], b: Furniture[]) {

@@ -9,6 +9,7 @@ import {
   savedResponse,
   projectResponse,
   summary,
+  projectPath,
 } from "./helpers"
 
 suite(
@@ -17,7 +18,7 @@ suite(
     const initial = await createRoom(page, (id) => projectIds.push(id))
     const other = await context.newPage()
     const initialRead = savedResponse(other, `/projects/${initial.id}`, "GET")
-    await other.goto("/")
+    await other.goto(projectPath(initial.id))
     expect((await projectResponse(await initialRead)).revision).toBe(
       initial.revision
     )
@@ -29,7 +30,9 @@ suite(
     )
     const stale = await addFurniture(other, initial.id, "올리브 화분")
     expect(stale.status()).toBe(409)
-    const dialog = other.getByRole("dialog", { name: "서버 내용이 바뀌었어요" })
+    const dialog = other.getByRole("dialog", {
+      name: "저장된 내용이 바뀌었어요",
+    })
     await expect(dialog).toBeVisible()
     const untouched = await request.get(`${apiURL}/projects/${initial.id}`)
     expect(((await untouched.json()) as Project).furniture).toEqual(
@@ -38,7 +41,7 @@ suite(
     await dialog
       .getByRole("button", { name: "최신 내용 확인", exact: true })
       .click()
-    await expect(dialog).toContainText(`확인한 서버 버전 ${first.revision}`)
+    await expect(dialog).toContainText(`확인한 최신 버전 ${first.revision}`)
     const previewed = await request.get(`${apiURL}/projects/${initial.id}`)
     expect(((await previewed.json()) as Project).revision).toBe(first.revision)
     const reapplied = savedResponse(other, `/projects/${initial.id}/layout`)

@@ -11,15 +11,24 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { SnackbarProvider } from "seed-design/ui/snackbar"
 import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { ArrangeView } from "./ArrangeView"
-import { SummaryView } from "./SummaryView"
+import { SummaryTabs } from "./SummaryTabs"
 import { useStudioController } from "../hooks/useStudioController"
 import { sampleProject, catalog } from "../data"
+import { formatLength } from "../format"
 import { buildRoomModel } from "../room-builder"
 import { placementIssues } from "../placement-issues"
 import type { Furniture, Project } from "../types"
+import { readActiveLocalProjectRaw } from "../local-project-store"
 
 // Only the WebGL scene boundary is replaced. UI, controller and persistence are real.
 vi.mock("./SceneEditor", () => ({ SceneEditor: () => <div>3D 경계</div> }))
+// Extends the shared catalog in place so helpers that read it see the examples.
+vi.mock("../data", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../data")>()
+  const { mountedExamples } = await import("../../catalog/catalog-fixtures")
+  actual.catalog.push(...mountedExamples)
+  return actual
+})
 // 측정 서버(로컬 파이썬)만 고정값으로 바꿉니다.
 vi.mock("../photo-measure", async (original) => ({
   ...(await original<typeof import("../photo-measure")>()),
@@ -69,7 +78,7 @@ async function setup(overrides: Partial<Project> = {}, isMobile = false) {
           onOpenStructure={() => {}}
         />
         <section aria-label="검증 내역">
-          <SummaryView
+          <SummaryTabs
             project={studio.project}
             onEnterRoom={setRoomIndex}
             onStartArranging={() => studio.setLeftTab("furniture")}
@@ -165,13 +174,12 @@ async function setup(overrides: Partial<Project> = {}, isMobile = false) {
     catalogButtons,
     controller,
     summary: () => container.querySelector('[aria-label="검증 내역"]')!,
-    saved: () =>
-      JSON.parse(localStorage.getItem("kokoro-remodel-project-v1")!) as Project,
+    saved: () => JSON.parse(readActiveLocalProjectRaw()!) as Project,
   }
 }
 
 describe("furniture search and real local workflow", () => {
-  it("shows model thumbnails in the catalog, selected furniture and summary, and falls back when an image fails", async () => {
+  it("shows model thumbnails in the catalog and selected furniture, and falls back when an image fails", async () => {
     const ui = await setup()
     const row = ui.button("셸 체어 거실에 놓기").closest("li")!
     const thumbnailPath = `${import.meta.env.BASE_URL}models/thumbnails/chair-shell.webp`
@@ -185,9 +193,6 @@ describe("furniture search and real local workflow", () => {
     expect(
       ui.container.querySelector(".inspector-identity img")?.getAttribute("src")
     ).toBe(thumbnailPath)
-    expect(ui.summary().querySelector("img")?.getAttribute("src")).toBe(
-      thumbnailPath
-    )
   })
 
   it("searches by name and category and treats blank input as all results", async () => {
@@ -220,7 +225,7 @@ describe("furniture search and real local workflow", () => {
       await ui.type("가구 검색", item.name)
       const [button] = ui.catalogButtons()
       expect(button.closest("li")?.textContent).toContain(
-        `${item.width} × ${item.depth} m`
+        `${item.width} × ${item.depth}\u00a0m`
       )
       const image = button.closest("li")!.querySelector("img")!
       await act(async () => image.dispatchEvent(new Event("error")))
@@ -255,6 +260,43 @@ describe("furniture search and real local workflow", () => {
     expect(ui.button("의자").getAttribute("aria-selected")).toBe("true")
   })
 
+  it("opens the result details and saves the selected color variant", async () => {
+    const ui = await setup()
+    await ui.type("가구 검색", "타원 미니멀")
+    await ui.click("타원 벽거울 상세 보기")
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+      "예시 가격"
+    )
+    await ui.click("차콜")
+    await ui.click("닫기")
+    expect(ui.saved().furniture).toEqual([])
+    await ui.click("타원 벽거울 상세 보기")
+    expect(ui.button("차콜").getAttribute("aria-pressed")).toBe("false")
+    await ui.click("차콜")
+    await ui.click("배치하기")
+    expect(ui.saved().furniture[0]).toMatchObject({
+      catalogId: "mirror-oval",
+      variantId: "charcoal",
+      color: "#414344",
+    })
+  })
+
+  it("places an option from the mobile product sheet", async () => {
+    const ui = await setup({}, true)
+    await ui.click("가구 놓기")
+    await ui.type("가구 검색", "타원 미니멀")
+    await ui.click("타원 벽거울 상세 보기")
+    const option = ui.button("차콜")
+    expect(option.closest('[aria-hidden="true"]')).toBeNull()
+    await ui.click("차콜")
+    await ui.click("배치하기")
+    expect(ui.saved().furniture[0]).toMatchObject({
+      catalogId: "mirror-oval",
+      variantId: "charcoal",
+      color: "#414344",
+    })
+  })
+
   it("adds the search result, selects it and saves edits while rejecting invalid input", async () => {
     const ui = await setup()
     await ui.type("가구 검색", "셸")
@@ -287,12 +329,15 @@ describe("furniture search and real local workflow", () => {
     const ui = await setup()
     await ui.click("클라우드 소파 거실에 놓기")
     const [sofa] = ui.saved().furniture
-    await ui.click("배치한 가구 1")
+    await ui.click("놓은 가구")
     const list = ui.container.querySelector(`[data-furniture-id="${sofa.id}"]`)
     expect(list?.textContent).toContain(
-      `위치 가로 ${sofa.x.toFixed(1)} m · 세로 ${sofa.z.toFixed(1)} m · 0°`
+      `위치 ${formatLength(sofa.x, "m")}, ${formatLength(sofa.z, "m")} · 0°`
     )
-    expect(ui.summary().textContent).toContain("소파 · 2.2 × 0.92 m")
+    expect(ui.summary().textContent).toContain("2.2 × 0.92 m")
+    expect(ui.summary().textContent).not.toContain(
+      `${formatLength(sofa.x, "m")} × ${formatLength(sofa.z, "m")}`
+    )
   })
 
   it("commits keyboard rotation and restores it with one undo", async () => {
@@ -318,7 +363,7 @@ describe("furniture search and real local workflow", () => {
     await ui.click("가구 빼기")
     expect(ui.saved().furniture).toHaveLength(1)
     expect(ui.summary().textContent).toContain("₩185,000")
-    await ui.click("배치한 가구 1")
+    await ui.click("놓은 가구")
     const placed = ui.container.querySelector<HTMLButtonElement>(
       "[data-furniture-id]"
     )!

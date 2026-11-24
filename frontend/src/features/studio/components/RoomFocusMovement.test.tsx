@@ -15,6 +15,7 @@ import { ArrangeView } from "./ArrangeView"
 import { useStudioController } from "../hooks/useStudioController"
 import { sampleProject } from "../data"
 import type { Furniture, Project, RoomLabel } from "../types"
+import { readActiveLocalProjectRaw } from "../local-project-store"
 
 type SceneProps = {
   furniture: Furniture[]
@@ -135,9 +136,9 @@ async function setup(initialRoom: number | null = living) {
     await act(async () => controller.current!.selectFurniture(id))
   }
   const saved = (id: string) =>
-    (
-      JSON.parse(localStorage.getItem("kokoro-remodel-project-v1")!) as Project
-    ).furniture.find((item) => item.id === id)!
+    (JSON.parse(readActiveLocalProjectRaw()!) as Project).furniture.find(
+      (item) => item.id === id
+    )!
   return {
     container,
     button,

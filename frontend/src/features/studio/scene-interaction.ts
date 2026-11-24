@@ -1,5 +1,23 @@
 export type CursorTool = "select" | "move" | "pan"
 type Point = [x: number, z: number]
+export type ScreenBox = {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+export type SceneContext = {
+  id: string | null
+  clientX: number
+  clientY: number
+  point?: Point
+}
+const boxBetween = ([x, y]: Point, [otherX, otherY]: Point) => ({
+  left: Math.min(x, otherX),
+  top: Math.min(y, otherY),
+  right: Math.max(x, otherX),
+  bottom: Math.max(y, otherY),
+})
 export type SceneHit =
   | { kind?: "furniture"; id: string; center: Point }
   | { kind: "door"; id: string }
@@ -14,6 +32,9 @@ export function bindSceneInteraction({
   onMove,
   onCommit,
   onToggleDoor = () => {},
+  onContext,
+  onBox,
+  canMove,
   onPickFloor = () => {},
   zoomCamera = () => {},
   setCameraEnabled,
@@ -21,9 +42,12 @@ export function bindSceneInteraction({
 }: {
   element: HTMLElement
   initialTool: CursorTool
-  pick: (event: PointerEvent) => SceneHit | null
-  pointAt: (event: PointerEvent) => Point | null
-  onSelect: (id: string | null) => void
+  pick: (event: MouseEvent) => SceneHit | null
+  pointAt: (event: MouseEvent) => Point | null
+  onSelect: (id: string | null, extend?: boolean, preserve?: boolean) => void
+  onContext?: (context: SceneContext) => void
+  onBox?: (box: ScreenBox | null, complete: boolean, extend: boolean) => void
+  canMove?: (id: string) => boolean
   onMove: (id: string, point: Point) => boolean
   onCommit: () => void
   onToggleDoor?: (id: string) => void
@@ -60,6 +84,32 @@ export function bindSceneInteraction({
   // Fingers on empty floor. Two of them pinch; held furniture is never pinched.
   const touches = new Map<number, Point>()
   const window = element.ownerDocument.defaultView
+  let press: { event: PointerEvent; timer: number } | null = null
+  let heldPointer: number | null = null
+  let rightDrag: { start: Point; dragged: boolean } | null = null
+
+  function clearPress() {
+    window?.clearTimeout(press?.timer)
+    press = null
+  }
+
+  function openContext(event: MouseEvent) {
+    const hit = pick(event)
+    const id = hit && hit.kind !== "door" ? hit.id : null
+    onContext?.({
+      id,
+      clientX: event.clientX,
+      clientY: event.clientY,
+      point: pointAt(event) ?? undefined,
+    })
+  }
+
+  function context(event: MouseEvent) {
+    if (!onContext) return
+    stop(event)
+    if (!rightDrag?.dragged && heldPointer === null) openContext(event)
+    rightDrag = null
+  }
 
   function cursor() {
     element.style.cursor =
@@ -110,6 +160,25 @@ export function bindSceneInteraction({
   }
 
   function down(event: PointerEvent) {
+    clearPress()
+    heldPointer = null
+    if (event.button === 2)
+      rightDrag = { start: [event.clientX, event.clientY], dragged: false }
+    if (
+      onContext &&
+      window &&
+      event.pointerType === "touch" &&
+      event.isPrimary
+    ) {
+      press = {
+        event,
+        timer: window.setTimeout(() => {
+          finish()
+          heldPointer = event.pointerId
+          openContext(event)
+        }, 550),
+      }
+    }
     if (tool === "pan") {
       cameraPointers.add(event.pointerId)
       cursor()
@@ -137,7 +206,12 @@ export function bindSceneInteraction({
       element.style.cursor = "pointer"
       return
     }
-    onSelect(hit?.id ?? null)
+    if (hit && event.shiftKey) {
+      onSelect(hit.id, true)
+      return
+    }
+    if (hit && tool === "move" && canMove) onSelect(hit.id, false, true)
+    else if (hit || !onBox) onSelect(hit?.id ?? null)
     floorGesture = hit
       ? null
       : {
@@ -145,7 +219,7 @@ export function bindSceneInteraction({
           start: [event.clientX, event.clientY],
           cancelled: false,
         }
-    if (tool !== "move" || !hit) return
+    if (tool !== "move" || !hit || canMove?.(hit.id) === false) return
     const point = pointAt(event)
     if (!point) return
     gesture = {
@@ -160,6 +234,24 @@ export function bindSceneInteraction({
   }
 
   function move(event: PointerEvent) {
+    const screen: Point = [event.clientX, event.clientY]
+    if (
+      press &&
+      Math.hypot(
+        screen[0] - press.event.clientX,
+        screen[1] - press.event.clientY
+      ) >= 5
+    )
+      clearPress()
+    if (
+      rightDrag &&
+      event.buttons & 2 &&
+      Math.hypot(
+        screen[0] - rightDrag.start[0],
+        screen[1] - rightDrag.start[1]
+      ) >= 4
+    )
+      rightDrag.dragged = true
     if (tool === "pan") return
     stop(event)
     const touched = touches.get(event.pointerId)
@@ -197,6 +289,18 @@ export function bindSceneInteraction({
       ) >= 3
     )
       floorGesture.cancelled = true
+    if (
+      onBox &&
+      floorGesture?.cancelled &&
+      floorGesture.pointerId === event.pointerId &&
+      event.pointerType !== "touch" &&
+      event.buttons & 1
+    ) {
+      if (!element.hasPointerCapture(event.pointerId))
+        element.setPointerCapture(event.pointerId)
+      onBox(boxBetween(floorGesture.start, screen), false, event.shiftKey)
+      return
+    }
     if (!gesture) {
       cursor()
       if (pick(event)?.kind === "door") element.style.cursor = "pointer"
@@ -223,6 +327,11 @@ export function bindSceneInteraction({
   }
 
   function up(event: PointerEvent) {
+    clearPress()
+    if (heldPointer === event.pointerId) {
+      stop(event)
+      return
+    }
     if (tool === "pan") {
       cameraPointers.delete(event.pointerId)
       cursor()
@@ -258,12 +367,26 @@ export function bindSceneInteraction({
         ) < 3
           ? pointAt(event)
           : null
-      if (point) onPickFloor(point)
+      if (onBox && previous.cancelled && event.pointerType !== "touch") {
+        onBox(
+          boxBetween(previous.start, [event.clientX, event.clientY]),
+          true,
+          event.shiftKey
+        )
+        release(event.pointerId)
+      } else if (point) {
+        if (onBox && !event.shiftKey) onSelect(null)
+        if (!event.shiftKey) onPickFloor(point)
+      }
     }
   }
 
   function cancel(event: PointerEvent) {
-    if (floorGesture?.pointerId === event.pointerId) floorGesture = null
+    clearPress()
+    if (floorGesture?.pointerId === event.pointerId) {
+      floorGesture = null
+      onBox?.(null, false, false)
+    }
     touches.delete(event.pointerId)
     if (doorGesture?.pointerId === event.pointerId) finishDoor()
     if (gesture?.pointerId === event.pointerId) finishFurniture()
@@ -282,7 +405,11 @@ export function bindSceneInteraction({
   }
 
   function finish() {
+    clearPress()
+    const floorPointer = floorGesture?.pointerId
     floorGesture = null
+    if (floorPointer !== undefined) release(floorPointer)
+    onBox?.(null, false, false)
     touches.clear()
     finishDoor()
     finishFurniture()
@@ -303,6 +430,7 @@ export function bindSceneInteraction({
 
   setCameraEnabled(tool === "pan")
   cursor()
+  element.addEventListener("contextmenu", context, true)
   element.addEventListener("pointerdown", down, true)
   element.addEventListener("pointermove", move, true)
   element.addEventListener("pointerup", up, true)
@@ -314,6 +442,7 @@ export function bindSceneInteraction({
   return {
     setTool,
     dispose() {
+      element.removeEventListener("contextmenu", context, true)
       element.removeEventListener("pointerdown", down, true)
       element.removeEventListener("pointermove", move, true)
       element.removeEventListener("pointerup", up, true)

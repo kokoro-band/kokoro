@@ -138,7 +138,10 @@ async function setup(initialRoom: number | null = null) {
   const states = (): Record<string, boolean> =>
     JSON.parse(scene().dataset.doors!)
   const tool = () => scene().dataset.tool
-  const menu = () => document.querySelector<HTMLElement>('[role="menu"]')
+  const menu = () =>
+    document.querySelector<HTMLElement>(
+      '[role="menu"][aria-label="문 열고 닫기"]'
+    )
   const items = () => [
     ...(menu()?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []),
   ]
@@ -249,6 +252,16 @@ describe("scene tools wired to actual keyboard controls", () => {
             ?.getAttribute("aria-checked")
         ).toBe("true")
       }
+    }
+  })
+  it("puts the cursor tools in their own icon rail beside the view", async () => {
+    const app = await setup()
+    const tools = app.container.querySelector('[aria-label="커서 도구"]')!
+    expect(tools.closest(".viewport-tool-rail")).not.toBeNull()
+    expect(tools.closest(".viewport-toolbar")).toBeNull()
+    for (const button of tools.querySelectorAll("button")) {
+      expect(button.getAttribute("aria-label")).toBeTruthy()
+      expect(button.textContent?.trim()).toBe("")
     }
   })
   it("keeps toolbar clicks and arrow navigation in sync with the scene", async () => {
@@ -417,4 +430,34 @@ describe("scene tools wired to actual keyboard controls", () => {
       expect(document.activeElement === trigger).toBe(true)
     )
   })
+})
+
+it("opens the canvas context menu on right-click, Shift+F10 and Context Menu", async () => {
+  const app = await setup()
+  const viewport = app.scene().closest<HTMLElement>(".viewport-canvas")!
+  const menu = () =>
+    document.querySelector<HTMLElement>(
+      '[role="menu"][aria-label="캔버스 메뉴"]'
+    )
+  await act(async () => {
+    app
+      .scene()
+      .dispatchEvent(
+        new MouseEvent("contextmenu", { bubbles: true, cancelable: true })
+      )
+  })
+  await vi.waitFor(() =>
+    expect(menu()?.contains(document.activeElement)).toBe(true)
+  )
+  await key(document.activeElement as HTMLElement, "Escape", "Escape")
+  await vi.waitFor(() => expect(menu()).toBeNull())
+  expect(document.activeElement).toBe(viewport)
+  await key(viewport, "F10", "F10", { shiftKey: true })
+  await vi.waitFor(() =>
+    expect(menu()?.contains(document.activeElement)).toBe(true)
+  )
+  await key(document.activeElement as HTMLElement, "Escape", "Escape")
+  await vi.waitFor(() => expect(menu()).toBeNull())
+  await key(viewport, "ContextMenu", "ContextMenu")
+  await vi.waitFor(() => expect(menu()).not.toBeNull())
 })

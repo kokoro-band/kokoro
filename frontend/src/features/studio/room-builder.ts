@@ -1,6 +1,8 @@
+import { guideAdjustment, type Guide } from "@/features/measure/snapping"
 import type {
   Opening,
   Point2,
+  RoomFinish,
   RoomLabel,
   RoomModel,
   RoomSource,
@@ -19,6 +21,8 @@ export type RoomRect = {
   width: number
   depth: number
   notch?: Notch
+  finish?: RoomFinish
+  finishSourceIndex?: number
 }
 
 export type RoomDraft = {
@@ -27,10 +31,10 @@ export type RoomDraft = {
   source?: RoomSource
 }
 
-const squareMetersPerPyeong = 3.3058
-const exteriorThickness = 0.2
+export const squareMetersPerPyeong = 3.3058
+export const exteriorThickness = 0.2
 const interiorThickness = 0.12
-const snapDistance = 0.3
+export const snapDistance = 0.3
 export const minRoomSize = 1
 const gridStep = 0.1
 
@@ -74,12 +78,16 @@ export function draftAreaPyeong(draft: RoomDraft) {
   return round(area / squareMetersPerPyeong, 1)
 }
 
-export function createDraft(areaPyeong: number, name = "거실"): RoomDraft {
+export function createDraft(
+  areaPyeong: number,
+  name = "거실",
+  wallHeight = 2.4
+): RoomDraft {
   const area = pyeongToSquareMeters(clampArea(areaPyeong))
   const width = snapToGrid(Math.sqrt(area * 1.4))
   const depth = snapToGrid(area / width)
   return {
-    wallHeight: 2.4,
+    wallHeight,
     source: { areaPyeong, roomCount: 1, preset: "blocks-v1" },
     rooms: [{ id: "room-1", name, x: 0, z: 0, width, depth }],
   }
@@ -152,6 +160,10 @@ export function splitRoom(
           width: target.width,
           depth: second,
         }
+
+  if (target.finish) tail.finish = target.finish
+  if (target.finishSourceIndex !== undefined)
+    tail.finishSourceIndex = target.finishSourceIndex
 
   const cutOut = notchArea(target)
   const corner = target.notch?.corner
@@ -425,21 +437,45 @@ export function moveRoom(
   draft: RoomDraft,
   id: string,
   x: number,
-  z: number
+  z: number,
+  options?: { guides: readonly Guide[]; keepOrigin: boolean }
 ): RoomDraft {
   const target = draft.rooms.find((room) => room.id === id)
   if (!target) return draft
   if (!Number.isFinite(x) || !Number.isFinite(z)) return draft
   const others = draft.rooms.filter((room) => room.id !== id)
-  const moved = snapRect(
-    clampToCluster({ ...target, x: snapToGrid(x), z: snapToGrid(z) }, others),
+  const rect = clampToCluster(
+    { ...target, x: snapToGrid(x), z: snapToGrid(z) },
+    others
+  )
+  const snapped = snapRect(rect, others)
+  const guides = options?.guides ?? []
+  const dx = guideAdjustment(
+    guides,
+    "x",
+    [rect.x, rect.x + rect.width],
+    snapDistance
+  )
+  const dz = guideAdjustment(
+    guides,
+    "z",
+    [rect.z, rect.z + rect.depth],
+    snapDistance
+  )
+  const moved = clampToCluster(
+    {
+      ...snapped,
+      x: dx === undefined ? snapped.x : round(rect.x + dx, 3),
+      z: dz === undefined ? snapped.z : round(rect.z + dz, 3),
+    },
     others
   )
   if (moved.x === target.x && moved.z === target.z) return draft
-  return normalizeDraft({
+  const next = {
     ...draft,
     rooms: draft.rooms.map((room) => (room.id === id ? moved : room)),
-  })
+  }
+  return options?.keepOrigin ? next : normalizeDraft(next)
 }
 
 function clampToCluster(rect: RoomRect, others: RoomRect[]): RoomRect {
@@ -450,8 +486,8 @@ function clampToCluster(rect: RoomRect, others: RoomRect[]): RoomRect {
   const maxZ = Math.max(...others.map((room) => room.z + room.depth))
   return {
     ...rect,
-    x: round(Math.min(Math.max(rect.x, minX - rect.width), maxX)),
-    z: round(Math.min(Math.max(rect.z, minZ - rect.depth), maxZ)),
+    x: round(Math.min(Math.max(rect.x, minX - rect.width), maxX), 3),
+    z: round(Math.min(Math.max(rect.z, minZ - rect.depth), maxZ), 3),
   }
 }
 
@@ -503,8 +539,8 @@ function normalize(draft: RoomDraft): RoomRect[] {
   const bounds = draftBounds(draft)
   return draft.rooms.map((room) => ({
     ...room,
-    x: round(room.x - bounds.minX),
-    z: round(room.z - bounds.minZ),
+    x: round(room.x - bounds.minX, 3),
+    z: round(room.z - bounds.minZ, 3),
   }))
 }
 
@@ -516,7 +552,7 @@ function axisValues(rooms: RoomRect[], axis: "x" | "z") {
   const index = axis === "x" ? 0 : 1
   const values = new Set<number>()
   for (const room of rooms) {
-    for (const point of roomPolygon(room)) values.add(round(point[index]))
+    for (const point of roomPolygon(room)) values.add(round(point[index], 3))
   }
   return [...values].sort((left, right) => left - right)
 }
@@ -870,11 +906,12 @@ export function buildRoomModel(
   const labels: RoomLabel[] = rooms.map((room) => ({
     name: room.name,
     polygon: roomPolygon(room),
+    ...(room.finish ? { finish: room.finish } : {}),
   }))
 
   const bounds = {
-    width: round(Math.max(...rooms.map((room) => room.x + room.width))),
-    depth: round(Math.max(...rooms.map((room) => room.z + room.depth))),
+    width: round(Math.max(...rooms.map((room) => room.x + room.width)), 3),
+    depth: round(Math.max(...rooms.map((room) => room.z + room.depth)), 3),
   }
   const firstRoom = rooms[0]
 
@@ -911,7 +948,7 @@ function keepOpenings(openings: Opening[], walls: Wall[]): Opening[] {
   const byId = new Map(walls.map((wall) => [wall.id, wall]))
   return openings.filter((opening) => {
     const wall = byId.get(opening.wallId)
-    return wall !== undefined && opening.to <= wallLength(wall)
+    return wall !== undefined && opening.to <= wallLength(wall) + 1e-6
   })
 }
 
@@ -936,14 +973,15 @@ export function addOpening(
   let index = model.openings.length + 1
   while (used.has(`${type}-${index}-${wallId}`)) index++
 
+  const top = Math.min(2.1, model.wallHeight)
   const opening: Opening = {
     id: `${type}-${index}-${wallId}`,
     wallId,
     type,
     from,
     to,
-    bottom: type === "door" ? 0 : 0.9,
-    top: type === "door" ? 2.1 : 2.1,
+    bottom: type === "door" ? 0 : Math.max(0, round(top - 1.2)),
+    top,
   }
   if (model.openings.some((item) => overlaps(item, opening))) return model
   return { ...model, openings: [...model.openings, opening] }
@@ -1054,10 +1092,10 @@ export function draftFromModel(model: RoomModel): RoomDraft {
   const rooms: RoomRect[] = model.rooms.map((room, index) => {
     const xs = room.polygon.map((point) => point[0])
     const zs = room.polygon.map((point) => point[1])
-    const x = round(Math.min(...xs))
-    const z = round(Math.min(...zs))
-    const width = round(Math.max(...xs) - x)
-    const depth = round(Math.max(...zs) - z)
+    const x = round(Math.min(...xs), 3)
+    const z = round(Math.min(...zs), 3)
+    const width = round(Math.max(...xs) - x, 3)
+    const depth = round(Math.max(...zs) - z, 3)
     return {
       id: `room-${index + 1}`,
       name: room.name,
@@ -1066,6 +1104,8 @@ export function draftFromModel(model: RoomModel): RoomDraft {
       width,
       depth,
       notch: notchFromPolygon(room.polygon, x, z, width, depth),
+      ...(room.finish ? { finish: room.finish } : {}),
+      finishSourceIndex: index,
     }
   })
   return {

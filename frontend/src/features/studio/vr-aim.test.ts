@@ -66,3 +66,21 @@ it("shows the floor from above in the VR preview and the ceiling from eye level 
   expect(ceiling?.kind).toBe("blocked")
   expect(ceiling?.point.y).toBeCloseTo(sampleRoom.wallHeight)
 })
+
+it("aims through a floor finish at the walkable slab beneath it", () => {
+  const room = buildRoomGroup({ ...sampleRoom, rooms: [] }, "vr")
+  // Room finishes add a thin floor layer just above the slab.
+  const finish = new THREE.Mesh(new THREE.PlaneGeometry(20, 20))
+  finish.rotation.x = -Math.PI / 2
+  finish.position.y = 0.004
+  finish.userData = { finishKind: "floor", finishId: "oak-plank" }
+  room.add(finish)
+  room.updateMatrixWorld(true)
+  const ray = new THREE.Ray(
+    new THREE.Vector3(0, 1.6, 1),
+    new THREE.Vector3(0, -1, 0)
+  )
+  expect(
+    createVrAim(room, new THREE.Group(), () => true)(ray, null)?.kind
+  ).toBe("floor")
+})

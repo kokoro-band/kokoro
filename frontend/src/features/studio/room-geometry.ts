@@ -1,11 +1,15 @@
 import * as THREE from "three"
 
 import { addBox } from "./furniture-fallback"
+import { finishOfKind } from "./finish-data"
+import { createFinishMaterials } from "./finish-materials"
 import { labelPoint } from "./room-builder"
 import { roomArea } from "./house-navigation"
 import { footprint } from "./placement-issues"
 import { planLabelAnchor } from "./plan-view"
+import { wallSpans } from "./room-finishes"
 import type {
+  FinishItem,
   Furniture,
   Opening,
   Point2,
@@ -28,6 +32,10 @@ const colors = {
 }
 
 const planViewWallHeight = 0.35
+/** Finish floors sit above the slab and below the grid to avoid z-fighting. */
+const finishFloorLift = 0.004
+/** Wall skins sit just off the wall face; opening frames still stand proud. */
+const finishSkinGap = 0.003
 const frameSize = 0.05
 const doorOpenAngle = THREE.MathUtils.degToRad(85)
 const doorOpenDistance = 1.3
@@ -432,6 +440,92 @@ function buildFloor(
   return mesh
 }
 
+function buildFinishFloor(
+  polygon: Point2[],
+  item: FinishItem,
+  material: THREE.Material,
+  offsetX: number,
+  offsetZ: number
+) {
+  // ShapeGeometry uses shape coordinates as UVs, which are already meters.
+  const shape = new THREE.Shape(
+    polygon.map(([x, z]) => new THREE.Vector2(x + offsetX, -(z + offsetZ)))
+  )
+  const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), material)
+  mesh.rotation.x = -Math.PI / 2
+  mesh.position.y = finishFloorLift
+  mesh.receiveShadow = true
+  mesh.userData = { finishKind: "floor", finishId: item.id }
+  return mesh
+}
+
+/**
+ * Wall finishes are thin planes ("skins") laid on each face of a wall where a
+ * room outline runs along it. A shared wall gets one skin per side, so two
+ * rooms can have different finishes on the same wall without splitting wall
+ * geometry. Skins reuse the wall's opening slices, which leaves the door and
+ * window holes open.
+ */
+function buildWallSkins(
+  model: RoomModel,
+  wall: Wall,
+  openings: Opening[],
+  height: number,
+  offsetX: number,
+  offsetZ: number,
+  materialFor: (item: FinishItem) => THREE.Material
+) {
+  const frame = wallFrame(wall)
+  const skins: THREE.Mesh[] = []
+  if (frame.length === 0) return skins
+  const normalX = -(wall.b[1] - wall.a[1]) / frame.length
+  const normalZ = (wall.b[0] - wall.a[0]) / frame.length
+  const pieces = sliceWall(frame.length, height, openings)
+  for (const span of wallSpans(model, wall)) {
+    const item = finishOfKind(model.rooms[span.roomIndex].finish?.wall, "wall")
+    if (!item) continue
+    const material = materialFor(item)
+    const distance = span.side * (wall.thickness / 2 + finishSkinGap)
+    for (const piece of pieces) {
+      const from = Math.max(piece.from, span.from)
+      const to = Math.min(piece.to, span.to)
+      const width = to - from
+      const pieceHeight = piece.top - piece.bottom
+      if (width <= 1e-6 || pieceHeight <= 0) continue
+      const geometry = new THREE.PlaneGeometry(width, pieceHeight)
+      const uv = geometry.getAttribute("uv")
+      for (let index = 0; index < uv.count; index++) {
+        uv.setXY(
+          index,
+          from + uv.getX(index) * width,
+          piece.bottom + uv.getY(index) * pieceHeight
+        )
+      }
+      const mesh = new THREE.Mesh(geometry, material)
+      mesh.position
+        .copy(
+          frame.pointAt(
+            (from + to) / 2,
+            piece.bottom + pieceHeight / 2,
+            offsetX,
+            offsetZ
+          )
+        )
+        .add(new THREE.Vector3(normalX * distance, 0, normalZ * distance))
+      // A plane faces local +z, which is the a→b left normal at frame.angle.
+      mesh.rotation.y = frame.angle + (span.side < 0 ? Math.PI : 0)
+      mesh.receiveShadow = true
+      mesh.userData = {
+        finishKind: "wall",
+        finishId: item.id,
+        roomIndex: span.roomIndex,
+      }
+      skins.push(mesh)
+    }
+  }
+  return skins
+}
+
 function makeLabelSprite(text: string, mode: ViewMode, area?: string) {
   const canvas = document.createElement("canvas")
   const context = canvas.getContext("2d")
@@ -746,7 +840,22 @@ export function buildRoomGroup(
     floor.rotation.x = -Math.PI / 2
     group.add(floor)
   } else group.add(buildFloor(model.outline, offsetX, offsetZ, floorMap))
+  const finishMaterial = createFinishMaterials()
+  for (const room of model.rooms) {
+    const item = finishOfKind(room.finish?.floor, "floor")
+    if (!item) continue
+    group.add(
+      buildFinishFloor(
+        room.polygon,
+        item,
+        finishMaterial(item),
+        offsetX,
+        offsetZ
+      )
+    )
+  }
 
+  const hasWallFinishes = model.rooms.some((room) => room.finish?.wall)
   const doorRest = 0
   const doors: DoorState[] = []
   for (const wall of model.walls) {
@@ -760,20 +869,33 @@ export function buildRoomGroup(
       )
       continue
     }
-    group.add(
-      buildWall(
-        wall,
-        openings,
-        mode === "3d"
-          ? studioWallHeight(wall, model, exterior, overview)
-          : wallHeight,
-        exterior,
-        offsetX,
-        offsetZ,
-        doorRest,
-        doors
-      )
+    const height =
+      mode === "3d"
+        ? studioWallHeight(wall, model, exterior, overview)
+        : wallHeight
+    const wallGroup = buildWall(
+      wall,
+      openings,
+      height,
+      exterior,
+      offsetX,
+      offsetZ,
+      doorRest,
+      doors
     )
+    if (hasWallFinishes)
+      wallGroup.add(
+        ...buildWallSkins(
+          model,
+          wall,
+          openings,
+          height,
+          offsetX,
+          offsetZ,
+          finishMaterial
+        )
+      )
+    group.add(wallGroup)
   }
   for (const door of doors) {
     const angle = previousDoorAngles?.get(door.id)

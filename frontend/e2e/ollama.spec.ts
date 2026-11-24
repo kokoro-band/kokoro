@@ -26,9 +26,9 @@ async function prepare(page: Page, narrow: boolean, ids: string[]) {
       .locator(".mobile-sheet")
       .getByRole("button", { name: "닫기", exact: true })
       .click()
-  await page
-    .getByRole(narrow ? "button" : "tab", { name: "AI 배치", exact: true })
-    .click()
+  const assistant = page.getByRole("button", { name: "AI 배치", exact: true })
+  if ((await assistant.getAttribute("aria-pressed")) !== "true")
+    await assistant.click()
   await page
     .getByRole("button", { name: "이 PC의 Ollama 사용", exact: true })
     .click()

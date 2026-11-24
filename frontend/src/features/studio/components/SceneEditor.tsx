@@ -3,6 +3,7 @@ import {
   useCallback,
   Suspense,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -11,17 +12,25 @@ import {
 import {
   IconArrowUturnLeftLine,
   IconArrowUturnRightLine,
+  IconChevronDownLine,
   IconChevronRightLine,
   IconCorner4InwardLine,
   IconCorner4OutwardLine,
-  IconHandPointUpLine,
-  IconHandWaveLine,
   IconHouseLine,
   IconMapLine,
-  IconSofaLine,
+  IconMinusLine,
+  IconPlusLine,
 } from "@karrotmarket/react-monochrome-icon"
-import { ActionButton, Icon } from "@seed-design/react"
-import { DoorClosed, DoorOpen } from "lucide-react"
+import { ActionButton, Icon, SuffixIcon } from "@seed-design/react"
+import {
+  DoorClosed,
+  DoorOpen,
+  Focus,
+  Hand,
+  MousePointer2,
+  Move,
+  RotateCcw,
+} from "lucide-react"
 import { HelpBubbleAnchor } from "seed-design/ui/help-bubble"
 import { ProgressCircle } from "seed-design/ui/progress-circle"
 import {
@@ -33,10 +42,10 @@ import {
   MenuItem,
 } from "seed-design/ui/menu"
 
-import { SnackbarAvoidOverlap } from "seed-design/ui/snackbar"
 import { VrEntryCard } from "./VrEntryCard"
 import { ToolbarChoice } from "@/components/kokoro/ToolbarChoice"
 import { Type } from "@/components/kokoro/Type"
+import { floorGhosts } from "@/features/studio/floor-stack"
 import { roomForFurniture } from "@/features/studio/house-navigation"
 import { doorMenuLabels } from "@/features/studio/room-door-labels"
 import { useShortcut } from "@/features/studio/hooks/useShortcut"
@@ -48,7 +57,19 @@ import type {
   RoomLabel,
   ViewMode,
 } from "@/features/studio/types"
-import type { CursorTool } from "@/features/studio/scene-interaction"
+import type {
+  CursorTool,
+  SceneContext,
+} from "@/features/studio/scene-interaction"
+import {
+  CanvasMenu,
+  type CanvasMenuTarget,
+} from "@/features/editing/CanvasMenu"
+import type {
+  CameraAction,
+  DesktopCamera,
+} from "@/features/editing/camera-math"
+import type { SelectionAction } from "@/features/editing/furniture-edits"
 
 const RoomScene = lazy(async () => {
   const module = await import("@/features/studio/RoomScene")
@@ -61,11 +82,22 @@ const viewModes: { value: ViewMode; label: string }[] = [
   { value: "vr", label: "VR" },
 ]
 
-const cursorTools: { value: CursorTool; label: string; icon: ReactNode }[] = [
-  { value: "select", label: "선택", icon: <IconHandPointUpLine /> },
-  { value: "move", label: "가구 이동", icon: <IconSofaLine /> },
-  { value: "pan", label: "화면 이동", icon: <IconHandWaveLine /> },
+const cursorTools: {
+  value: CursorTool
+  label: string
+  icon: ReactNode
+  keyHint: string
+}[] = [
+  { value: "select", label: "선택", icon: <MousePointer2 />, keyHint: "1" },
+  { value: "move", label: "가구 이동", icon: <Move />, keyHint: "2" },
+  { value: "pan", label: "화면 이동", icon: <Hand />, keyHint: "3" },
 ]
+
+const cameraLabels: Record<DesktopCamera, string> = {
+  orbit: "궤도 보기",
+  walk: "걷기",
+  top: "위에서 보기",
+}
 
 const cursorShortcuts: Record<CursorTool, ShortcutId> = {
   select: "cursorSelect",
@@ -83,8 +115,17 @@ export function SceneEditor({
   project,
   focusRoom,
   minimap,
+  leadingControls,
+  status,
+  trailingControls,
   isMobile,
   selectedId,
+  selectedIds,
+  canPaste = false,
+  canUngroup = false,
+  onEdit,
+  onCatalog,
+  onBoxSelect,
   mode,
   canUndo,
   canRedo,
@@ -100,12 +141,23 @@ export function SceneEditor({
   onMoveEnd,
   onConstrainPose,
   onPlace,
+  ghostFloors = false,
 }: {
+  ghostFloors?: boolean
   project: Project
   focusRoom: RoomLabel | null
   minimap?: ReactNode
+  leadingControls?: ReactNode
+  status?: ReactNode
+  trailingControls?: ReactNode
   isMobile?: boolean
   selectedId: string | null
+  selectedIds?: string[]
+  canPaste?: boolean
+  canUngroup?: boolean
+  onEdit?: (action: SelectionAction, point?: Point2, targetId?: string) => void
+  onCatalog?: (point?: Point2) => void
+  onBoxSelect?: (ids: string[], extend: boolean) => void
   mode: ViewMode
   canUndo: boolean
   canRedo: boolean
@@ -118,7 +170,7 @@ export function SceneEditor({
   onShowHouse: () => void
   /** 화면 위쪽이 평면도의 어느 방향인지 장면이 적어 둡니다. */
   viewForwardRef?: RefObject<Point2>
-  onSelect: (id: string | null) => void
+  onSelect: (id: string | null, extend?: boolean, preserve?: boolean) => void
   onMove: (id: string, x: number, z: number) => boolean
   onMoveEnd: () => void
   onConstrainPose: (
@@ -130,9 +182,52 @@ export function SceneEditor({
     pose: Pick<Furniture, "x" | "z" | "rotation">
   ) => boolean
 }) {
+  const { floors, activeFloorId } = project
+  const ghosts = useMemo(
+    () => (ghostFloors ? floorGhosts({ floors, activeFloorId }) : []),
+    [ghostFloors, floors, activeFloorId]
+  )
   const panelRef = useRef<HTMLElement>(null)
   const scopeRef = useRef<HTMLElement>(null)
   const xrEntryRef = useRef<HTMLDivElement>(null)
+  const canvasRef = useRef<HTMLDivElement>(null)
+  const [context, setContext] = useState<CanvasMenuTarget | null>(null)
+  const [camera, setCamera] = useState<DesktopCamera>("orbit")
+  const [cameraRequest, setCameraRequest] = useState<{ action: CameraAction }>()
+  const walking = mode === "3d" && camera === "walk"
+  const actionsEnabled = mode !== "vr" && !context
+  const ids = selectedIds ?? (selectedId ? [selectedId] : [])
+  const selectedItems = project.furniture.filter((item) =>
+    ids.includes(item.id)
+  )
+  const openContext = (target: SceneContext) => {
+    canvasRef.current?.focus({ preventScroll: true })
+    if (target.id) onSelect(target.id, false, true)
+    setContext(target)
+  }
+  const openKeyboardContext = (alignment = false) => {
+    const rect = canvasRef.current?.getBoundingClientRect()
+    if (!rect) return
+    openContext({
+      id: selectedId,
+      clientX: rect.left + rect.width / 2,
+      clientY: rect.top + rect.height / 2,
+    })
+    if (alignment)
+      setContext((target) => target && { ...target, alignment: true })
+  }
+  const chooseCamera = (next: DesktopCamera) => {
+    setCamera(next)
+    if (mode !== "3d") onModeChange("3d")
+    if (next === "walk")
+      requestAnimationFrame(() =>
+        canvasRef.current?.focus({ preventScroll: true })
+      )
+  }
+  const performCamera = (action: CameraAction) => {
+    if (action === "fit" && walking) setCamera("orbit")
+    setCameraRequest({ action })
+  }
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [isMinimapOpen, setIsMinimapOpen] = useState(false)
   const [tool, setTool] = useState<CursorTool>("move")
@@ -173,7 +268,7 @@ export function SceneEditor({
     mode !== "vr" && focusIndex >= 0 && rooms
       ? project.furniture.filter(
           (item) =>
-            item.id === selectedId ||
+            ids.includes(item.id) ||
             roomForFurniture(rooms, item) === focusIndex
         )
       : project.furniture
@@ -240,9 +335,87 @@ export function SceneEditor({
   useShortcut("cursorMove", () => setTool("move"), { enabled: mode !== "vr" })
   useShortcut("cursorPan", () => setTool("pan"), { enabled: mode !== "vr" })
 
+  useShortcut("duplicate", () => onEdit?.("duplicate"), {
+    enabled: actionsEnabled && ids.length > 0,
+  })
+  useShortcut("copyFurniture", () => onEdit?.("copy"), {
+    enabled: actionsEnabled && ids.length > 0,
+  })
+  useShortcut("pasteFurniture", () => onEdit?.("paste"), {
+    enabled: actionsEnabled && canPaste,
+  })
+  useShortcut(
+    "lockFurniture",
+    () =>
+      onEdit?.(selectedItems.every((item) => item.locked) ? "unlock" : "lock"),
+    { enabled: actionsEnabled && ids.length > 0 }
+  )
+  useShortcut("wallFurniture", () => onEdit?.("wall"), {
+    enabled: actionsEnabled && ids.length === 1,
+  })
+  useShortcut("centerFurniture", () => onEdit?.("roomCenter"), {
+    enabled: actionsEnabled && ids.length === 1,
+  })
+  useShortcut("alignFurniture", () => openKeyboardContext(true), {
+    enabled: actionsEnabled && ids.length > 1,
+  })
+  useShortcut("contextMenu", () => openKeyboardContext(), {
+    enabled: actionsEnabled,
+  })
+  useShortcut("groupFurniture", () => onEdit?.("group"), {
+    enabled: actionsEnabled && ids.length > 1,
+  })
+  useShortcut("ungroupFurniture", () => onEdit?.("ungroup"), {
+    enabled: actionsEnabled && canUngroup,
+  })
+  useShortcut("topCamera", () => chooseCamera("top"), {
+    enabled: actionsEnabled,
+  })
+  useShortcut("walkCamera", () => chooseCamera("walk"), {
+    enabled: actionsEnabled,
+  })
+  useShortcut("orbitCamera", () => chooseCamera("orbit"), {
+    enabled: actionsEnabled,
+  })
+  useShortcut("fitCamera", () => performCamera("fit"), {
+    enabled: actionsEnabled,
+  })
+  useShortcut("resetCamera", () => performCamera("reset"), {
+    enabled: actionsEnabled,
+  })
+  useShortcut("zoomIn", () => performCamera("zoomIn"), {
+    enabled: actionsEnabled,
+  })
+  useShortcut("zoomOut", () => performCamera("zoomOut"), {
+    enabled: actionsEnabled,
+  })
+
+  const fullscreenButton = (
+    <ActionButton
+      className="fullscreen-control"
+      variant="ghost"
+      size="small"
+      layout="iconOnly"
+      aria-label={isFullscreen ? "전체 화면 끝내기" : "전체 화면으로 보기"}
+      aria-pressed={isFullscreen}
+      title={`${isFullscreen ? "전체 화면 끝내기" : "전체 화면으로 보기"} (${shortcutText("fullscreen")})`}
+      onClick={toggleFullscreen}
+    >
+      <Icon
+        svg={
+          isFullscreen ? <IconCorner4InwardLine /> : <IconCorner4OutwardLine />
+        }
+        size="x5"
+      />
+    </ActionButton>
+  )
+
   return (
     <section ref={panelRef} className="viewport" aria-label="배치 화면">
       <div className="viewport-toolbar viewport-toolbar-arrange">
+        {leadingControls && (
+          <div className="viewport-toolbar-group">{leadingControls}</div>
+        )}
         <nav
           ref={scopeRef}
           className="viewport-scope"
@@ -280,20 +453,58 @@ export function SceneEditor({
             </>
           )}
         </nav>
-        <ToolbarChoice
-          items={viewModes.map((item) =>
-            item.value === "vr"
-              ? item
-              : {
-                  ...item,
-                  title: `2D와 3D 바꾸기 (${shortcutText("toggleDimension")})`,
-                }
+        <div className="viewport-toolbar-group">
+          <ToolbarChoice
+            items={viewModes.map((item) =>
+              item.value === "vr"
+                ? item
+                : {
+                    ...item,
+                    title: `2D와 3D 바꾸기 (${shortcutText("toggleDimension")})`,
+                  }
+            )}
+            value={mode}
+            onValueChange={onModeChange}
+            aria-label="보기 방식"
+          />
+          {mode === "3d" && (
+            <MenuRoot size="small" placement="bottom-start">
+              <MenuTrigger asChild>
+                <ActionButton
+                  variant="ghost"
+                  size="small"
+                  aria-label={`카메라 보기: ${cameraLabels[camera]}`}
+                  title="카메라 보기 바꾸기"
+                >
+                  {cameraLabels[camera]}
+                  <SuffixIcon svg={<IconChevronDownLine />} />
+                </ActionButton>
+              </MenuTrigger>
+              <MenuContent
+                aria-label="카메라 보기"
+                positionerContainer={panelRef}
+              >
+                {(
+                  [
+                    ["orbit", "orbitCamera"],
+                    ["walk", "walkCamera"],
+                    ["top", "topCamera"],
+                  ] as const
+                ).map(([value, shortcut]) => (
+                  <MenuItem
+                    key={value}
+                    label={cameraLabels[value]}
+                    description={shortcutText(shortcut)}
+                    onClick={() => chooseCamera(value)}
+                  />
+                ))}
+              </MenuContent>
+            </MenuRoot>
           )}
-          value={mode}
-          onValueChange={onModeChange}
-          aria-label="보기 방식"
-        />
+        </div>
+        {status && <div className="viewport-toolbar-status">{status}</div>}
         <div className="viewport-toolbar-actions">
+          {mode === "vr" && fullscreenButton}
           {mode !== "vr" && doors.length > 0 && (
             <MenuRoot
               size="small"
@@ -309,9 +520,11 @@ export function SceneEditor({
                 <ActionButton
                   variant="ghost"
                   size="small"
+                  layout="iconOnly"
                   aria-label="문 열고 닫기"
+                  title="문 열고 닫기"
                 >
-                  문
+                  <Icon svg={<DoorOpen />} size="x5" />
                 </ActionButton>
               </MenuTrigger>
               <MenuContent className="door-menu" aria-label="문 열고 닫기">
@@ -358,6 +571,9 @@ export function SceneEditor({
               </MenuContent>
             </MenuRoot>
           )}
+          {mode !== "vr" && (
+            <span className="toolbar-divider" aria-hidden="true" />
+          )}
           <ActionButton
             variant="ghost"
             size="small"
@@ -380,39 +596,50 @@ export function SceneEditor({
           >
             <Icon svg={<IconArrowUturnRightLine />} size="x5" />
           </ActionButton>
-          <span
-            className="toolbar-divider fullscreen-control"
-            aria-hidden="true"
-          />
-          <ActionButton
-            className="fullscreen-control"
-            variant="ghost"
-            size="small"
-            layout="iconOnly"
-            aria-label={
-              isFullscreen ? "전체 화면 끝내기" : "전체 화면으로 보기"
-            }
-            aria-pressed={isFullscreen}
-            title={`${isFullscreen ? "전체 화면 끝내기" : "전체 화면으로 보기"} (${shortcutText("fullscreen")})`}
-            onClick={toggleFullscreen}
-          >
-            <Icon
-              svg={
-                isFullscreen ? (
-                  <IconCorner4InwardLine />
-                ) : (
-                  <IconCorner4OutwardLine />
-                )
-              }
-              size="x5"
-            />
-          </ActionButton>
+          {trailingControls && (
+            <>
+              <span className="toolbar-divider" aria-hidden="true" />
+              {trailingControls}
+            </>
+          )}
         </div>
       </div>
       {/* 방향키 단축키는 어디서나 동작하지만, 키보드로 이 영역에 멈춰 방법을 읽게 합니다. */}
       <div
+        ref={canvasRef}
         className="viewport-canvas"
         {...(mode !== "vr" && {
+          "aria-keyshortcuts": "Shift+F10 ContextMenu",
+          onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => {
+            if (
+              context ||
+              event.target !== event.currentTarget ||
+              event.nativeEvent.isComposing
+            )
+              return
+            if (
+              event.key === "ContextMenu" ||
+              (event.key === "F10" && event.shiftKey)
+            ) {
+              event.preventDefault()
+              event.stopPropagation()
+              openKeyboardContext()
+            }
+          },
+          onContextMenu: (event: React.MouseEvent<HTMLDivElement>) => {
+            if (
+              event.defaultPrevented ||
+              (event.target instanceof Element &&
+                event.target.closest(".viewport-overlay"))
+            )
+              return
+            event.preventDefault()
+            openContext({
+              id: null,
+              clientX: event.clientX,
+              clientY: event.clientY,
+            })
+          },
           role: "group",
           tabIndex: 0,
           "aria-label": "가구 편집 영역",
@@ -427,9 +654,16 @@ export function SceneEditor({
               id="viewport-keyboard-help"
               className="viewport-hint"
             >
-              가구를 고르고 방향키를 누르면 0.1 m씩 옮겨요. Shift와 함께 누르면
-              0.5 m씩 옮기고, {shortcutText("rotate")} 키로 90° 돌려요.{" "}
-              {shortcutText("guide")} 키로 단축키를 모두 볼 수 있어요.
+              {walking ? (
+                "WASD나 방향키로 걸어요. 화면을 끌어서 둘러봐요."
+              ) : (
+                <>
+                  가구를 고르고 방향키를 누르면 0.1 m씩 옮겨요. Shift와 함께
+                  누르면 0.5 m씩 옮기고, {shortcutText("rotate")} 키로 90°
+                  돌려요. {shortcutText("guide")} 키로 단축키를 모두 볼 수
+                  있어요.
+                </>
+              )}
             </Type>
           </div>
         )}
@@ -447,6 +681,11 @@ export function SceneEditor({
             dimensions={project.dimensions}
             furniture={visibleFurniture}
             selectedId={selectedId}
+            selectedIds={selectedIds}
+            onContext={openContext}
+            onBoxSelect={onBoxSelect}
+            cameraMode={camera}
+            cameraRequest={cameraRequest}
             mode={mode}
             tool={tool}
             room={project.room}
@@ -462,6 +701,7 @@ export function SceneEditor({
             highlightedDoorId={highlightedDoorId}
             onDoorChange={onDoorChange}
             xrEntryContainer={xrEntryRef}
+            ghosts={ghosts}
           />
         </Suspense>
         {mode === "vr" && (
@@ -505,54 +745,100 @@ export function SceneEditor({
             </ActionButton>
           </div>
         )}
+        {mode !== "vr" && !walking && (
+          <div className="viewport-overlay viewport-tool-rail">
+            <ToolbarChoice
+              items={cursorTools}
+              value={tool}
+              onValueChange={setTool}
+              aria-label="커서 도구"
+              iconOnly
+              renderItem={(item, button) => (
+                <HelpBubbleAnchor
+                  placement="right"
+                  open={hintTool === item.value}
+                  onOpenChange={(open) => !open && hideToolHint()}
+                  title={`${item.label} · ${shortcutText(cursorShortcuts[item.value])}`}
+                  description={
+                    hints[item.value] +
+                    (item.value === "pan" && mode === "3d"
+                      ? " 오른쪽 버튼을 누르고 끌면 회전해요."
+                      : "")
+                  }
+                  contentProps={{ maxWidth: "20rem" }}
+                >
+                  <span
+                    className="viewport-cursor-tool"
+                    onPointerEnter={(event) => {
+                      if (event.pointerType === "mouse")
+                        showToolHintSoon(item.value, event.timeStamp)
+                    }}
+                    onPointerLeave={(event) => hideToolHint(event.timeStamp)}
+                    onPointerDown={() => hideToolHint()}
+                    onFocus={(event) => {
+                      if (event.target.matches(":focus-visible"))
+                        setHintTool(item.value)
+                    }}
+                    onBlur={() => hideToolHint()}
+                  >
+                    {button}
+                  </span>
+                </HelpBubbleAnchor>
+              )}
+            />
+          </div>
+        )}
         {mode !== "vr" && (
-          <SnackbarAvoidOverlap>
-            <div className="viewport-overlay viewport-cursor-dock">
-              <div className="viewport-cursor-tools">
-                <ToolbarChoice
-                  items={cursorTools}
-                  value={tool}
-                  onValueChange={setTool}
-                  aria-label="커서 도구"
-                  renderItem={(item, button) => (
-                    <HelpBubbleAnchor
-                      open={hintTool === item.value}
-                      onOpenChange={(open) => !open && hideToolHint()}
-                      title={`${item.label} · ${shortcutText(cursorShortcuts[item.value])}`}
-                      description={
-                        hints[item.value] +
-                        (item.value === "pan" && mode === "3d"
-                          ? " 오른쪽 버튼을 누르고 끌면 회전해요."
-                          : "")
-                      }
-                      contentProps={{ maxWidth: "20rem" }}
-                    >
-                      <span
-                        className="viewport-cursor-tool"
-                        onPointerEnter={(event) => {
-                          if (event.pointerType === "mouse")
-                            showToolHintSoon(item.value, event.timeStamp)
-                        }}
-                        onPointerLeave={(event) =>
-                          hideToolHint(event.timeStamp)
-                        }
-                        onPointerDown={() => hideToolHint()}
-                        onFocus={(event) => {
-                          if (event.target.matches(":focus-visible"))
-                            setHintTool(item.value)
-                        }}
-                        onBlur={() => hideToolHint()}
-                      >
-                        {button}
-                      </span>
-                    </HelpBubbleAnchor>
-                  )}
-                />
-              </div>
-            </div>
-          </SnackbarAvoidOverlap>
+          <div
+            className="viewport-overlay viewport-camera-stack"
+            role="group"
+            aria-label="카메라"
+          >
+            {(
+              [
+                ["zoomIn", "화면 확대", <IconPlusLine key="in" />],
+                ["zoomOut", "화면 축소", <IconMinusLine key="out" />],
+                ["fit", "화면 맞춤", <Focus key="fit" />],
+                ["reset", "시점 초기화", <RotateCcw key="reset" />],
+              ] as const
+            ).map(([action, label, svg]) => (
+              <ActionButton
+                key={action}
+                variant="ghost"
+                size="small"
+                layout="iconOnly"
+                aria-label={label}
+                title={`${label} (${shortcutText(
+                  action === "fit"
+                    ? "fitCamera"
+                    : action === "reset"
+                      ? "resetCamera"
+                      : action
+                )})`}
+                onClick={() => performCamera(action)}
+              >
+                <Icon svg={svg} size="x5" />
+              </ActionButton>
+            ))}
+            {fullscreenButton}
+          </div>
         )}
       </div>
+      {context && mode !== "vr" && (
+        <CanvasMenu
+          target={context}
+          items={selectedItems}
+          canPaste={canPaste}
+          canUngroup={canUngroup}
+          onAction={onEdit}
+          onAdd={onCatalog}
+          container={panelRef}
+          onClose={(restore) => {
+            setContext(null)
+            if (restore) canvasRef.current?.focus({ preventScroll: true })
+          }}
+        />
+      )}
     </section>
   )
 }

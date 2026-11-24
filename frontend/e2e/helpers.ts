@@ -24,19 +24,24 @@ export function expectPersistedProject(actual: Project, expected: Project) {
     Math.abs(Date.parse(updatedAt) - Date.parse(expectedUpdatedAt))
   ).toBeLessThanOrEqual(1)
 }
+export async function createProject(page: Page, name: string) {
+  const response = await page.request.post(`${apiURL}/projects`, {
+    data: {
+      name,
+      roomType: "주택",
+      dimensions: { width: 8, depth: 6, height: 2.4 },
+    },
+  })
+  expect(response.status()).toBe(201)
+  return (await response.json()) as Project
+}
+export function projectPath(projectId: string) {
+  return `/#/project/${projectId}`
+}
 export async function createRoom(page: Page, remember: (id: string) => void) {
-  await page.goto("/")
-  await page.getByRole("button", { name: /프로젝트 메뉴$/ }).click()
-  await page.getByRole("menuitem", { name: "새 프로젝트", exact: true }).click()
-  await page
-    .getByRole("textbox", { name: "프로젝트 이름", exact: true })
-    .fill(`E2E ${randomUUID()}`)
-  const created = savedResponse(page, "/projects", "POST")
-  await page.getByRole("button", { name: "만들기", exact: true }).click()
-  const response = await created
-  expect(response.ok()).toBe(true)
-  const project = (await response.json()) as Project
+  const project = await createProject(page, `E2E ${randomUUID()}`)
   remember(project.id)
+  await page.goto(projectPath(project.id))
   await page
     .getByRole("button", { name: "빈 집에서 그리기", exact: true })
     .click()
@@ -89,7 +94,9 @@ export async function reloadProject(page: Page, saved: Project) {
 export async function summary(page: Page, saved: Project, names: string[]) {
   await reloadProject(page, saved)
   await page.getByRole("button", { name: "내역", exact: true }).click()
-  await expect(page.getByRole("heading", { name: "가구 내역" })).toBeVisible()
+  await expect(
+    page.getByRole("heading", { name: "견적서", exact: true })
+  ).toBeVisible()
   for (const name of names)
     await expect(page.getByRole("main")).toContainText(name)
   await expect(page.getByRole("banner")).toContainText("저장됨")

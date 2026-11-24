@@ -1,3 +1,4 @@
+import { finishOfKind } from "../finish-data"
 import type { Furniture, RoomModel } from "@/features/studio/types"
 import {
   roomCenter,
@@ -30,6 +31,7 @@ export function HouseMap({
       aria-label="방을 선택할 수 있는 집 평면도"
     >
       {room.rooms.map((label, index) => {
+        const color = finishOfKind(label.finish?.floor, "floor")?.color
         const [cx, cz] = roomCenter(label)
         const count = furniture.filter(
           (item) => roomForFurniture(room.rooms, item) === index
@@ -41,6 +43,7 @@ export function HouseMap({
           >
             <polygon
               points={label.polygon.map(([x, z]) => `${x},${z}`).join(" ")}
+              style={color ? { fill: color } : undefined}
               role="button"
               // 작은 평면도는 방 목록과 같은 일을 하므로 Tab 순서에서 뺍니다.
               tabIndex={compact && !keyboardAccessible ? -1 : 0}

@@ -1,5 +1,5 @@
 import { Fragment, useRef, type KeyboardEvent, type ReactNode } from "react"
-import { ActionButton, PrefixIcon } from "@seed-design/react"
+import { ActionButton, Icon, PrefixIcon } from "@seed-design/react"
 
 export type ToolbarChoiceItem<T extends string> = {
   value: T
@@ -7,6 +7,7 @@ export type ToolbarChoiceItem<T extends string> = {
   icon?: ReactNode
   /** 마우스를 올렸을 때 보여 줄 설명. 단축키를 알려 줄 때 씁니다. */
   title?: string
+  keyHint?: string
 }
 
 /**
@@ -19,6 +20,7 @@ export function ToolbarChoice<T extends string>({
   onValueChange,
   size = "small",
   renderItem,
+  iconOnly = false,
   "aria-label": ariaLabel,
 }: {
   items: ToolbarChoiceItem<T>[]
@@ -26,6 +28,7 @@ export function ToolbarChoice<T extends string>({
   onValueChange: (value: T) => void
   size?: "xsmall" | "small"
   renderItem?: (item: ToolbarChoiceItem<T>, button: ReactNode) => ReactNode
+  iconOnly?: boolean
   "aria-label": string
 }) {
   const groupRef = useRef<HTMLDivElement>(null)
@@ -64,14 +67,28 @@ export function ToolbarChoice<T extends string>({
             tabIndex={checked ? 0 : -1}
             data-value={item.value}
             title={item.title}
+            aria-label={iconOnly || item.keyHint ? item.label : undefined}
+            aria-keyshortcuts={item.keyHint}
             variant="ghost"
             size={size}
+            layout={iconOnly && item.icon ? "iconOnly" : "withText"}
             color={checked ? "fg.neutral" : "fg.neutralMuted"}
             className="choice-button"
             onClick={() => onValueChange(item.value)}
           >
-            {item.icon && <PrefixIcon svg={item.icon} />}
-            {item.label}
+            {iconOnly && item.icon ? (
+              <Icon svg={item.icon} size="x5" />
+            ) : (
+              <>
+                {item.icon && <PrefixIcon svg={item.icon} />}
+                {item.label}
+              </>
+            )}
+            {!iconOnly && item.keyHint && (
+              <kbd className="choice-key" aria-hidden="true">
+                {item.keyHint}
+              </kbd>
+            )}
           </ActionButton>
         )
         return (

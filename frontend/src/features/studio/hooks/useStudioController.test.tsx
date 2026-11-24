@@ -2,6 +2,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
+import {
+  transformFurniture,
+  transformRoom,
+} from "@/features/home/plan-transform"
 import { ApiError } from "@/lib/http-client"
 
 import { sampleProject } from "../data"
@@ -25,16 +29,18 @@ await vi.hoisted(async () => {
 const server = vi.hoisted(() => {
   type Call = {
     arg: unknown
+    args: unknown[]
     resolve: (value: unknown) => void
     reject: (error: unknown) => void
   }
   const calls: Record<string, Call[]> = {}
   const fake =
     (name: string) =>
-    (arg: unknown): Promise<never> =>
+    (arg: unknown, ...args: unknown[]): Promise<never> =>
       new Promise((resolve, reject) => {
         ;(calls[name] ??= []).push({
           arg,
+          args,
           resolve: resolve as Call["resolve"],
           reject,
         })
@@ -112,6 +118,39 @@ async function setup(initialProject: Project = projectA) {
 beforeEach(() => {
   localStorage.clear()
   for (const name of Object.keys(server.calls)) delete server.calls[name]
+})
+
+it("retries a plan save without transforming furniture twice", async () => {
+  const original = { ...projectA, revision: 4 }
+  const app = await setup(original)
+  const orientation = { mirrorX: false, mirrorZ: false, quarterTurns: 1 }
+  const room = transformRoom(original.room!, orientation)
+  const poses = [{ bounds: original.room!.bounds, orientation }]
+  const furniture = transformFurniture(
+    original.furniture,
+    original.room!,
+    orientation
+  )
+
+  act(() => {
+    app.get().rememberRoomDraft(room, poses)
+    void app.get().applyRoom(room, "structure", poses)
+  })
+  await flush()
+  expect(calls("saveRoom")[0].args).toEqual([room, furniture])
+  expect(app.get().project.furniture).toEqual(original.furniture)
+  calls("saveRoom")[0].reject(new ApiError("offline", null, false))
+  await flush()
+  expect(app.get().project.furniture).toEqual(original.furniture)
+
+  act(() => {
+    void app.get().applyRoom(room, "structure", poses)
+  })
+  await flush()
+  expect(calls("saveRoom")[1].args).toEqual([room, furniture])
+  calls("saveRoom")[1].resolve({ ...original, room, furniture, revision: 5 })
+  await flush()
+  expect(app.get().project).toMatchObject({ room, furniture })
 })
 
 describe("useStudioController project switching", () => {
@@ -519,4 +558,37 @@ describe("useStudioController project switching", () => {
     expect(app.get().projectLoad.status).toBe("ready")
     app.unmount()
   })
+})
+
+it("retries the latest finish draft through the room endpoint after a network failure", async () => {
+  const app = await setup({ ...projectA, revision: 7 })
+  act(() => {
+    app.get().setRoomFinish(null, "floor", "oak-plank")
+  })
+  await flush()
+  act(() => {
+    app.get().setRoomFinish(0, "wall", "sage-paint")
+  })
+  await flush()
+  expect(calls("saveRoom")).toHaveLength(1)
+  const drafted = app.get().project.room
+  calls("saveRoom")[0].reject(new ApiError("offline", null, false))
+  await flush()
+  expect(app.get().project.room).toBe(drafted)
+  expect(app.get().saveFailed).toBe(true)
+
+  act(() => app.get().saveProject())
+  await flush()
+  expect(calls("saveRoom")).toHaveLength(2)
+  expect((calls("saveRoom")[1].arg as Project).revision).toBe(7)
+  calls("saveRoom")[1].resolve({ ...projectA, room: drafted, revision: 8 })
+  await flush()
+  expect(calls("saveProject")).toHaveLength(0)
+  expect(app.get().project.room?.rooms[0].finish).toEqual({
+    floor: "oak-plank",
+    wall: "sage-paint",
+  })
+  expect(app.get().project.revision).toBe(8)
+  expect(app.get().dirty).toBe(false)
+  expect(app.get().saveFailed).toBe(false)
 })

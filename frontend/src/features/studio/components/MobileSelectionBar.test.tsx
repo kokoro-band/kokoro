@@ -14,6 +14,7 @@ import { ArrangeView } from "./ArrangeView"
 import { useStudioController } from "../hooks/useStudioController"
 import { sampleProject } from "../data"
 import type { Project } from "../types"
+import { readActiveLocalProjectRaw } from "../local-project-store"
 
 const scene: { select: ((id: string | null) => void) | null } = { select: null }
 
@@ -106,8 +107,7 @@ async function setup() {
     click: (name: string, root?: ParentNode) =>
       act(async () => button(name, root).click()),
     selectOnCanvas: (id: string | null) => act(async () => scene.select!(id)),
-    saved: () =>
-      JSON.parse(localStorage.getItem("kokoro-remodel-project-v1")!) as Project,
+    saved: () => JSON.parse(readActiveLocalProjectRaw()!) as Project,
   }
 }
 

@@ -17,6 +17,7 @@ import { catalog, sampleProject } from "../data"
 import { roomForFurniture } from "../house-navigation"
 import { placementIssues } from "../placement-issues"
 import type { Project } from "../types"
+import { readActiveLocalProjectRaw } from "../local-project-store"
 
 // Only the WebGL scene boundary is replaced. UI, controller and storage are real.
 vi.mock("./SceneEditor", () => ({ SceneEditor: () => <div>3D 경계</div> }))
@@ -96,15 +97,17 @@ async function setup() {
     placed: () => [
       ...navigator().querySelectorAll<HTMLButtonElement>("[data-furniture-id]"),
     ],
-    saved: () =>
-      JSON.parse(localStorage.getItem("kokoro-remodel-project-v1")!) as Project,
+    saved: () => JSON.parse(readActiveLocalProjectRaw()!) as Project,
   }
 }
 
 describe("catalogue and furniture list in the whole-house view", () => {
   it("still starts on the room list and enters a room from it", async () => {
     const ui = await setup()
-    expect(ui.navigator().textContent).toContain("꾸밀 방을 고르세요")
+    expect(
+      ui.navigator().querySelector('[role="tab"][aria-selected="true"]')
+        ?.textContent
+    ).toBe("방")
     const living = [
       ...ui
         .navigator()
@@ -136,15 +139,23 @@ describe("catalogue and furniture list in the whole-house view", () => {
 
   it("lists every placed item with its room and selects it from the list", async () => {
     const ui = await setup()
-    await ui.click(`배치한 가구 ${sampleProject.furniture.length}`)
-    expect(ui.placed().map((item) => item.dataset.furnitureId)).toEqual(
-      sampleProject.furniture.map((item) => item.id)
-    )
+    await ui.click("놓은 가구")
+    // The list groups furniture by room, so compare membership, not order.
+    expect(
+      ui
+        .placed()
+        .map((item) => item.dataset.furnitureId)
+        .toSorted()
+    ).toEqual(sampleProject.furniture.map((item) => item.id).toSorted())
     const rooms = sampleProject.room!.rooms
-    for (const [index, item] of ui.placed().entries()) {
-      const roomName =
-        rooms[roomForFurniture(rooms, sampleProject.furniture[index])].name
-      expect(item.closest("li")!.textContent).toContain(roomName)
+    for (const item of ui.placed()) {
+      const furniture = sampleProject.furniture.find(
+        ({ id }) => id === item.dataset.furnitureId
+      )!
+      const roomName = rooms[roomForFurniture(rooms, furniture)].name
+      expect(item.closest(".layers-rooms > li")!.textContent).toContain(
+        roomName
+      )
       expect(item.getAttribute("aria-description")).toBe(roomName)
     }
     const chair = ui
@@ -155,4 +166,50 @@ describe("catalogue and furniture list in the whole-house view", () => {
     expect(ui.controller.current!.selectedId).toBe("chair-01")
     expect(chair.getAttribute("aria-pressed")).toBe("true")
   })
+})
+
+it("applies finishes to one room and the whole house and saves undo and redo", async () => {
+  const ui = await setup()
+  const swatch = (name: string) => {
+    const input = [
+      ...ui.container.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+    ].find((item) => item.labels?.[0]?.textContent?.includes(name))
+    if (!input) throw new Error(`Missing swatch: ${name}`)
+    return act(async () => input.click())
+  }
+  const savedFinishes = () => ui.saved().room?.rooms.map((room) => room.finish)
+  await ui.click("마감재")
+  await swatch("강마루 오크")
+  expect(savedFinishes()).toEqual(
+    sampleProject.room!.rooms.map(() => ({ floor: "oak-plank" }))
+  )
+  const scope = ui.container.querySelector<HTMLSelectElement>(
+    'select[aria-label="마감재 적용 범위"]'
+  )!
+  await act(async () => {
+    scope.value = "0"
+    scope.dispatchEvent(new Event("change", { bubbles: true }))
+  })
+  expect(ui.roomIndex()).toBe(0)
+  await swatch("세이지 페인트")
+  expect(savedFinishes()?.[0]).toEqual({
+    floor: "oak-plank",
+    wall: "sage-paint",
+  })
+  expect(savedFinishes()?.slice(1)).toEqual(
+    sampleProject.room!.rooms.slice(1).map(() => ({ floor: "oak-plank" }))
+  )
+  await act(async () => ui.controller.current!.undo())
+  expect(savedFinishes()?.[0]).toEqual({ floor: "oak-plank" })
+  await act(async () => ui.controller.current!.redo())
+  expect(savedFinishes()?.[0]).toEqual({
+    floor: "oak-plank",
+    wall: "sage-paint",
+  })
+  const wallOptions = ui.container.querySelectorAll('[role="radiogroup"]')[1]
+  const reset = [
+    ...wallOptions.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+  ].find((item) => item.labels?.[0]?.textContent?.includes("기본 마감"))
+  await act(async () => reset?.click())
+  expect(savedFinishes()?.[0]).toEqual({ floor: "oak-plank" })
 })

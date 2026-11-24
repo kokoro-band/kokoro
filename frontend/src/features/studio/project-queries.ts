@@ -6,17 +6,21 @@ import {
 } from "@tanstack/react-query"
 
 import { ApiError } from "@/lib/http-client"
+import { guardWrites } from "./local-project-store"
+import { WriteCancelledError } from "./project-write-queue"
 
 import {
   confirmCommand,
   createProject,
   getProject,
+  isServerMode,
+  saveFloors,
   saveProject,
   saveRoom,
   sendCommand,
   uploadPlan,
 } from "./project-api"
-import type { Point2, Project, RoomModel } from "./types"
+import type { Furniture, Point2, Project, RoomModel } from "./types"
 
 export const projectKeys = {
   all: ["projects"] as const,
@@ -27,6 +31,8 @@ export const projectKeys = {
     [...projectKeys.detail(projectId), "layout"] as const,
   room: (projectId: string) =>
     [...projectKeys.detail(projectId), "room"] as const,
+  floors: (projectId: string) =>
+    [...projectKeys.detail(projectId), "floors"] as const,
   floorPlan: (projectId: string) =>
     [...projectKeys.detail(projectId), "floor-plan"] as const,
   command: (projectId: string) =>
@@ -47,15 +53,28 @@ export function projectQueryOptions(projectId: string) {
   })
 }
 
-/** Run the mutation directly so queued writes can finish after the component unmounts. */
+/**
+ * Run the mutation directly so a request already sent can finish after the component unmounts.
+ * `isOpen` is checked before every attempt, so a closed editor never starts a paused or retried write.
+ */
 export function executeProjectMutation<TData, TVariables>(
   queryClient: QueryClient,
   options: MutationOptions<TData, Error, TVariables>,
-  variables: TVariables
+  variables: TVariables,
+  isOpen: () => boolean = () => true
 ) {
+  const mutationFn = options.mutationFn
   return queryClient
     .getMutationCache()
-    .build(queryClient, options)
+    .build(queryClient, {
+      ...options,
+      // Browser-only saves must not wait for the network.
+      ...(isServerMode ? {} : { networkMode: "always" as const }),
+      mutationFn: (value: TVariables, context) => {
+        if (!isOpen()) return Promise.reject(new WriteCancelledError())
+        return guardWrites(isOpen, () => mutationFn!(value, context))
+      },
+    })
     .execute(variables)
 }
 
@@ -84,14 +103,34 @@ export function saveProjectMutationOptions(
   })
 }
 
+export function saveFloorsMutationOptions(
+  queryClient: QueryClient,
+  projectId: string
+) {
+  return mutationOptions({
+    mutationKey: projectKeys.floors(projectId),
+    mutationFn: saveFloors,
+    retry: shouldRetryProjectRequest,
+    onSuccess: (project) => cacheProject(queryClient, project),
+  })
+}
+
 export function saveRoomMutationOptions(
   queryClient: QueryClient,
   projectId: string
 ) {
   return mutationOptions({
     mutationKey: projectKeys.room(projectId),
-    mutationFn: ({ project, room }: { project: Project; room: RoomModel }) =>
-      saveRoom(project, room),
+    mutationFn: ({
+      project,
+      room,
+      furniture,
+    }: {
+      project: Project
+      room: RoomModel
+      furniture?: Furniture[]
+    }) =>
+      furniture ? saveRoom(project, room, furniture) : saveRoom(project, room),
     retry: shouldRetryProjectRequest,
     onSuccess: (project) => cacheProject(queryClient, project),
   })

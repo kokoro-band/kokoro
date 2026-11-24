@@ -9,21 +9,6 @@ const colorPattern = /^#[0-9a-fA-F]{6}$/
 export const validVariantId = (value: unknown): value is string =>
   typeof value === "string" && value.length <= 100 && idPattern.test(value)
 
-const legacyHeights = new Map([
-  ["sofa-cloud", 0.98],
-  ["sofa-moss", 0.98],
-  ["table-oak", 0.52],
-  ["table-white", 0.64],
-  ["chair-shell", 1.055],
-  ["chair-sand", 1.055],
-  ["plant-olive", 1.425],
-  ["lamp-arc", 1.625],
-])
-
-export function furnitureHeight(item: CatalogItem) {
-  return item.height ?? legacyHeights.get(item.id) ?? 1
-}
-
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("가구 규격은 객체여야 합니다.")

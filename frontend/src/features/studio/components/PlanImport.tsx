@@ -1,8 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import {
-  IconPictureLine,
-  IconXmarkLine,
-} from "@karrotmarket/react-monochrome-icon"
+import { IconPictureLine } from "@karrotmarket/react-monochrome-icon"
 import {
   ActionButton,
   ContentDialog,
@@ -12,6 +9,8 @@ import {
 import { Callout } from "seed-design/ui/callout"
 import { ProgressCircle } from "seed-design/ui/progress-circle"
 
+import { FileInput } from "@/components/kokoro/FileInput"
+import { Dialog, DialogHeader } from "@/components/kokoro/Dialog"
 import { Type } from "@/components/kokoro/Type"
 import {
   analyzeFloorPlan,
@@ -391,7 +390,7 @@ export function PlanImport({
             : ""
 
   return (
-    <ContentDialog.Root
+    <Dialog
       open
       size="large"
       onOpenChange={(open) => {
@@ -402,183 +401,167 @@ export function PlanImport({
           onClose()
         }
       }}
+      className="plan-import"
     >
-      <ContentDialog.Backdrop />
-      <ContentDialog.Positioner>
-        <ContentDialog.Content className="plan-import">
-          <ContentDialog.Header>
-            <ContentDialog.Title>도면 이미지로 시작</ContentDialog.Title>
-            <ContentDialog.Description>
-              도면을 읽어 방 배치 초안을 만들어요. 초안은 구조에서 바로 고칠 수
-              있어요.
-            </ContentDialog.Description>
-            <ContentDialog.CloseButton aria-label="닫기">
-              <Icon svg={<IconXmarkLine />} size="x5" />
-            </ContentDialog.CloseButton>
-          </ContentDialog.Header>
-          <ContentDialog.Body className="plan-import-body">
-            <div className="plan-import-stage">
-              {source ? (
-                <canvas
-                  ref={canvasRef}
-                  aria-label="도면 미리보기. 끌어서 도면 영역만 고를 수 있어요."
-                  onPointerDown={startCrop}
-                  onPointerMove={moveCrop}
-                  onPointerUp={endCrop}
-                  onPointerCancel={endCrop}
-                />
-              ) : (
-                <button
-                  type="button"
-                  className="plan-import-drop"
-                  onClick={() => fileRef.current?.click()}
-                  disabled={busy}
-                  onDragOver={(event) => event.preventDefault()}
-                  onDrop={(event) => {
-                    event.preventDefault()
-                    void chooseFile(event.dataTransfer.files[0])
-                  }}
-                >
-                  <Icon svg={<IconPictureLine />} size="x8" />
-                  <Type variant="label">
-                    {status === "loading"
-                      ? "도면을 불러오고 있어요"
-                      : "도면 이미지를 고르거나 여기에 끌어다 놓으세요"}
-                  </Type>
-                  <Type variant="caption">
-                    PNG, JPG, WebP 정지 이미지. 15MiB 이하. 1600만 픽셀 이하.
-                  </Type>
-                </button>
-              )}
-              {busy && source && (
-                <div className="plan-import-busy">
-                  <div className="loading-row">
-                    <ProgressCircle size="24" />
-                    <Type variant="label">{statusText}</Type>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="plan-import-side">
-              <ActionButton
-                variant="neutralWeak"
-                size="medium"
-                disabled={busy}
-                onClick={() => fileRef.current?.click()}
-              >
-                <PrefixIcon svg={<IconPictureLine />} />
-                {source ? "다른 이미지 고르기" : "도면 이미지 고르기"}
-              </ActionButton>
-              <input
-                ref={fileRef}
-                className="sr-only"
-                type="file"
-                accept={acceptedTypes.join(",")}
-                tabIndex={-1}
-                onChange={(event) => {
-                  void chooseFile(event.target.files?.[0])
-                  event.target.value = ""
-                }}
-              />
-              <MeterField
-                label="전용면적"
-                value={area}
-                min={5}
-                max={100}
-                step={1}
-                suffix="평"
-                onCommit={(next) => {
-                  areaRef.current = next
-                  setArea(next)
-                  if (source && status !== "loading") {
-                    cancelImportWork(workRef.current)
-                    setFound(null)
-                    setStatus("ready")
-                    setError("")
-                  }
-                }}
-              />
-              <Type variant="caption" as="p">
-                도면 전체를 이 넓이에 맞춰 키우거나 줄여요. 34평형 아파트의
-                전용면적은 약 25평이에요.
+      <DialogHeader
+        title="도면 이미지로 시작"
+        description="도면을 읽어 방 배치 초안을 만들어요. 초안은 구조에서 바로 고칠 수 있어요."
+        closable
+      />
+      <ContentDialog.Body className="plan-import-body">
+        <div className="plan-import-stage">
+          {source ? (
+            <canvas
+              ref={canvasRef}
+              aria-label="도면 미리보기. 끌어서 도면 영역만 고를 수 있어요."
+              onPointerDown={startCrop}
+              onPointerMove={moveCrop}
+              onPointerUp={endCrop}
+              onPointerCancel={endCrop}
+            />
+          ) : (
+            <button
+              type="button"
+              className="plan-import-drop"
+              onClick={() => fileRef.current?.click()}
+              disabled={busy}
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={(event) => {
+                event.preventDefault()
+                void chooseFile(event.dataTransfer.files[0])
+              }}
+            >
+              <Icon svg={<IconPictureLine />} size="x8" />
+              <Type variant="label">
+                {status === "loading"
+                  ? "도면을 불러오고 있어요"
+                  : "도면 이미지를 고르거나 여기에 끌어다 놓으세요"}
               </Type>
-
-              {error && <Callout tone="critical" description={error} />}
-              {warnings.map((warning) => (
-                <Callout
-                  key={warning}
-                  tone="warning"
-                  title={warningText[warning].title}
-                  description={warningText[warning].description}
-                />
-              ))}
-
-              <div className="plan-import-guide">
-                <Type variant="heading" as="h3">
-                  잘 읽히는 도면
-                </Type>
-                <ul>
-                  <li>
-                    <Type variant="description">
-                      벽이 검게 칠해진 흑백 선 도면
-                    </Type>
-                  </li>
-                  <li>
-                    <Type variant="description">도면 한 장만 담긴 이미지</Type>
-                  </li>
-                  <li>
-                    <Type variant="description">
-                      분양 안내처럼 다른 그림이 함께 있으면 도면 부분만 끌어서
-                      골라 주세요
-                    </Type>
-                  </li>
-                </ul>
+              <Type variant="caption">
+                PNG, JPG, WebP 정지 이미지. 15MiB 이하. 1600만 픽셀 이하.
+              </Type>
+            </button>
+          )}
+          {busy && source && (
+            <div className="plan-import-busy">
+              <div className="loading-row">
+                <ProgressCircle size="24" />
+                <Type variant="label">{statusText}</Type>
               </div>
             </div>
-          </ContentDialog.Body>
-          <ContentDialog.Footer className="plan-import-footer">
-            <Type
-              variant="caption"
-              aria-live="polite"
-              className="plan-import-status"
-              title={statusText || undefined}
-            >
-              {statusText}
+          )}
+        </div>
+
+        <div className="plan-import-side">
+          <ActionButton
+            variant="neutralWeak"
+            size="medium"
+            disabled={busy}
+            onClick={() => fileRef.current?.click()}
+          >
+            <PrefixIcon svg={<IconPictureLine />} />
+            {source ? "다른 이미지 고르기" : "도면 이미지 고르기"}
+          </ActionButton>
+          <FileInput
+            inputRef={fileRef}
+            accept={acceptedTypes.join(",")}
+            label="도면 이미지 파일"
+            onFile={(file) => void chooseFile(file)}
+          />
+          <MeterField
+            label="전용면적"
+            value={area}
+            min={5}
+            max={100}
+            step={1}
+            suffix="평"
+            onCommit={(next) => {
+              areaRef.current = next
+              setArea(next)
+              if (source && status !== "loading") {
+                cancelImportWork(workRef.current)
+                setFound(null)
+                setStatus("ready")
+                setError("")
+              }
+            }}
+          />
+          <Type variant="caption" as="p">
+            도면 전체를 이 넓이에 맞춰 키우거나 줄여요. 34평형 아파트의
+            전용면적은 약 25평이에요.
+          </Type>
+
+          {error && <Callout tone="critical" description={error} />}
+          {warnings.map((warning) => (
+            <Callout
+              key={warning}
+              tone="warning"
+              title={warningText[warning].title}
+              description={warningText[warning].description}
+            />
+          ))}
+
+          <div className="plan-import-guide">
+            <Type variant="heading" as="h3">
+              잘 읽히는 도면
             </Type>
-            <div className="plan-import-actions">
-              {status === "failed" && (
-                <ActionButton
-                  variant="neutralWeak"
-                  size="medium"
-                  onClick={onDrawBlank}
-                >
-                  빈 집에서 그리기
-                </ActionButton>
-              )}
-              {source && (status === "ready" || status === "failed") && (
-                <ActionButton
-                  variant="neutralWeak"
-                  size="medium"
-                  onClick={() =>
-                    findRooms(source, crop ?? fullCrop(source), clampArea(area))
-                  }
-                >
-                  {crop ? "고른 영역에서 찾기" : "다시 찾기"}
-                </ActionButton>
-              )}
-              <ActionButton
-                variant="brandSolid"
-                size="medium"
-                disabled={!found}
-                onClick={() => found && onImport(found.draft, clampArea(area))}
-              >
-                이 배치로 시작
-              </ActionButton>
-            </div>
-          </ContentDialog.Footer>
-        </ContentDialog.Content>
-      </ContentDialog.Positioner>
-    </ContentDialog.Root>
+            <ul>
+              <li>
+                <Type variant="description">벽이 검게 칠해진 흑백 선 도면</Type>
+              </li>
+              <li>
+                <Type variant="description">도면 한 장만 담긴 이미지</Type>
+              </li>
+              <li>
+                <Type variant="description">
+                  분양 안내처럼 다른 그림이 함께 있으면 도면 부분만 끌어서 골라
+                  주세요
+                </Type>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </ContentDialog.Body>
+      <ContentDialog.Footer className="plan-import-footer">
+        <Type
+          variant="caption"
+          aria-live="polite"
+          className="plan-import-status"
+          title={statusText || undefined}
+        >
+          {statusText}
+        </Type>
+        <div className="plan-import-actions">
+          {status === "failed" && (
+            <ActionButton
+              variant="neutralWeak"
+              size="medium"
+              onClick={onDrawBlank}
+            >
+              빈 집에서 그리기
+            </ActionButton>
+          )}
+          {source && (status === "ready" || status === "failed") && (
+            <ActionButton
+              variant="neutralWeak"
+              size="medium"
+              onClick={() =>
+                findRooms(source, crop ?? fullCrop(source), clampArea(area))
+              }
+            >
+              {crop ? "고른 영역에서 찾기" : "다시 찾기"}
+            </ActionButton>
+          )}
+          <ActionButton
+            variant="brandSolid"
+            size="medium"
+            disabled={!found}
+            onClick={() => found && onImport(found.draft, clampArea(area))}
+          >
+            이 배치로 시작
+          </ActionButton>
+        </div>
+      </ContentDialog.Footer>
+    </Dialog>
   )
 }

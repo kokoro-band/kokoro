@@ -312,7 +312,12 @@ export async function captureShot(
     await whileActive(
       Promise.all(
         project.furniture.map(async (item) => {
-          const { group, catalogItem } = makeFurnitureModel(item, bounds, "3d")
+          const { group, catalogItem } = makeFurnitureModel(
+            item,
+            bounds,
+            "3d",
+            project.room?.wallHeight ?? project.dimensions.height
+          )
           stage.add(group)
           if (catalogItem?.modelUrl)
             await upgradeFurnitureModel(

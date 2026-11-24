@@ -1,0 +1,251 @@
+.summary-tabs {
+  display: flex;
+  flex-direction: column;
+}
+
+.summary-tabs-bar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-overlay);
+  background: var(--seed-color-bg-layer-default);
+  border-bottom: 1px solid var(--line);
+}
+
+.summary-tabs-bar .seed-tabs__list {
+  width: min(var(--layout-content), 100%);
+  margin: 0 auto;
+  padding-inline: var(--seed-dimension-x4);
+}
+
+.doc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seed-dimension-x4);
+  width: min(var(--layout-content), 100%);
+  margin: 0 auto;
+  padding: var(--seed-dimension-x6) var(--seed-dimension-x6)
+    var(--seed-dimension-x16);
+  word-break: keep-all;
+}
+
+.doc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--seed-dimension-x3);
+}
+
+.doc-actions-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--seed-dimension-x2);
+  margin-inline-start: auto;
+}
+
+.doc-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seed-dimension-x5);
+  padding: var(--seed-dimension-x6);
+  overflow-x: auto;
+  color: var(--seed-color-fg-neutral);
+  background: var(--seed-color-bg-layer-default);
+  border: 1px solid var(--line);
+  border-radius: var(--seed-radius-r4);
+}
+
+.doc-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--seed-dimension-x4);
+  padding-bottom: var(--seed-dimension-x4);
+  border-bottom: 2px solid var(--seed-color-fg-neutral);
+}
+
+.doc-title {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seed-dimension-x1);
+}
+
+.doc-title > * {
+  margin: 0;
+}
+
+.doc-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--seed-dimension-x6);
+  margin: 0;
+}
+
+.doc-meta > div,
+.doc-overview > div {
+  display: grid;
+  gap: var(--seed-dimension-x0_5);
+}
+
+.doc-meta dd,
+.doc-overview dd {
+  margin: 0;
+}
+
+.doc-note {
+  margin: 0;
+  padding: var(--seed-dimension-x3) var(--seed-dimension-x4);
+  background: var(--seed-color-bg-neutral-weak);
+  border-radius: var(--seed-radius-r2);
+}
+
+.doc-overview {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--seed-dimension-x4);
+  margin: 0;
+}
+
+.doc-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.doc-table caption {
+  padding-bottom: var(--seed-dimension-x2);
+  text-align: start;
+}
+
+.doc-table th,
+.doc-table td {
+  padding: var(--seed-dimension-x2) var(--seed-dimension-x3);
+  text-align: start;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+
+.doc-table thead th {
+  border-bottom-color: var(--seed-color-stroke-neutral-weak);
+}
+
+.doc-table .doc-num {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.doc-group th {
+  padding-top: var(--seed-dimension-x5);
+}
+
+.doc-subtotal th,
+.doc-table tfoot th {
+  text-align: end;
+}
+
+.doc-subtotal th,
+.doc-subtotal td {
+  background: var(--seed-color-bg-layer-fill);
+}
+
+.doc-total th,
+.doc-total td {
+  border-top: 2px solid var(--seed-color-fg-neutral);
+  border-bottom: 0;
+}
+
+@media (max-width: 820px) {
+  .doc {
+    padding: var(--seed-dimension-x4) var(--seed-dimension-x4)
+      var(--seed-dimension-x12);
+  }
+
+  .doc-sheet {
+    padding: var(--seed-dimension-x5) var(--seed-dimension-x4);
+  }
+
+  .doc-table th,
+  .doc-table td {
+    padding-inline: var(--seed-dimension-x2);
+  }
+}
+
+.doc-group-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--seed-dimension-x2);
+}
+
+@media print {
+  .doc-screen-only {
+    display: none !important;
+  }
+
+  @page {
+    size: A4;
+    margin: 16mm 14mm;
+  }
+
+  html,
+  body,
+  #root {
+    height: auto !important;
+    overflow: visible !important;
+    background: var(--seed-color-palette-static-white) !important;
+  }
+
+  body *:not(:has(.doc-sheet), .doc-sheet, .doc-sheet *) {
+    display: none !important;
+  }
+
+  body :has(.doc-sheet) {
+    position: static !important;
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: none !important;
+    border: 0 !important;
+  }
+
+  /* SEED Tabs는 고르지 않은 패널도 그려 두므로 보이는 문서 하나만 인쇄합니다. */
+  .seed-tabs__content[aria-hidden="true"] {
+    display: none !important;
+  }
+
+  .doc-sheet {
+    gap: 6mm;
+    padding: 0;
+    overflow: visible;
+    color: var(--seed-color-palette-static-black);
+    background: var(--seed-color-palette-static-white);
+    border: 0;
+    border-radius: 0;
+  }
+
+  .doc-note {
+    border: 1px solid var(--seed-color-stroke-neutral-solid);
+  }
+
+  .doc-table thead {
+    display: table-header-group;
+  }
+
+  .doc-table tr,
+  .doc-overview > div {
+    break-inside: avoid;
+  }
+
+  .doc-group {
+    break-after: avoid;
+  }
+
+  .doc-table caption {
+    break-after: avoid;
+  }
+}

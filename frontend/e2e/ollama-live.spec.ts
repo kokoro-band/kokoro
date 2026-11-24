@@ -20,7 +20,9 @@ async function prepare(page: Page, ids: string[]) {
   const project = await projectResponse(
     await addFurniture(page, room.id, "셸 체어")
   )
-  await page.getByRole("tab", { name: "AI 배치", exact: true }).click()
+  const assistant = page.getByRole("button", { name: "AI 배치", exact: true })
+  if ((await assistant.getAttribute("aria-pressed")) !== "true")
+    await assistant.click()
   await page
     .getByRole("button", { name: "이 PC의 Ollama 사용", exact: true })
     .click()

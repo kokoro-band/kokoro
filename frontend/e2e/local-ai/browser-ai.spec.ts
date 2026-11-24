@@ -25,10 +25,11 @@ const baseline = JSON.stringify(initialProject)
 test("rotation waits for confirmation and survives reload in storage and furniture UI", async ({
   page,
   context,
-}) => {
+}, info) => {
   await gpuSupport(context)
   const model = await modelWorker(context, [[{ text: rotate }]])
-  await openAssistant(page, false)
+  const narrow = info.project.name === "narrow"
+  await openAssistant(page)
   await send(page, "의자를 90도 회전해줘")
   // The user's explicit angle must win over the model's wrong angle of zero.
   await review(page, "셸 체어 회전 (90도)")
@@ -53,7 +54,9 @@ test("rotation waits for confirmation and survives reload in storage and furnitu
   ).toBeVisible()
   await page.getByRole("button", { name: "배치", exact: true }).click()
   await page.getByRole("button", { name: /^거실 가구 2개/ }).click()
-  await page.getByRole("tab", { name: "배치한 가구 2", exact: true }).click()
+  if (narrow)
+    await page.getByRole("button", { name: "가구 놓기", exact: true }).click()
+  await page.getByRole("tab", { name: /^배치한 가구/ }).click()
   await expect(page.locator('[data-furniture-id="chair-e2e"]')).toContainText(
     "90°"
   )
@@ -68,7 +71,7 @@ test("Worker crash preserves storage and recovers on the next AI request", async
     [{ crash: true }],
     [{ text: rotate }],
   ])
-  await openAssistant(page, false)
+  await openAssistant(page)
   await send(page, "의자를 90도 회전해줘")
   await expect(page.locator(".assistant-log")).toContainText(
     "브라우저 AI 작업이 중단됐어요."
@@ -92,7 +95,7 @@ test("stopping generation preserves storage and a fresh Worker can complete the 
     [{ hold: true }],
     [{ text: rotate }],
   ])
-  await openAssistant(page, false)
+  await openAssistant(page)
   await send(page, "의자를 90도 회전해줘")
   await expect(page.locator(".assistant-log")).toContainText(
     "이 기기에서 배치 요청을 해석하고 있어요."

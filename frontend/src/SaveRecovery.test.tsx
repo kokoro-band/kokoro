@@ -44,6 +44,7 @@ afterEach(async () => {
   for (const cleanup of cleanups.splice(0)) await cleanup()
   http.calls.length = 0
   localStorage.clear()
+  history.replaceState(null, "", "/")
   vi.clearAllTimers()
   vi.useRealTimers()
   vi.restoreAllMocks()
@@ -78,6 +79,7 @@ async function setup() {
     }),
   }
   localStorage.setItem("kokoro-active-server-project-v1", initial.id)
+  history.replaceState(null, "", `/#/project/${initial.id}`)
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
@@ -179,17 +181,17 @@ async function setup() {
       await settle()
     },
     async createB() {
-      await click("검증 A 프로젝트 메뉴")
-      await click("새 프로젝트")
-      await type("프로젝트 이름", "검증 B")
-      await click("만들기")
-      const create = http.calls.find(
-        (call) =>
-          call.config.url === "/projects" && call.config.method === "POST"
+      await act(async () => {
+        window.location.hash = "#/project/project-b"
+        window.dispatchEvent(new HashChangeEvent("hashchange"))
+      })
+      await settle()
+      const load = http.calls.find(
+        (call) => call.config.url === "/projects/project-b"
       )!
-      expect(create).toBeDefined()
+      expect(load).toBeDefined()
       await act(async () =>
-        create.resolve({
+        load.resolve({
           ...structuredClone(initial),
           id: "project-b",
           name: "검증 B",
@@ -253,7 +255,7 @@ describe("save recovery through the real App and SEED UI", () => {
     await settle()
     const dialogs = [...document.querySelectorAll('[role="dialog"]')]
     expect(dialogs).toHaveLength(1)
-    expect(dialogs[0].textContent).toContain("서버 내용이 바뀌었어요")
+    expect(dialogs[0].textContent).toContain("저장된 내용이 바뀌었어요")
     expect(ui.saves()).toHaveLength(0)
     await ui.click("나중에 해결")
     await ui.click("닫기", document.querySelector(".floor-plan-dialog")!)
@@ -276,7 +278,7 @@ describe("save recovery through the real App and SEED UI", () => {
     await ui.click("셸 체어 자세히")
     expect(document.querySelector(".mobile-sheet[data-open]")).not.toBeNull()
     await ui.reject(0, new ApiError("changed", 409, false))
-    expect(ui.text()).toContain("서버 내용이 바뀌었어요")
+    expect(ui.text()).toContain("저장된 내용이 바뀌었어요")
     expect(document.querySelector(".mobile-sheet[data-open]")).toBeNull()
   })
   it("resets an unsubmitted structure when discarding a furniture conflict", async () => {
@@ -290,7 +292,7 @@ describe("save recovery through the real App and SEED UI", () => {
       http.calls.at(-1)!.resolve({ ...ui.initial, revision: 3 })
     )
     await settle()
-    await ui.click("내 초안 버리고 서버 내용 사용")
+    await ui.click("내 초안 버리고 최신 내용 사용")
     expect(ui.text()).not.toContain("버릴 구조")
     expect(ui.header().textContent).toContain("저장됨")
     const unload = new window.Event("beforeunload", { cancelable: true })
@@ -399,6 +401,17 @@ describe("save recovery through the real App and SEED UI", () => {
     await settle()
     expect(ui.text()).not.toContain("저장 충돌 해결")
   })
+  it("shows the next project as saved while the previous project's manual save is still pending", async () => {
+    const ui = await setup()
+    await ui.add()
+    await ui.reject(0)
+    await ui.click("다시 저장", ui.header())
+    await ui.createB()
+    await ui.resolve(1)
+    expect(ui.header().textContent).toContain("검증 B")
+    expect(ui.header().textContent).toContain("저장됨")
+    expect(ui.header().textContent).not.toContain("저장 중")
+  })
   it("does not restore the previous project's failure over a new rejected draft", async () => {
     const ui = await setup()
     await ui.add()
@@ -436,22 +449,6 @@ describe("save recovery through the real App and SEED UI", () => {
     await ui.resolve(1)
     expect(ui.header().textContent).toContain("저장됨")
     expect(ui.saves()).toHaveLength(2)
-  })
-  it("does not unlock project creation when an earlier manual save finishes", async () => {
-    const ui = await setup()
-    await ui.add()
-    await ui.reject(0)
-    await ui.click("다시 저장", ui.header())
-    await ui.click("검증 A 프로젝트 메뉴")
-    await ui.click("새 프로젝트")
-    await ui.type("프로젝트 이름", "검증 B")
-    await ui.click("만들기")
-    expect(ui.button("만들기").disabled).toBe(true)
-    await ui.resolve(1)
-    expect(ui.button("만들기").disabled).toBe(true)
-    expect(
-      http.calls.filter((call) => call.config.url === "/projects")
-    ).toHaveLength(1)
   })
   it.each(["pending", "saved"])(
     "ignores the old snackbar retry while the header retry is %s",

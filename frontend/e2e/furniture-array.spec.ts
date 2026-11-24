@@ -74,11 +74,10 @@ suite(
       exact: true,
     })
     if (await deselect.isVisible()) await deselect.click()
-    const shortcuts = page.getByRole("group", { name: "편집할 가구" })
-    const fourth = shortcuts.getByRole("button", { name: "셸 체어 4번 편집" })
-    await expect(fourth).toHaveCount(0)
-    await shortcuts.getByRole("button", { name: "가구 4개 모두 보기" }).click()
-    await fourth.click()
+    await page.getByRole("tab", { name: /^배치한 가구/ }).click()
+    await page
+      .locator(`[data-furniture-id="${result.furniture[3].id}"]`)
+      .click()
     const horizontal = page.getByRole("textbox", { name: "가로", exact: true })
     await horizontal.fill("1.5")
     const moving = savedResponse(page, path)

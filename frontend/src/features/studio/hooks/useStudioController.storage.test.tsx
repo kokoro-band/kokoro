@@ -23,6 +23,10 @@ vi.mock("@/lib/http-client", async (original) => ({
 const key = "kokoro-remodel-project-v1"
 const activeKey = "kokoro-active-server-project-v1"
 const values = new Map<string, string>()
+const storedActive = () =>
+  values.get(
+    `kokoro-project-v2:${values.get("kokoro-active-local-project-v1")}`
+  )
 const getItem = vi.fn((key: string) => values.get(key) ?? null)
 const setItem = vi.fn((key: string, value: string) => {
   values.set(key, value)
@@ -138,7 +142,7 @@ describe("storage recovery through the actual controller", () => {
     act(() => app.get().retryFailedSave(failureNoticeId))
     await flush()
     expect(app.get().dirty).toBe(false)
-    expect(JSON.parse(values.get(key)!).furniture).toEqual(
+    expect(JSON.parse(storedActive()!).furniture).toEqual(
       app.get().project.furniture
     )
   })
@@ -190,7 +194,7 @@ describe("storage recovery through the actual controller", () => {
     await flush()
     expect(app.get().dirty).toBe(false)
     expect(app.get().saveFailed).toBe(false)
-    expect(JSON.parse(values.get(key)!).id).toBe(id)
+    expect(JSON.parse(storedActive()!).id).toBe(id)
   })
   it("marks the first local project durable when a later room write succeeds", async () => {
     setItem.mockImplementation(() => {
@@ -211,7 +215,7 @@ describe("storage recovery through the actual controller", () => {
     })
     await flush()
     expect(app.get().dirty).toBe(false)
-    expect(JSON.parse(values.get(key)!).room).toEqual(room)
+    expect(JSON.parse(storedActive()!).room).toEqual(room)
     expect(app.get().saveFailed).toBe(false)
   })
   it.each(["command", "upload", "confirmation"])(
@@ -255,7 +259,7 @@ describe("storage recovery through the actual controller", () => {
       await flush()
       expect(app.get().dirty).toBe(false)
       expect(app.get().saveFailed).toBe(false)
-      expect(JSON.parse(values.get(key)!).id).toBe(app.get().project.id)
+      expect(JSON.parse(storedActive()!).id).toBe(app.get().project.id)
       const unload = new window.Event("beforeunload", { cancelable: true })
       window.dispatchEvent(unload)
       expect(unload.defaultPrevented).toBe(false)
@@ -268,27 +272,5 @@ describe("storage recovery through the actual controller", () => {
     expect(app.get().projectLoad.status).toBe("error")
     expect(request).not.toHaveBeenCalled()
     expect(values.get(activeKey)).toBe("../other-project")
-  })
-
-  it("treats an example that carries the user's uploaded floor plan as saved work", async () => {
-    values.set(key, JSON.stringify(sampleProject))
-    expect((await setup()).get().replacesSavedWork).toBe(false)
-    cleanups.splice(0).forEach((cleanup) => cleanup())
-
-    // A local upload keeps the example geometry and records only the file.
-    values.set(
-      key,
-      JSON.stringify({
-        ...sampleProject,
-        floorPlan: {
-          ...sampleProject.floorPlan,
-          fileName: "my-home.png",
-          size: 1000,
-        },
-      })
-    )
-    const app = await setup()
-    expect(app.get().project.floorPlan.fileName).toBe("my-home.png")
-    expect(app.get().replacesSavedWork).toBe(true)
   })
 })

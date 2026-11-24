@@ -1,6 +1,7 @@
 import * as THREE from "three"
 import { catalog } from "./data"
 import { makeFallbackModel } from "./furniture-fallback"
+import { furnitureElevation } from "./furniture-models"
 import { planFurnitureSymbol } from "./plan-view"
 import type { Furniture, ViewMode } from "./types"
 
@@ -9,7 +10,8 @@ type Bounds = { width: number; depth: number }
 export function makeFurnitureModel(
   item: Furniture,
   bounds: Bounds,
-  mode: ViewMode
+  mode: ViewMode,
+  wallHeight: number
 ) {
   const group = new THREE.Group()
   const catalogItem = catalog.find((entry) => entry.id === item.catalogId)
@@ -24,6 +26,7 @@ export function makeFurnitureModel(
     fallback.position.z = -center.z
   }
   group.add(fallback)
+  group.position.y = furnitureElevation(catalogItem, wallHeight)
   group.userData.furnitureId = item.id
   placeFurnitureModel(group, item, bounds)
   return { group, catalogItem }
@@ -34,7 +37,8 @@ export function placeFurnitureModel(
   item: Furniture,
   bounds: Bounds
 ) {
-  group.position.set(item.x - bounds.width / 2, 0, item.z - bounds.depth / 2)
+  group.position.x = item.x - bounds.width / 2
+  group.position.z = item.z - bounds.depth / 2
   // Stored positive angles use the same X/Z axes as the placement validator.
   group.rotation.y = -THREE.MathUtils.degToRad(item.rotation)
 }

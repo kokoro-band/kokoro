@@ -11,15 +11,24 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { SnackbarProvider } from "seed-design/ui/snackbar"
 import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { ArrangeView } from "./ArrangeView"
-import { SummaryView } from "./SummaryView"
+import { SummaryTabs } from "./SummaryTabs"
 import { useStudioController } from "../hooks/useStudioController"
 import { sampleProject, catalog } from "../data"
+import { formatLength } from "../format"
 import { buildRoomModel } from "../room-builder"
 import { placementIssues } from "../placement-issues"
 import type { Furniture, Project } from "../types"
+import { readActiveLocalProjectRaw } from "../local-project-store"
 
 // Only the WebGL scene boundary is replaced. UI, controller and persistence are real.
 vi.mock("./SceneEditor", () => ({ SceneEditor: () => <div>3D 경계</div> }))
+// Extends the shared catalog in place so helpers that read it see the examples.
+vi.mock("../data", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../data")>()
+  const { mountedExamples } = await import("../../catalog/catalog-fixtures")
+  actual.catalog.push(...mountedExamples)
+  return actual
+})
 // 측정 서버(로컬 파이썬)만 고정값으로 바꿉니다.
 vi.mock("../photo-measure", async (original) => ({
   ...(await original<typeof import("../photo-measure")>()),
@@ -69,7 +78,7 @@ async function setup(overrides: Partial<Project> = {}, isMobile = false) {
           onOpenStructure={() => {}}
         />
         <section aria-label="검증 내역">
-          <SummaryView
+          <SummaryTabs
             project={studio.project}
             onEnterRoom={setRoomIndex}
             onStartArranging={() => studio.setLeftTab("furniture")}
@@ -165,8 +174,7 @@ async function setup(overrides: Partial<Project> = {}, isMobile = false) {
     catalogButtons,
     controller,
     summary: () => container.querySelector('[aria-label="검증 내역"]')!,
-    saved: () =>
-      JSON.parse(localStorage.getItem("kokoro-remodel-project-v1")!) as Project,
+    saved: () => JSON.parse(readActiveLocalProjectRaw()!) as Project,
   }
 }
 
@@ -358,9 +366,6 @@ describe("furniture search and real local workflow", () => {
     expect(
       ui.container.querySelector(".inspector-identity img")?.getAttribute("src")
     ).toBe(thumbnailPath)
-    expect(ui.summary().querySelector("img")?.getAttribute("src")).toBe(
-      thumbnailPath
-    )
   })
 
   it("searches by name and category and treats blank input as all results", async () => {
@@ -500,9 +505,12 @@ describe("furniture search and real local workflow", () => {
     await ui.click("배치한 가구 1")
     const list = ui.container.querySelector(`[data-furniture-id="${sofa.id}"]`)
     expect(list?.textContent).toContain(
-      `위치 가로 ${sofa.x.toFixed(1)} m · 세로 ${sofa.z.toFixed(1)} m · 0°`
+      `위치 ${formatLength(sofa.x, "m")}, ${formatLength(sofa.z, "m")} · 0°`
     )
-    expect(ui.summary().textContent).toContain("소파 · 2.2 × 0.92 m")
+    expect(ui.summary().textContent).toContain("2.2 × 0.92 m")
+    expect(ui.summary().textContent).not.toContain(
+      `${formatLength(sofa.x, "m")} × ${formatLength(sofa.z, "m")}`
+    )
   })
 
   it("commits keyboard rotation and restores it with one undo", async () => {
@@ -634,48 +642,6 @@ describe("moving furniture between rooms", () => {
     expect(ui.controller.current!.canUndo).toBe(false)
     await act(async () => ui.controller.current!.redo())
     expect(ui.saved().furniture).toEqual(pieces)
-  })
-
-  it("reveals the fourth chair and selects only that copy without renaming it", async () => {
-    const ui = await setup({ furniture: [chair] })
-    await act(async () => ui.controller.current!.selectFurniture(chair.id))
-    await ui.click("배열 배치")
-    await ui.type("추가할 개수", "3")
-    await ui.click("배열 적용")
-    const pieces = ui.saved().furniture
-    expect(pieces).toHaveLength(4)
-    await ui.click("선택 해제")
-    const shortcuts = ui.container.querySelector('[aria-label="편집할 가구"]')!
-    const labels = () =>
-      Array.from(shortcuts.querySelectorAll("button[aria-label]"), (button) =>
-        button.getAttribute("aria-label")
-      )
-    expect(labels()).toEqual([
-      "셸 체어 1번 편집",
-      "셸 체어 2번 편집",
-      "셸 체어 3번 편집",
-    ])
-    await ui.click("가구 4개 모두 보기")
-    expect(ui.button("셸 체어 4번 편집").textContent).toContain("4번")
-    await ui.click("접기")
-    expect(labels()).toHaveLength(3)
-    await ui.click("가구 4개 모두 보기")
-    await ui.click("셸 체어 4번 편집")
-    expect(ui.controller.current!.selectedId).toBe(pieces[3].id)
-    expect(ui.saved().furniture).toEqual(pieces)
-    expect(pieces.every((item) => item.name === chair.name)).toBe(true)
-  })
-
-  it("keeps unnumbered shortcuts when the only matching name is in another room", async () => {
-    const ui = await setup({
-      ...twoRooms(),
-      furniture: [chair, { ...chair, id: "other-room", x: 6 }],
-    })
-    const shortcuts = ui.container.querySelector('[aria-label="편집할 가구"]')!
-    expect([...shortcuts.querySelectorAll("button")]).toEqual([
-      ui.button("셸 체어 편집"),
-    ])
-    expect(shortcuts.textContent).toBe("셸 체어")
   })
 
   it("cancels without saving or partially placing copies against a wall or other furniture", async () => {

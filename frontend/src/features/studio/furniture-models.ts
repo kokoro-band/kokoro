@@ -63,7 +63,7 @@ function instantiateFurnitureModel(template: THREE.Group, item: CatalogItem) {
   // Match both horizontal catalog dimensions used by the placement footprint.
   wrapper.scale.set(
     size.x > 0 ? item.width / size.x : 1,
-    uniformScale,
+    item.height && size.y > 0 ? item.height / size.y : uniformScale,
     size.z > 0 ? item.depth / size.z : 1
   )
   return wrapper
@@ -93,4 +93,16 @@ export async function upgradeFurnitureModel(
   } catch {
     return false
   }
+}
+
+export function furnitureElevation(
+  item: CatalogItem | undefined,
+  wallHeight: number
+) {
+  if (!item?.placement || item.placement === "floor") return 0
+  const height = item.height ?? 0
+  const top = Math.max(0, wallHeight - height)
+  return item.placement === "ceiling"
+    ? top
+    : Math.max(0, Math.min(top, 1.5 - height / 2))
 }

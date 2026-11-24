@@ -28,6 +28,8 @@ const colors = {
 }
 
 const planViewWallHeight = 0.35
+/** Finish floors sit above the slab and below the grid to avoid z-fighting. */
+/** Wall skins sit just off the wall face; opening frames still stand proud. */
 const frameSize = 0.05
 const doorOpenAngle = THREE.MathUtils.degToRad(85)
 const doorOpenDistance = 1.3
@@ -855,20 +857,21 @@ export function buildRoomGroup(
       )
       continue
     }
-    group.add(
-      buildWall(
-        wall,
-        openings,
-        mode === "3d"
-          ? studioWallHeight(wall, model, exterior, overview)
-          : wallHeight,
-        exterior,
-        offsetX,
-        offsetZ,
-        doorRest,
-        doors
-      )
+    const height =
+      mode === "3d"
+        ? studioWallHeight(wall, model, exterior, overview)
+        : wallHeight
+    const wallGroup = buildWall(
+      wall,
+      openings,
+      height,
+      exterior,
+      offsetX,
+      offsetZ,
+      doorRest,
+      doors
     )
+    group.add(wallGroup)
   }
   for (const room of model.rooms)
     finishRoom(group, model, room, mode, overview, offsetX, offsetZ, floorMaps)

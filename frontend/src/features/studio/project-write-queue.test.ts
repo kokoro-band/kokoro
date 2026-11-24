@@ -298,3 +298,47 @@ describe("saveFailureKind", () => {
     expect(saveFailureKind(new Error("quota"))).toBe("network")
   })
 })
+
+describe("furniture comparison", () => {
+  it("treats the same saved fields in another key order as unchanged", () => {
+    const drafted = {
+      id: "a",
+      catalogId: "sofa",
+      name: "소파",
+      category: "소파" as const,
+      x: 1,
+      z: 1,
+      rotation: 0,
+      color: "#000000",
+      variantId: "grey",
+    }
+    const { id, variantId, ...rest } = drafted
+    const stored = { id, variantId, ...rest }
+    expect(sameFurniture([drafted], [stored])).toBe(true)
+    expect(sameFurniture([drafted], [{ ...stored, x: 2 }])).toBe(false)
+  })
+})
+
+const measured: Furniture = {
+  id: "box",
+  catalogId: "custom-box",
+  name: "냉장고",
+  category: "기타",
+  x: 1,
+  z: 1,
+  rotation: 0,
+  color: "#CCCCCC",
+  size: { width: 0.6, depth: 0.7, height: 1.8 },
+}
+
+it("treats a server copy with the same measured size as the same layout", () => {
+  expect(
+    sameFurniture([measured], [{ ...measured, size: { ...measured.size! } }])
+  ).toBe(true)
+  expect(
+    sameFurniture(
+      [measured],
+      [{ ...measured, size: { ...measured.size!, height: 1.9 } }]
+    )
+  ).toBe(false)
+})

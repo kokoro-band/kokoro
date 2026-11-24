@@ -2,11 +2,16 @@
 import { act, StrictMode, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, describe, expect, it, vi } from "vite-plus/test"
+import {
+  preferencesKey,
+  updatePreferences,
+} from "@/features/settings/preferences"
 import { MeterField } from "./MeterField"
 
 const cleanups: (() => void)[] = []
 afterEach(() => {
   for (const cleanup of cleanups.splice(0)) cleanup()
+  localStorage.removeItem(preferencesKey)
   vi.unstubAllGlobals()
 })
 
@@ -139,5 +144,27 @@ describe("MeterField existing input behavior with real SEED components", () => {
     expect(field.output()).toBe("3.1")
     field.key("ArrowDown")
     expect(field.output()).toBe("3")
+  })
+})
+
+describe("MeterField length settings", () => {
+  it("shows millimeters and commits meters", () => {
+    updatePreferences({ lengthUnit: "mm" })
+    const field = setup()
+    expect(field.input.value).toBe("3000")
+    field.type("2,400")
+    field.key("Enter")
+    expect(field.input.value).toBe("2400")
+    expect(field.commit).toHaveBeenCalledExactlyOnceWith(2.4)
+  })
+
+  it("accepts feet and half inches and displays the committed length", () => {
+    updatePreferences({ lengthUnit: "ft-in" })
+    const field = setup()
+    expect(field.input.value).toBe("9′ 10″")
+    field.type("7′ 10½″")
+    field.key("Enter")
+    expect(field.input.value).toBe("7′ 10½″")
+    expect(field.commit).toHaveBeenCalledExactlyOnceWith(2.4)
   })
 })

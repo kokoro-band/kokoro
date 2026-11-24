@@ -141,15 +141,20 @@ async function sessionFromAnotherTab(username: string | null) {
   await flush()
 }
 
-describe("demo project entry", () => {
-  it("shows a first-project entry instead of the shared sample for an account with no projects", async () => {
-    await mount("fresh-01")
+function openProjectRoute(id: string) {
+  window.location.hash = `#/project/${id}`
+}
 
-    expect(requestedUrls()).toEqual(["/projects"])
+describe("demo project entry", () => {
+  it("starts an account with no projects on its own home and signs out from there", async () => {
+    window.location.hash = "#/"
+    await mount("fresh-01")
     await answer([])
 
     expect(requestedUrls()).not.toContain(`/projects/${sampleProject.id}`)
-    expect(document.body.textContent).toContain("첫 프로젝트를 만들어 주세요")
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain("예제 집부터 둘러보세요")
+    )
     expect(document.body.textContent).not.toContain(
       "프로젝트를 불러오지 못했어요"
     )
@@ -157,61 +162,10 @@ describe("demo project entry", () => {
     expect(currentSession()).toBeNull()
   })
 
-  it("replaces the active workspace on another tab's account switch and logs in again after a shared logout", async () => {
-    await mount("maker-01")
-    await answer([project("home-a", "첫 번째 집")])
-    await answer(project("home-a", "첫 번째 집"))
-    expect(document.body.textContent).toContain("첫 번째 집")
-    await sessionFromAnotherTab("maker-02")
-    expect(document.body.textContent).not.toContain("첫 번째 집")
-    expect(lastCall().config.url).toBe("/projects")
-    await answer([project("home-b", "두 번째 집")])
-    await answer(project("home-b", "두 번째 집"))
-    expect(document.body.textContent).toContain("두 번째 집")
-    await sessionFromAnotherTab(null)
-    expect(document.querySelector('input[type="password"]')).not.toBeNull()
-    expect(document.body.textContent).not.toContain("두 번째 집")
-    await sessionFromAnotherTab("maker-01")
-    expect(lastCall().config.url).toBe("/projects/home-a")
-    await answer(project("home-a", "다시 연 첫 번째 집"))
-    expect(document.body.textContent).toContain("다시 연 첫 번째 집")
-  })
-
-  it("drops a previous account's late startup response after switching accounts", async () => {
-    await mount("maker-01")
-    await answer([project("home-a", "이전 응답")])
-    const pending = lastCall()
-    expect(pending.config.url).toBe("/projects/home-a")
-    await sessionFromAnotherTab("maker-02")
-    expect(lastCall().config.url).toBe("/projects")
-    await act(async () => pending.resolve(project("home-a", "이전 응답")))
-    await flush()
-    expect(
-      localStorage.getItem("kokoro-active-server-project-v1:maker-02")
-    ).toBeNull()
-    expect(document.body.textContent).not.toContain("이전 응답")
-    await answer([])
-    expect(document.body.textContent).toContain("첫 프로젝트를 만들어 주세요")
-  })
-
-  it("opens the account's most recent project when nothing is remembered", async () => {
-    await mount("maker-01")
-
-    await answer([
-      project("recent-a", "최근 집"),
-      project("older-b", "예전 집"),
-    ])
-
-    expect(requestedUrls()).toEqual(["/projects", "/projects/recent-a"])
-    await answer(project("recent-a", "최근 집"))
-    await click("최근 집 프로젝트 메뉴")
-    expect(document.body.textContent).toContain("새 프로젝트")
-    expect(document.body.textContent).not.toContain("예제 집 열기")
-  })
-
   it("reopens the same account's project after signing out and back in", async () => {
+    openProjectRoute("project-a")
     await mount("maker-01")
-    await answer([project("project-a", "민지네 집")])
+    expect(lastCall().config.url).toBe("/projects/project-a")
     await answer(project("project-a", "민지네 집"))
     await click("민지네 집 프로젝트 메뉴")
     await click("로그아웃")
@@ -220,12 +174,12 @@ describe("demo project entry", () => {
     signIn("maker-01")
     await flush()
 
-    expect(requestedUrls()).toEqual(["/projects/project-a"])
+    expect(requestedUrls()).toContain("/projects/project-a")
   })
 
-  it("never opens the previous account's project after switching accounts", async () => {
+  it("goes home instead of opening the previous account's project", async () => {
+    openProjectRoute("project-a")
     await mount("maker-01")
-    await answer([project("project-a", "민지네 집")])
     await answer(project("project-a", "민지네 집"))
     await click("민지네 집 프로젝트 메뉴")
     await click("로그아웃")
@@ -234,6 +188,24 @@ describe("demo project entry", () => {
     signIn("maker-02")
     await flush()
 
-    expect(requestedUrls()).toEqual(["/projects"])
+    expect(requestedUrls()).not.toContain("/projects/project-a")
+    expect(window.location.hash).toBe("#/")
+  })
+
+  it("leaves the previous account's project when another tab switches accounts", async () => {
+    openProjectRoute("home-a")
+    await mount("maker-01")
+    const pending = lastCall()
+    expect(pending.config.url).toBe("/projects/home-a")
+    await sessionFromAnotherTab("maker-02")
+    await act(async () => pending.resolve(project("home-a", "이전 응답")))
+    await flush()
+    expect(window.location.hash).toBe("#/")
+    expect(document.body.textContent).not.toContain("이전 응답")
+    expect(
+      requestedUrls().filter((url) => url === "/projects/home-a")
+    ).toHaveLength(1)
+    await sessionFromAnotherTab(null)
+    expect(document.querySelector('input[type="password"]')).not.toBeNull()
   })
 })

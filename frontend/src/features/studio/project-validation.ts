@@ -6,8 +6,16 @@ import {
   type FurnitureSize,
   type Point2,
   type Project,
+  type ProjectFloor,
   type RoomModel,
 } from "./types"
+import {
+  maxFloorCount,
+  maxFloorHeight,
+  maxFloorNameLength,
+  minFloorHeight,
+} from "./floors"
+import { validVariantId } from "./furniture-catalog"
 import {
   assertFurnitureCount,
   maxFurnitureCount,
@@ -118,6 +126,19 @@ function polygon(
   check(Math.abs(area) > 1e-8)
   return points
 }
+export function assertRoomFinishes(model: RoomModel) {
+  for (const label of model.rooms) {
+    check(
+      label.floorFinish == null ||
+        Object.hasOwn(finishCatalog.floorFinish, label.floorFinish)
+    )
+    check(
+      label.wallFinish == null ||
+        Object.hasOwn(finishCatalog.wallFinish, label.wallFinish)
+    )
+  }
+}
+
 function room(value: unknown): RoomModel {
   const source = record(value)
   check(source.version === 2 && source.unit === "m")
@@ -241,10 +262,63 @@ export function assertFurnitureWrite(
     id(item.id, ids)
     furnitureSizeOf(id(item.catalogId), item.size)
     choice(item.category, furnitureCategories)
+    check(item.variantId === undefined || validVariantId(item.variantId))
     number(item.x)
     number(item.z)
     number(item.rotation)
+    check(item.locked === undefined || typeof item.locked === "boolean")
   }
+}
+
+function storedFurniture(value: unknown): Furniture[] {
+  const ids = new Set<string>()
+  return list(value, maxFurnitureCount).map((value) => {
+    const item = record(value)
+    const locked = item.locked
+    check(locked === undefined || typeof locked === "boolean")
+    const variantId = item.variantId
+    check(variantId === undefined || validVariantId(variantId))
+    const catalogId = id(item.catalogId)
+    const size = furnitureSizeOf(catalogId, item.size)
+    return {
+      id: id(item.id, ids),
+      catalogId,
+      name: text(item.name, 256),
+      category: choice(item.category, furnitureCategories),
+      ...(variantId === undefined ? {} : { variantId }),
+      // Valid out-of-room furniture stays available to the existing repair UI.
+      x: number(item.x),
+      z: number(item.z),
+      rotation: number(item.rotation),
+      color: text(item.color, 64),
+      ...(locked === undefined ? {} : { locked }),
+      ...(size ? { size } : {}),
+    }
+  })
+}
+
+function storedFloors(value: unknown): ProjectFloor[] {
+  const ids = new Set<string>()
+  return list(value, maxFloorCount, 1).map((value, index) => {
+    const floor = record(value)
+    const name = text(floor.name, maxFloorNameLength)
+    check(name.trim() === name)
+    const base = {
+      id: id(floor.id, ids),
+      name,
+      elevation: number(floor.elevation, 0, maxFloorCount * maxFloorHeight),
+      height: number(floor.height, minFloorHeight, maxFloorHeight),
+    }
+    if (index === 0) {
+      check(floor.room === undefined && floor.furniture === undefined)
+      return base
+    }
+    return {
+      ...base,
+      ...(floor.room != null ? { room: room(floor.room) } : {}),
+      furniture: storedFurniture(floor.furniture ?? []),
+    }
+  })
 }
 
 export function parseStoredProject(value: unknown): Project {
@@ -253,26 +327,7 @@ export function parseStoredProject(value: unknown): Project {
   check(/^[A-Za-z0-9_-]+$/.test(projectId))
   const dimensions = record(project.dimensions)
   const plan = record(project.floorPlan)
-  const ids = new Set<string>()
-  const furniture: Furniture[] = list(project.furniture, maxFurnitureCount).map(
-    (value) => {
-      const item = record(value)
-      const catalogId = id(item.catalogId)
-      const size = furnitureSizeOf(catalogId, item.size)
-      return {
-        id: id(item.id, ids),
-        catalogId,
-        name: text(item.name, 256),
-        category: choice(item.category, furnitureCategories),
-        // Valid out-of-room furniture stays available to the existing repair UI.
-        x: number(item.x),
-        z: number(item.z),
-        rotation: number(item.rotation),
-        color: text(item.color, 64),
-        ...(size ? { size } : {}),
-      }
-    }
-  )
+  const furniture = storedFurniture(project.furniture)
   const size = number(plan.size, 0)
   check(Number.isSafeInteger(size))
   return {
@@ -286,6 +341,7 @@ export function parseStoredProject(value: unknown): Project {
     },
     ...(project.room != null ? { room: room(project.room) } : {}),
     furniture,
+    ...(project.floors != null ? { floors: storedFloors(project.floors) } : {}),
     floorPlan: {
       fileName: text(plan.fileName, 255, true),
       size,
@@ -299,5 +355,14 @@ export function parseStoredProject(value: unknown): Project {
       uploadedAt: plan.uploadedAt === null ? null : date(plan.uploadedAt),
     },
     updatedAt: date(project.updatedAt),
+    ...(project.revision != null
+      ? { revision: revision(project.revision) }
+      : {}),
   }
+}
+
+function revision(value: unknown) {
+  const parsed = number(value, 0)
+  check(Number.isSafeInteger(parsed))
+  return parsed
 }

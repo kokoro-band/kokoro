@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test"
 
-test("the Kokoro header and tab share the logo and the header link focuses the workspace", async ({
+test("the Kokoro header and tab share the logo and the header link returns home", async ({
   page,
   request,
 }) => {
-  await page.goto("./")
-  const brand = page.getByRole("link", { name: "코코로", exact: true })
+  await page.goto("./#/project/living-room-01")
+  const brand = page.getByRole("link", { name: "코코로 홈", exact: true })
   const logo = brand.locator("img")
   await expect(logo).toBeInViewport({ ratio: 1 })
   await expect
@@ -28,5 +28,5 @@ test("the Kokoro header and tab share the logo and the header link focuses the w
   expect(logoBox!.x + logoBox!.width).toBeLessThanOrEqual(menuBox!.x)
   await brand.focus()
   await brand.press("Enter")
-  await expect(page.getByRole("main")).toBeFocused()
+  await expect(page).toHaveURL(/#\/$/)
 })

@@ -193,15 +193,27 @@ export function proposeBrowserIntent(
   const inFocus = (entry: Furniture) =>
     !focus?.length || containsPoint(focus, entry.x, entry.z)
   if (intent.action === "CLEAR") {
-    const cleared = project.furniture.filter(inFocus)
-    if (!cleared.length) throw new Error("비울 가구가 없어요.")
-    if (focus?.length)
+    const scoped = project.furniture.filter(inFocus)
+    const cleared = scoped.filter((entry) => !entry.locked)
+    const hasLocked = scoped.length !== cleared.length
+    if (!cleared.length)
+      throw new Error(hasLocked ? "가구가 잠겨 있어요." : "비울 가구가 없어요.")
+    if (focus?.length || hasLocked)
       return proposeLocalCommand(
         project,
-        { ...project, furniture: project.furniture.filter((e) => !inFocus(e)) },
+        {
+          ...project,
+          furniture: project.furniture.filter((e) => e.locked || !inFocus(e)),
+        },
         cleared.map((entry) => ({ type: "REMOVE", furnitureId: entry.id })),
-        "이 방의 가구를 모두 비우는 제안을 확인해 주세요.",
-        ["이 방의 가구를 모두 비웠어요"]
+        hasLocked
+          ? "잠금이 풀린 가구를 비우는 제안을 확인해 주세요."
+          : "이 방의 가구를 모두 비우는 제안을 확인해 주세요.",
+        [
+          hasLocked
+            ? "잠금이 풀린 가구를 비웠어요"
+            : "이 방의 가구를 모두 비웠어요",
+        ]
       )
     return proposeLocalCommand(
       project,
@@ -265,6 +277,7 @@ export function proposeBrowserIntent(
     return candidateResponse(project, matches)
   const current =
     matches.find((entry) => entry.id === furnitureId) ?? matches[0]
+  if (current.locked) throw new Error(`${current.name} 가구가 잠겨 있어요.`)
   const anchor = project.furniture.find(
     (entry) => entry.catalogId === intent.anchorCatalogId
   )

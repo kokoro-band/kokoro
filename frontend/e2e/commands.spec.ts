@@ -21,7 +21,9 @@ suite(
     const initial = await projectResponse(
       await addFurniture(page, room.id, "셸 체어")
     )
-    await page.getByRole("tab", { name: "AI 배치", exact: true }).click()
+    const assistant = page.getByRole("button", { name: "AI 배치", exact: true })
+    if ((await assistant.getAttribute("aria-pressed")) !== "true")
+      await assistant.click()
     await page
       .getByRole("textbox", { name: "가구 배치 요청", exact: true })
       .fill("방을 비워줘")

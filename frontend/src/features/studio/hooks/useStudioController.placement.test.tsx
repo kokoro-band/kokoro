@@ -7,6 +7,7 @@ import { useStudioController } from "./useStudioController"
 import { sampleProject } from "../data"
 import { placementIssues } from "../placement-issues"
 import type { Furniture, Project } from "../types"
+import { readActiveLocalProjectRaw } from "../local-project-store"
 
 type Studio = ReturnType<typeof useStudioController>
 const cleanups: (() => Promise<void>)[] = []
@@ -96,9 +97,7 @@ describe("manual placement controller", () => {
       studio().commitPreview()
     })
     expect(studio().project.furniture[0].x).toBe(5)
-    const saved = JSON.parse(
-      localStorage.getItem("kokoro-remodel-project-v1")!
-    ) as Project
+    const saved = JSON.parse(readActiveLocalProjectRaw()!) as Project
     expect(saved.furniture[0].x).toBe(5)
     expect(placementIssues(saved)).toEqual([])
     await act(async () => studio().undo())
@@ -146,9 +145,7 @@ describe("manual placement controller", () => {
       z: 2.5,
       rotation: 30,
     })
-    const saved = JSON.parse(
-      localStorage.getItem("kokoro-remodel-project-v1")!
-    ) as Project
+    const saved = JSON.parse(readActiveLocalProjectRaw()!) as Project
     expect(saved.furniture[0]).toMatchObject({ x: 1.5, z: 2.5, rotation: 30 })
     await act(async () => studio().undo())
     expect(studio().project.furniture[0]).toMatchObject({
@@ -195,4 +192,53 @@ describe("manual placement controller", () => {
     expect(studio().project.furniture).toHaveLength(2)
     expect(placementIssues(studio().project)).toEqual([])
   })
+})
+
+it("rejects drag, keyboard and delete on locked furniture", async () => {
+  const studio = await setup([{ ...sofa, locked: true }])
+  await act(async () => studio().selectFurniture(sofa.id))
+  await act(async () => {
+    expect(studio().moveFurniture(sofa.id, 1.5, 4)).toBe(false)
+    expect(studio().previewSelected({ z: 4 })).toBe(false)
+    studio().updateSelected({ rotation: 90 })
+    studio().deleteSelected()
+    studio().commitPreview()
+  })
+  expect(studio().project.furniture.find(({ id }) => id === sofa.id)).toEqual({
+    ...sofa,
+    locked: true,
+  })
+  expect(studio().canUndo).toBe(false)
+})
+
+it.each(["duplicate", "paste", "lock", "left"] as const)(
+  "records %s as one undo step",
+  async (action) => {
+    const studio = await setup([{ ...sofa, x: 4.5, z: 4 }])
+    const original = studio().project.furniture
+    await act(async () => studio().selectFurniture("chair"))
+    await act(async () => studio().selectFurniture(sofa.id, true))
+    expect(studio().editSelection).toBeTypeOf("function")
+    if (action === "paste")
+      await act(async () => studio().editSelection("copy"))
+    await act(async () => studio().editSelection(action))
+    expect(studio().project.furniture).not.toEqual(original)
+    await act(async () => studio().undo())
+    expect(studio().project.furniture).toEqual(original)
+    expect(studio().canUndo).toBe(false)
+  }
+)
+
+it("reselects a group after clearing selection and undoes grouping in one step", async () => {
+  const studio = await setup([sofa])
+  await act(async () => studio().selectFurniture("chair"))
+  await act(async () => studio().selectFurniture(sofa.id, true))
+  await act(async () => studio().editSelection("group"))
+  await act(async () => studio().selectFurniture(null))
+  await act(async () => studio().selectFurniture("chair"))
+  expect(studio().selectedIds).toEqual([sofa.id, "chair"])
+  await act(async () => studio().undo())
+  await act(async () => studio().selectFurniture("chair"))
+  expect(studio().selectedIds).toEqual(["chair"])
+  expect(studio().canUndo).toBe(false)
 })

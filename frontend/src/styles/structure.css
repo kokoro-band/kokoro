@@ -21,6 +21,7 @@
   display: grid;
   place-items: center;
   padding: var(--seed-dimension-x6);
+  padding-top: var(--viewport-top-inset);
 }
 
 .structure-start {
@@ -262,5 +263,173 @@
   .structure-actions {
     position: sticky;
     bottom: 0;
+  }
+}
+
+.plan-tool-buttons {
+  display: flex;
+  gap: var(--seed-dimension-x1);
+}
+
+.structure-canvas .viewport-hint {
+  max-width: calc(100% - 16rem);
+}
+
+.plan-view-options {
+  right: var(--seed-dimension-x3);
+  bottom: var(--seed-dimension-x3);
+  display: flex;
+  gap: var(--seed-dimension-x0_5);
+  padding: var(--seed-dimension-x1);
+  pointer-events: auto;
+  background: var(--seed-color-bg-layer-floating);
+  border: 1px solid var(--line);
+  border-radius: var(--seed-radius-r2);
+}
+
+.plan-orientation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seed-dimension-x2);
+  margin-top: var(--seed-dimension-x2);
+}
+
+.plan-orientation-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--seed-dimension-x1_5);
+}
+
+.plan-tool-buttons button[aria-pressed="true"],
+.plan-view-options button[aria-pressed="true"],
+.plan-measurement-list button[aria-pressed="true"] {
+  background: var(--seed-color-bg-transparent-selected);
+}
+
+.plan-surface[data-tool="measure"],
+.plan-surface[data-tool="guide"] {
+  cursor: crosshair;
+}
+
+.plan-surface[data-tool="select"] .plan-wall {
+  cursor: pointer;
+}
+
+.plan-wall[aria-pressed="true"],
+.plan-wall:focus-visible {
+  stroke: var(--seed-color-stroke-brand-solid);
+}
+
+.plan-rulers rect {
+  fill: var(--seed-color-bg-layer-fill);
+  stroke: var(--seed-color-stroke-neutral-muted);
+  stroke-width: 1;
+  cursor: crosshair;
+  vector-effect: non-scaling-stroke;
+}
+
+.plan-rulers line,
+.plan-guide {
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.plan-rulers line {
+  stroke: var(--seed-color-fg-neutral-muted);
+}
+
+.plan-guide {
+  stroke: var(--seed-color-fg-informative);
+  stroke-dasharray: 6 4;
+}
+
+.plan-auto-dimensions {
+  color: var(--seed-color-fg-neutral-muted);
+}
+
+.plan-measurement,
+.plan-measure-preview {
+  color: var(--seed-color-fg-informative);
+}
+
+.plan-measurement[data-selected="true"] {
+  color: var(--seed-color-fg-brand);
+}
+
+.plan-auto-dimensions line,
+.plan-measurement line,
+.plan-measure-preview line {
+  stroke: currentColor;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.plan-auto-dimensions text,
+.plan-measurement text,
+.plan-measure-preview text {
+  fill: currentColor;
+  stroke: var(--seed-color-bg-layer-default);
+  paint-order: stroke;
+  text-anchor: middle;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--seed-font-weight-medium);
+  pointer-events: none;
+}
+
+.plan-surface[data-tool="measure"] .plan-measurement-label {
+  cursor: pointer;
+  pointer-events: bounding-box;
+}
+
+.plan-measurement-handle,
+.plan-measure-preview circle {
+  fill: var(--seed-color-bg-layer-default);
+  stroke: currentColor;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.plan-measurement-handle {
+  cursor: move;
+}
+
+.plan-measure-preview {
+  pointer-events: none;
+}
+
+.plan-measurement-list {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.plan-measurement-list li {
+  display: flex;
+  justify-content: space-between;
+}
+
+@container viewport (max-width: 30rem) {
+  .structure-canvas {
+    padding-top: calc(
+      var(--viewport-top-inset) + var(--layout-floating-bar) +
+        var(--seed-dimension-x2)
+    );
+  }
+}
+
+@container viewport (max-width: 60rem) {
+  .plan-tool-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .plan-tool-buttons .seed-action-button {
+    padding-inline: var(--seed-dimension-x2);
   }
 }

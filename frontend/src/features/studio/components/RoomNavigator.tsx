@@ -1,13 +1,12 @@
 import { FinishPalette } from "./RoomFinishes"
 import type { Surface } from "../room-finishes"
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { IconChevronLeftLine } from "@karrotmarket/react-monochrome-icon"
 import { ActionButton, Icon } from "@seed-design/react"
-import { List, ListButtonItem } from "seed-design/ui/list"
 import { TabsList, TabsRoot, TabsTrigger } from "seed-design/ui/tabs"
 
 import { Type } from "@/components/kokoro/Type"
-import { formatMeters, formatPrice } from "@/features/studio/format"
+import { formatPrice } from "@/features/studio/format"
 import {
   furniturePrice,
   roomArea,
@@ -18,80 +17,64 @@ import {
   type Furniture,
   type Project,
 } from "@/features/studio/types"
-import type { PlacementIssue } from "@/features/studio/placement-issues"
 
-import { FurnitureThumb } from "./FurnitureThumb"
 import type { CatalogSort } from "../catalog-search"
 import { FurnitureLibrary } from "./FurnitureLibrary"
 import { RoomChoices } from "./RoomChoices"
-import { PlacementIssueList } from "./PlacementIssueList"
 
 function sumPrice(items: Furniture[]) {
   return items.reduce((total, item) => total + furniturePrice(item), 0)
 }
 
+// 집 전체에서는 방 목록이 먼저 보이고, 방에 들어가지 않고도 가구를 놓거나 고릅니다.
+export type HouseTab = "rooms" | "furniture" | "placed"
+
 export function RoomNavigator({
   project,
   roomIndex,
   tab,
+  houseTab,
   category,
-  selectedId,
   onRoomChange,
   onTabChange,
+  onHouseTabChange,
   onCategoryChange,
   onSetFinish,
   onAddFurniture,
   onAddFromPhoto,
   allowCatalogDrag,
-  onSelectFurniture,
-  issues,
-  onSelectIssue,
+  placed,
 }: {
   project: Project
   roomIndex: number | null
   tab: "furniture" | "placed"
   category: Category
-  selectedId: string | null
   onRoomChange: (index: number | null) => void
   onTabChange: (tab: "furniture" | "placed") => void
+  houseTab: HouseTab
+  onHouseTabChange: (tab: HouseTab) => void
   onSetFinish?: (index: number | null, surface: Surface, id: string) => void
   onCategoryChange: (category: Category) => void
-  onAddFurniture: (catalogId: string) => void
+  onAddFurniture: (catalogId: string, variantId?: string) => void
   /** 사진으로 크기를 재서 가구를 추가합니다. 없으면 버튼을 숨깁니다. */
   onAddFromPhoto?: () => void
   allowCatalogDrag: boolean
-  onSelectFurniture: (id: string) => void
-  issues: PlacementIssue[]
-  onSelectIssue: (id: string) => void
+  placed: ReactNode
 }) {
   const [finishesOpen, setFinishesOpen] = useState(false)
   const [query, setQuery] = useState("")
   const [sort, setSort] = useState<CatalogSort>("default")
-  // 집 전체에서는 방 목록이 먼저 보이고, 방에 들어가지 않고도 가구를 놓거나 고릅니다.
-  const [houseTab, setHouseTab] = useState<"rooms" | typeof tab>("rooms")
   const rooms = project.room?.rooms ?? []
   const room = roomIndex === null ? null : rooms[roomIndex]
-  const issueList = (
-    <PlacementIssueList
-      furniture={project.furniture}
-      issues={issues}
-      rooms={rooms}
-      roomIndex={room ? roomIndex : null}
-      selectedId={selectedId}
-      onSelect={onSelectIssue}
-    />
-  )
 
   const roomFurniture = room
     ? project.furniture.filter(
         (item) => roomForFurniture(rooms, item) === roomIndex
       )
     : project.furniture
-  const placeName = (item: Furniture) =>
-    rooms[roomForFurniture(rooms, item)]?.name ?? "방 밖"
   const activeTab = room ? tab : houseTab
-  const changeTab = (value: typeof houseTab) => {
-    if (!room) setHouseTab(value)
+  const changeTab = (value: HouseTab) => {
+    if (!room) onHouseTabChange(value)
     else if (value !== "rooms") onTabChange(value)
   }
 
@@ -134,7 +117,7 @@ export function RoomNavigator({
         value={finishesOpen ? "finishes" : activeTab}
         onValueChange={(value) => {
           setFinishesOpen(value === "finishes")
-          if (value !== "finishes") changeTab(value as typeof houseTab)
+          if (value !== "finishes") changeTab(value as HouseTab)
         }}
         triggerLayout="fill"
         size="small"
@@ -158,7 +141,6 @@ export function RoomNavigator({
         />
       ) : activeTab === "rooms" ? (
         <div className="panel-body">
-          {issueList}
           <Type variant="description" as="p" className="panel-intro">
             꾸밀 방을 고르세요. 평면도에서 방을 눌러도 돼요.
           </Type>
@@ -172,7 +154,6 @@ export function RoomNavigator({
         </div>
       ) : activeTab === "furniture" ? (
         <div className="panel-body">
-          {issueList}
           <FurnitureLibrary
             allowDrag={allowCatalogDrag}
             roomName={room?.name ?? "집"}
@@ -188,7 +169,6 @@ export function RoomNavigator({
         </div>
       ) : roomFurniture.length === 0 ? (
         <div className="panel-body panel-empty">
-          {issueList}
           <Type variant="heading" as="p">
             {room
               ? "아직 이 방에 놓은 가구가 없어요"
@@ -206,39 +186,7 @@ export function RoomNavigator({
           </ActionButton>
         </div>
       ) : (
-        <div className="panel-body">
-          {issueList}
-          <List className="catalog-list">
-            {roomFurniture.map((item) => (
-              <ListButtonItem
-                key={item.id}
-                data-furniture-id={item.id}
-                highlighted={selectedId === item.id}
-                aria-pressed={selectedId === item.id}
-                // 집 전체에서는 가구가 어느 방에 있는지도 알려 줍니다. 접미 글자는
-                // 버튼 밖에 그려지므로 보조기기에는 설명으로 따로 전합니다.
-                aria-description={room ? undefined : placeName(item)}
-                suffix={
-                  !room && (
-                    <Type variant="caption" maxLines={1}>
-                      {placeName(item)}
-                    </Type>
-                  )
-                }
-                prefix={
-                  <FurnitureThumb
-                    catalogId={item.catalogId}
-                    category={item.category}
-                    color={item.color}
-                  />
-                }
-                title={item.name}
-                detail={`위치 가로 ${formatMeters(item.x)} · 세로 ${formatMeters(item.z)} · ${item.rotation}°`}
-                onClick={() => onSelectFurniture(item.id)}
-              />
-            ))}
-          </List>
-        </div>
+        <div className="panel-body">{placed}</div>
       )}
       {!room && (
         <footer className="panel-footer panel-total">

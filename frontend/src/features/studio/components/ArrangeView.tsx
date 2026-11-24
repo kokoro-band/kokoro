@@ -13,6 +13,7 @@ import {
   IconSlider2HorizontalLine,
   IconDot3HorizontalChatbubbleLeftLine,
   IconSquare2StackedLine,
+  IconSquareSplitedVerticalLeftLine,
   IconTrashcanLine,
   IconXmarkLine,
 } from "@karrotmarket/react-monochrome-icon"
@@ -20,17 +21,13 @@ import { ActionButton, BottomSheet, Icon, PrefixIcon } from "@seed-design/react"
 import { ResultSection } from "seed-design/ui/result-section"
 import { SnackbarAvoidOverlap } from "seed-design/ui/snackbar"
 import { ActionableCallout } from "seed-design/ui/callout"
-import {
-  TabsContent,
-  TabsList,
-  TabsRoot,
-  TabsTrigger,
-} from "seed-design/ui/tabs"
 
+import type { SelectionAction } from "@/features/editing/furniture-edits"
 import { Type } from "@/components/kokoro/Type"
 import { useShortcut } from "@/features/studio/hooks/useShortcut"
 import type { useStudioController } from "@/features/studio/hooks/useStudioController"
 import {
+  roomAtPoint,
   roomCenter,
   roomForFurniture,
 } from "@/features/studio/house-navigation"
@@ -44,15 +41,25 @@ import { AssistantPanel } from "./AssistantPanel"
 import { FurnitureInspector } from "./FurnitureInspector"
 import { FurnitureRoomMenu } from "./FurnitureRoomMenu"
 import { FurnitureThumb } from "./FurnitureThumb"
-import { FurnitureShortcuts } from "./FurnitureShortcuts"
 import { HouseMap } from "./HouseMap"
 import { PhotoFurnitureDialog } from "./PhotoFurnitureDialog"
-import { RoomNavigator } from "./RoomNavigator"
+import { PlacedFurnitureList } from "./PlacedFurnitureList"
+import { PlacementIssueList, PlacementStatus } from "./PlacementIssueList"
+import { RoomNavigator, type HouseTab } from "./RoomNavigator"
 import { SceneEditor } from "./SceneEditor"
 
 type Studio = ReturnType<typeof useStudioController>
-type InspectorTab = "selection" | "assistant"
-type MobileSheet = "navigator" | "selection" | "assistant" | null
+const navigatorClosedKey = "kokoro-arrange-navigator-closed"
+
+function readNavigatorOpen() {
+  try {
+    return localStorage.getItem(navigatorClosedKey) !== "true"
+  } catch {
+    return true
+  }
+}
+
+type MobileSheet = "navigator" | "selection" | "assistant" | "issues" | null
 
 export function ArrangeView({
   studio,
@@ -67,8 +74,22 @@ export function ArrangeView({
   onRoomChange: (index: number | null) => void
   onOpenStructure: () => void
 }) {
-  const [inspectorTab, setInspectorTab] = useState<InspectorTab>("selection")
   const [photoOpen, setPhotoOpen] = useState(false)
+  const [assistantOpen, setAssistantOpen] = useState(() =>
+    Boolean(studio.input.trim())
+  )
+  const [houseTab, setHouseTab] = useState<HouseTab>("rooms")
+  const [navigatorOpen, setNavigatorState] = useState(readNavigatorOpen)
+  const setNavigatorOpen = (open: boolean) => {
+    setNavigatorState(open)
+    try {
+      if (open) localStorage.removeItem(navigatorClosedKey)
+      else localStorage.setItem(navigatorClosedKey, "true")
+    } catch {
+      // The fold still works for this visit.
+    }
+  }
+  const addPoint = useRef<Point2 | undefined>(undefined)
   const [sheet, setSheet] = useState<MobileSheet>(null)
   const houseRoom = studio.project.room
   const rooms = houseRoom?.rooms ?? []
@@ -78,7 +99,7 @@ export function ArrangeView({
   // RoomScene은 onSelect가 바뀌면 장면을 다시 만들기 때문에 참조를 고정합니다.
   const selectFurniture = useCallback(
     (id: string | null) => {
-      if (id) setInspectorTab("selection")
+      if (id) setAssistantOpen(false)
       // 모바일에서는 화면을 가리지 않도록 시트 대신 작은 도구 줄만 보여 줍니다.
       if (isMobile) setSheet(null)
       selectStudioFurniture(id)
@@ -87,9 +108,9 @@ export function ArrangeView({
   )
   // Scene picks don't open the mobile sheet, so it won't cover a drag.
   const selectSceneFurniture = useCallback(
-    (id: string | null) => {
-      if (id) setInspectorTab("selection")
-      selectStudioFurniture(id)
+    (id: string | null, extend?: boolean, preserve?: boolean) => {
+      if (id) setAssistantOpen(false)
+      selectStudioFurniture(id, extend, preserve)
     },
     [selectStudioFurniture]
   )
@@ -108,6 +129,17 @@ export function ArrangeView({
   )
   const dockPlaceRef = useRef<HTMLButtonElement>(null)
   const selected = studio.selected
+  const selectedIds = studio.selectedIds
+  const selectedItems = studio.project.furniture.filter((item) =>
+    selectedIds.includes(item.id)
+  )
+  const anyMovable = selectedItems.some((item) => !item.locked)
+  const boxSelect = (ids: string[], extend: boolean) => {
+    if (ids.length) setAssistantOpen(false)
+    studio.selectFurnitureMany(
+      extend ? [...new Set([...selectedIds, ...ids])] : ids
+    )
+  }
   const issues = useMemo(
     () => placementIssues(studio.project),
     [studio.project]
@@ -123,13 +155,14 @@ export function ArrangeView({
   const hasSelection = hasHouse && Boolean(selected)
 
   /** 방을 바꿔도 고른 가구가 새 화면에 보이면 선택을 그대로 둡니다. */
-  const changeRoom = (index: number | null) => {
+  const changeRoom = (index: number | null, keepSheet = false) => {
     const shown =
       selected &&
       (index === null || roomForFurniture(rooms, selected) === index)
     if (!shown) studio.selectFurniture(null)
+    addPoint.current = undefined
     onRoomChange(index)
-    if (isMobile && index !== null) setSheet(null)
+    if (isMobile && index !== null && !keepSheet) setSheet(null)
   }
 
   /**
@@ -191,19 +224,28 @@ export function ArrangeView({
   const nudge = (event: KeyboardEvent, distance: number) => {
     // 3D 화면을 돌려 놓았으면 화면에서 보이는 방향대로 옮깁니다.
     const direction = nudgeDirection(event.code, viewForwardRef.current)
-    if (!selected || !direction) return
+    const anchor = selected?.locked
+      ? selectedItems.find((item) => !item.locked)
+      : selected
+    if (!anchor || !direction) return
     // 벽에 붙은 가구는 0.1 m 눈금 밖에 있으므로 지금 자리에서 그대로 더합니다.
     if (
-      studio.previewSelected({
-        x: selected.x + direction[0] * distance,
-        z: selected.z + direction[1] * distance,
-      })
+      studio.moveFurniture(
+        anchor.id,
+        anchor.x + direction[0] * distance,
+        anchor.z + direction[1] * distance,
+        false
+      )
     )
       keyboardPendingRef.current = true
   }
 
   const rotate = (degrees: number) => {
     if (!selected) return
+    if (selectedIds.length > 1) {
+      studio.editSelection(degrees > 0 ? "rotate" : "rotateBack")
+      return
+    }
     follow(
       studio.updateSelected({
         rotation: (selected.rotation + degrees + 360) % 360,
@@ -261,6 +303,7 @@ export function ArrangeView({
       (item) => item.dataset.furnitureId === selected.id
     )
     studio.deleteSelected()
+    if (!anyMovable) return
     if (isMobile) {
       setSheet(null)
       requestAnimationFrame(focusDock)
@@ -285,8 +328,14 @@ export function ArrangeView({
       setSheet("assistant")
       return
     }
-    setInspectorTab("assistant")
+    setAssistantOpen(true)
     requestAnimationFrame(() => assistantInputRef.current?.focus())
+  }
+
+  const panelShown = Boolean(selected) || assistantOpen
+  const toggleAssistant = () => {
+    if (assistantOpen) setAssistantOpen(false)
+    else openAssistant()
   }
 
   useShortcut("nudge", (event) => nudge(event, 0.1), { enabled: hasSelection })
@@ -297,9 +346,6 @@ export function ArrangeView({
   useShortcut("nudge", commitKeyboardMove, { enabled: hasHouse, keyup: true })
   useShortcut("rotate", () => rotate(90), { enabled: hasSelection })
   useShortcut("rotateBack", () => rotate(-90), { enabled: hasSelection })
-  useShortcut("duplicateFurniture", studio.duplicateSelected, {
-    enabled: hasSelection,
-  })
   useShortcut("deleteFurniture", deleteSelected, { enabled: hasSelection })
   useShortcut(
     "arrangeEscape",
@@ -311,7 +357,27 @@ export function ArrangeView({
   )
   useShortcut("previousRoom", () => stepRoom(-1), { enabled: hasHouse })
   useShortcut("nextRoom", () => stepRoom(1), { enabled: hasHouse })
+  useShortcut(
+    "toggleLayers",
+    () => {
+      const showing = roomIndex === null ? houseTab : studio.leftTab
+      if (showing === "placed") {
+        if (roomIndex === null) setHouseTab("rooms")
+        else studio.setLeftTab("furniture")
+        if (isMobile) setSheet(null)
+        return
+      }
+      setNavigatorOpen(true)
+      if (roomIndex === null) setHouseTab("placed")
+      else studio.setLeftTab("placed")
+      if (isMobile) setSheet("navigator")
+    },
+    { enabled: hasHouse && studio.mode !== "vr" }
+  )
   useShortcut("focusAssistant", openAssistant, { enabled: hasHouse })
+  useShortcut("toggleNavigator", () => setNavigatorOpen(!navigatorOpen), {
+    enabled: hasHouse && !isMobile,
+  })
 
   if (!houseRoom || rooms.length === 0) {
     return (
@@ -333,10 +399,45 @@ export function ArrangeView({
     )
   }
 
-  const addFurniture = (source: string | Furniture) => {
-    if (!studio.addFurniture(source, room ? roomCenter(room) : undefined, room))
-      return false
-    setInspectorTab("selection")
+  const openCatalog = (point?: Point2) => {
+    const index = point ? roomAtPoint(rooms, ...point) : roomIndex
+    if (index !== roomIndex) changeRoom(index === -1 ? null : index)
+    addPoint.current = point
+    setHouseTab("furniture")
+    studio.setLeftTab("furniture")
+    setNavigatorOpen(true)
+    if (isMobile) setSheet("navigator")
+    else
+      requestAnimationFrame(() =>
+        navigatorRef.current
+          ?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+          ?.focus()
+      )
+  }
+
+  const edit = (action: SelectionAction, point?: Point2, targetId?: string) => {
+    const index = point ? roomAtPoint(rooms, ...point) : -1
+    const targetRoom = index >= 0 ? rooms[index] : point ? null : room
+    studio.editSelection(
+      action,
+      action === "wall" || action === "roomCenter" ? null : targetRoom,
+      point,
+      targetId ? [targetId] : undefined
+    )
+    if ((action === "paste" || action === "duplicate") && roomIndex !== null)
+      setMoveCommits((count) => count + 1)
+  }
+
+  const addFurniture = (source: string | Furniture, variantId?: string) => {
+    setAssistantOpen(false)
+    const added = studio.addFurniture(
+      source,
+      addPoint.current ?? (room ? roomCenter(room) : undefined),
+      room,
+      variantId
+    )
+    addPoint.current = undefined
+    if (!added) return false
     // 방금 놓은 가구를 화면에서 바로 보고 옮길 수 있게 시트를 닫습니다.
     if (isMobile) setSheet(null)
     return true
@@ -348,23 +449,53 @@ export function ArrangeView({
     studio.sendMessage(text, room?.polygon)
   }
 
+  const placed = (
+    <PlacedFurnitureList
+      project={studio.project}
+      visibleProject={studio.visibleProject}
+      roomIndex={roomIndex}
+      selectedIds={selectedIds}
+      issues={issues}
+      onSelect={(id, extend) => {
+        selectSceneFurniture(id, extend)
+        if (isMobile) setSheet(null)
+      }}
+      onVisibility={studio.toggleFurnitureVisibility}
+      onLock={(id, locked) =>
+        studio.editSelection(locked ? "lock" : "unlock", null, undefined, [id])
+      }
+    />
+  )
+
+  const issueProps = {
+    furniture: studio.project.furniture,
+    issues,
+    rooms,
+    roomIndex,
+    selectedId: studio.selectedId,
+    onSelect: (id: string) => {
+      selectIssue(id)
+      if (isMobile) setSheet("selection")
+    },
+  }
+  const issueList = <PlacementIssueList {...issueProps} />
+
   const navigator = (
     <RoomNavigator
       project={studio.project}
       roomIndex={roomIndex}
       tab={studio.leftTab}
+      houseTab={houseTab}
       category={studio.category}
-      selectedId={studio.selectedId}
       onRoomChange={changeRoom}
       onTabChange={studio.setLeftTab}
+      onHouseTabChange={setHouseTab}
       onCategoryChange={studio.setCategory}
       onSetFinish={studio.setFinish}
       onAddFurniture={addFurniture}
       onAddFromPhoto={() => setPhotoOpen(true)}
       allowCatalogDrag={!isMobile && studio.mode !== "vr"}
-      onSelectFurniture={selectFurniture}
-      issues={issues}
-      onSelectIssue={selectIssue}
+      placed={placed}
     />
   )
 
@@ -372,6 +503,9 @@ export function ArrangeView({
     <FurnitureInspector
       key={selected.id}
       selected={selected}
+      selection={selectedItems}
+      canUngroup={studio.canUngroup}
+      onEdit={edit}
       issue={selectedIssue?.reason}
       bounds={studio.roomBounds}
       onPlace={placeSelected}
@@ -386,50 +520,7 @@ export function ArrangeView({
       menuContainer={isMobile ? sheetMenuContainer : undefined}
       onClose={isMobile ? undefined : () => selectFurniture(null)}
     />
-  ) : (
-    <div className="inspector-empty">
-      <Type variant="heading" as="p">
-        가구를 골라 보세요
-      </Type>
-      <Type variant="description" as="p">
-        화면이나 목록에서 가구를 누르면 여기서 위치와 방향을 바꿀 수 있어요.
-      </Type>
-      {!isMobile && (
-        <FurnitureShortcuts
-          key={roomIndex ?? "house"}
-          items={studio.project.furniture}
-          rooms={rooms}
-          roomIndex={roomIndex}
-          onSelect={(id) => {
-            selectionPanelRef.current?.focus()
-            selectFurniture(id)
-          }}
-        />
-      )}
-      <details className="inspector-help">
-        <summary>
-          <Type variant="label">편집 단축키</Type>
-        </summary>
-        <ul className="inspector-tips">
-          <li>
-            <Type variant="description">
-              2번 가구 이동 도구로 끌어서 옮겨요.
-            </Type>
-          </li>
-          <li>
-            <Type variant="description">
-              {shortcutText("undo")}로 방금 한 일을 되돌릴 수 있어요.
-            </Type>
-          </li>
-          <li>
-            <Type variant="description">
-              {shortcutText("guide")}를 누르면 단축키를 모두 볼 수 있어요.
-            </Type>
-          </li>
-        </ul>
-      </details>
-    </div>
-  )
+  ) : null
 
   const assistant = (
     <AssistantPanel
@@ -452,13 +543,19 @@ export function ArrangeView({
   const scene = (
     <SceneEditor
       key={studio.project.id}
-      project={studio.project}
+      project={studio.visibleProject}
       focusRoom={room}
       selectedId={studio.selectedId}
       selectionActions={{
         rotate: () => rotate(90),
         duplicate: studio.duplicateSelected,
       }}
+      selectedIds={selectedIds}
+      canPaste={studio.canPaste}
+      canUngroup={studio.canUngroup}
+      onEdit={edit}
+      onCatalog={openCatalog}
+      onBoxSelect={boxSelect}
       mode={studio.mode}
       isMobile={isMobile}
       canUndo={studio.canUndo}
@@ -473,8 +570,7 @@ export function ArrangeView({
           ? {
               canPlace: (item) => canDropFurniture(studio.project, item, room),
               place: (item) => {
-                if (studio.dropFurniture(item, room))
-                  setInspectorTab("selection")
+                studio.dropFurniture(item, room)
               },
             }
           : undefined
@@ -486,10 +582,42 @@ export function ArrangeView({
       onMoveEnd={commitMove}
       onConstrainPose={studio.constrainPose}
       onPlace={studio.placeFurniture}
+      ghostFloors={studio.ghostFloors}
+      {...(!isMobile && {
+        leadingControls: (
+          <ActionButton
+            variant="ghost"
+            size="small"
+            layout="iconOnly"
+            aria-label={
+              navigatorOpen ? "방과 가구 패널 접기" : "방과 가구 패널 펼치기"
+            }
+            title={`${navigatorOpen ? "방과 가구 패널 접기" : "방과 가구 패널 펼치기"} (${shortcutText("toggleNavigator")})`}
+            aria-expanded={navigatorOpen}
+            aria-controls="arrange-navigator"
+            onClick={() => setNavigatorOpen(!navigatorOpen)}
+          >
+            <Icon svg={<IconSquareSplitedVerticalLeftLine />} size="x5" />
+          </ActionButton>
+        ),
+        status: <PlacementStatus {...issueProps} />,
+        trailingControls: (
+          <ActionButton
+            variant="ghost"
+            size="small"
+            aria-pressed={assistantOpen}
+            title={`AI 배치 (${shortcutText("focusAssistant")})`}
+            onClick={toggleAssistant}
+          >
+            <PrefixIcon svg={<IconDot3HorizontalChatbubbleLeftLine />} />
+            AI 배치
+          </ActionButton>
+        ),
+      })}
       minimap={
         <HouseMap
           room={houseRoom}
-          furniture={studio.project.furniture}
+          furniture={studio.visibleProject.furniture}
           selectedRoom={roomIndex}
           onEnter={changeRoom}
           compact
@@ -515,7 +643,9 @@ export function ArrangeView({
           : "방과 가구"
         : sheet === "assistant"
           ? "AI 배치"
-          : "선택한 가구"
+          : sheet === "issues"
+            ? "배치 확인"
+            : "선택한 가구"
     return (
       <div className="arrange arrange-mobile">
         {issues.length > 0 && (
@@ -524,7 +654,7 @@ export function ArrangeView({
             className="placement-mobile-notice"
             title={`배치 확인 필요 ${issues.length}개`}
             description="가구를 골라 위치를 수정하세요."
-            onClick={() => setSheet("navigator")}
+            onClick={() => setSheet("issues")}
           />
         )}
         {scene}
@@ -564,7 +694,7 @@ export function ArrangeView({
               >
                 <Icon svg={<IconSquare2StackedLine />} size="x5" />
               </ActionButton>
-              {moveTargets.length > 0 && (
+              {!selected.locked && moveTargets.length > 0 && (
                 <FurnitureRoomMenu
                   targets={moveTargets}
                   onMove={moveToRoom}
@@ -576,6 +706,7 @@ export function ArrangeView({
                 size="small"
                 layout="iconOnly"
                 aria-label="90도 돌리기"
+                disabled={!anyMovable}
                 onClick={() => rotate(90)}
               >
                 <Icon svg={<IconArrowClockwiseCircularLine />} size="x5" />
@@ -586,6 +717,7 @@ export function ArrangeView({
                 layout="iconOnly"
                 color="fg.critical"
                 aria-label="가구 빼기"
+                disabled={!anyMovable}
                 onClick={deleteSelected}
               >
                 <Icon svg={<IconTrashcanLine />} size="x5" />
@@ -666,6 +798,7 @@ export function ArrangeView({
                 maxHeight={sheet === "selection" ? "72dvh" : "56dvh"}
               >
                 {sheet === "navigator" && navigator}
+                {sheet === "issues" && issueList}
                 {sheet === "assistant" && assistant}
                 {sheet === "selection" && (
                   <div className="panel">
@@ -682,40 +815,57 @@ export function ArrangeView({
   }
 
   return (
-    <div className="arrange">
+    <div className="arrange" data-navigator={navigatorOpen ? "open" : "closed"}>
       <aside
         ref={navigatorRef}
+        id="arrange-navigator"
         className="arrange-navigator"
         aria-label="방과 가구"
+        hidden={!navigatorOpen}
       >
         {navigator}
       </aside>
-      {scene}
-      <aside className="arrange-inspector" aria-label="편집 도구">
-        <TabsRoot
-          className="inspector-tabs"
-          value={inspectorTab}
-          onValueChange={(value) => setInspectorTab(value as InspectorTab)}
-          triggerLayout="fill"
-          size="small"
-        >
-          <TabsList aria-label="편집 도구">
-            <TabsTrigger value="selection">선택한 가구</TabsTrigger>
-            <TabsTrigger value="assistant">AI 배치</TabsTrigger>
-          </TabsList>
-          <TabsContent
-            value="selection"
-            className="inspector-panel"
-            ref={selectionPanelRef}
-            tabIndex={-1}
-          >
-            {selection}
-          </TabsContent>
-          <TabsContent value="assistant" className="inspector-panel">
-            {assistant}
-          </TabsContent>
-        </TabsRoot>
-      </aside>
+      <div
+        className="arrange-stage"
+        data-panel={panelShown ? "open" : undefined}
+      >
+        {scene}
+        {panelShown && (
+          <aside className="arrange-panel" aria-label="편집 도구">
+            {assistantOpen ? (
+              <>
+                <header className="arrange-panel-head">
+                  <Icon
+                    svg={<IconDot3HorizontalChatbubbleLeftLine />}
+                    size="x4"
+                  />
+                  <Type variant="label" as="h2">
+                    AI 배치
+                  </Type>
+                  <ActionButton
+                    variant="ghost"
+                    size="small"
+                    layout="iconOnly"
+                    aria-label="AI 배치 닫기"
+                    onClick={() => setAssistantOpen(false)}
+                  >
+                    <Icon svg={<IconXmarkLine />} size="x4" />
+                  </ActionButton>
+                </header>
+                <div className="inspector-panel">{assistant}</div>
+              </>
+            ) : (
+              <div
+                className="inspector-panel"
+                ref={selectionPanelRef}
+                tabIndex={-1}
+              >
+                {selection}
+              </div>
+            )}
+          </aside>
+        )}
+      </div>
       {photoDialog}
     </div>
   )

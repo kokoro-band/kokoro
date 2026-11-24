@@ -1,5 +1,5 @@
 import { Fragment, useRef, type KeyboardEvent, type ReactNode } from "react"
-import { ActionButton, PrefixIcon } from "@seed-design/react"
+import { ActionButton, Icon, PrefixIcon } from "@seed-design/react"
 
 export type ToolbarChoiceItem<T extends string> = {
   value: T
@@ -21,6 +21,7 @@ export function ToolbarChoice<T extends string>({
   onValueChange,
   size = "small",
   renderItem,
+  iconOnly = false,
   "aria-label": ariaLabel,
 }: {
   items: ToolbarChoiceItem<T>[]
@@ -28,6 +29,7 @@ export function ToolbarChoice<T extends string>({
   onValueChange: (value: T) => void
   size?: "xsmall" | "small"
   renderItem?: (item: ToolbarChoiceItem<T>, button: ReactNode) => ReactNode
+  iconOnly?: boolean
   "aria-label": string
 }) {
   const groupRef = useRef<HTMLDivElement>(null)
@@ -64,20 +66,29 @@ export function ToolbarChoice<T extends string>({
             role="radio"
             aria-checked={checked}
             aria-describedby={item["aria-describedby"]}
-            aria-label={item.shortcut ? item.label : undefined}
-            aria-keyshortcuts={item.shortcut}
             tabIndex={checked ? 0 : -1}
             data-value={item.value}
             title={item.title}
+            aria-label={iconOnly || item.shortcut ? item.label : undefined}
+            aria-keyshortcuts={item.shortcut}
             variant="ghost"
             size={size}
+            layout={iconOnly && item.icon ? "iconOnly" : "withText"}
             color={checked ? "fg.neutral" : "fg.neutralMuted"}
             className="choice-button"
             onClick={() => onValueChange(item.value)}
           >
-            {item.icon && <PrefixIcon svg={item.icon} />}
-            {item.label}
-            {item.shortcut && <kbd aria-hidden="true">{item.shortcut}</kbd>}
+            {iconOnly && item.icon ? (
+              <Icon svg={item.icon} size="x5" />
+            ) : (
+              <>
+                {item.icon && <PrefixIcon svg={item.icon} />}
+                {item.label}
+              </>
+            )}
+            {!iconOnly && item.shortcut && (
+              <kbd aria-hidden="true">{item.shortcut}</kbd>
+            )}
           </ActionButton>
         )
         return (

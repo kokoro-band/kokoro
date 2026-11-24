@@ -56,6 +56,24 @@ class FurnitureCommandTest {
     }
 
     @Test
+    void addsACatalogBedAndRoundTripsItsVariant() throws Exception {
+        String id = createProject();
+        mockMvc.perform(post("/api/projects/{id}/layout/commands", id).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\":\"침대 놓아줘\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.project.furniture[0].catalogId").value("bed-linen"))
+                .andExpect(jsonPath("$.project.furniture[0].category").value("침대"));
+        mockMvc.perform(put("/api/projects/{id}/layout", id).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"furniture":[{"id":"bed","catalogId":"bed-linen","name":"침대","category":"침대","x":3,"z":2.5,"rotation":0,"color":"#63745E","variantId":"moss"}]}
+                                """))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/projects/{id}", id))
+                .andExpect(jsonPath("$.furniture[0].variantId").value("moss"))
+                .andExpect(jsonPath("$.furniture[0].color").value("#63745E"));
+    }
+
+    @Test
     void aiStillRejectsInvalidPlacementAtomicallyAfterManualDraftSave() throws Exception {
         String id = createProject();
         mockMvc.perform(put("/api/projects/{id}/layout", id).contentType(MediaType.APPLICATION_JSON)

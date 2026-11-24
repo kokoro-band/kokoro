@@ -58,6 +58,11 @@ class FurnitureRegistryTest {
             assertThat(item.path("name").asString()).isNotBlank();
             assertThat(item.path("width").doubleValue()).isPositive();
             assertThat(item.path("depth").doubleValue()).isPositive();
+            if (!item.has("modelUrl")) {
+                assertThat(item.path("height").doubleValue()).isPositive();
+                assertThat(item.path("tags").isArray()).isTrue();
+                continue;
+            }
             assertThat(item.path("provenance").path("modelSha256").asString()).hasSize(64);
             assertThat(origin.path("priceKind").asString()).isEqualTo(item.has("commerce") ? "retail-snapshot" : "example");
             assertThat(origin.path("dimensionKind").asString()).isEqualTo(item.has("commerce") ? "manufacturer" : "example");

@@ -15,8 +15,17 @@ import java.util.Set;
 /** The packaged contract is the only source of placement dimensions. */
 public final class FurnitureCatalog {
     static final Set<String> CATEGORIES = Set.of("소파", "테이블", "의자", "장식", "침대", "수납", "설비", "기타");
+    private static final Set<String> PLACEMENTS = Set.of("floor", "wall", "ceiling");
 
     private FurnitureCatalog() {}
+
+    static boolean validCategory(String category) {
+        return category != null && CATEGORIES.contains(category);
+    }
+
+    static boolean validVariantId(String id) {
+        return id.length() <= 100 && id.matches("[a-z0-9]+(?:-[a-z0-9]+)*");
+    }
 
     public static Map<String, Size> parse(String source) {
         JsonNode root = JsonMapper.builder().build().readTree(source);
@@ -36,7 +45,7 @@ public final class FurnitureCatalog {
             if (!id.matches("[a-z0-9]+(?:-[a-z0-9]+)*") || result.containsKey(id)) {
                 throw invalid("중복되거나 잘못된 가구 ID: " + id);
             }
-            if (!CATEGORIES.contains(text(item, "category"))
+            if (!validCategory(text(item, "category"))
                     || !text(item, "color").matches("#[0-9a-fA-F]{6}")
                     || !item.path("price").isIntegralNumber() || !item.path("price").canConvertToLong()
                     || item.path("price").longValue() < 0 || item.path("price").longValue() > 9007199254740991L
@@ -44,6 +53,26 @@ public final class FurnitureCatalog {
                 throw invalid("표시 정보가 올바르지 않습니다: " + id);
             }
             if (item.has("commerce")) validateProduct(item, products);
+            if (item.has("height")) positive(item, "height");
+            if (item.has("placement") && !PLACEMENTS.contains(text(item, "placement")))
+                throw invalid("지원하지 않는 설치 위치: " + id);
+            if (item.has("tags")) {
+                if (!item.path("tags").isArray()) throw invalid("태그 목록이 필요합니다: " + id);
+                for (JsonNode tag : item.path("tags")) {
+                    if (!tag.isString() || tag.asString().isBlank()) throw invalid("비어 있는 태그: " + id);
+                }
+            }
+            if (item.has("variants")) {
+                if (!item.path("variants").isArray()) throw invalid("변형 목록이 필요합니다: " + id);
+                var variantIds = new HashSet<String>();
+                for (JsonNode variant : item.path("variants")) {
+                    String variantId = text(variant, "id");
+                    text(variant, "name");
+                    if (!validVariantId(variantId) || !variantIds.add(variantId)
+                            || !text(variant, "color").matches("#[0-9a-fA-F]{6}"))
+                        throw invalid("변형 정보가 올바르지 않습니다: " + id);
+                }
+            }
             Size size = new Size(positive(item, "width"), positive(item, "depth"));
             if (item.has("floorCovering")) {
                 String shape = text(item, "floorCovering");

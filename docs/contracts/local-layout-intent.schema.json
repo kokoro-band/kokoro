@@ -33,7 +33,11 @@
   },
   "$defs": {
     "query": { "type": "string", "maxLength": 100, "pattern": "\\S" },
-    "catalogId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,99}$" },
+    "catalogId": {
+      "description": "furniture-catalog.json에 등록된 가구 ID. 등록 여부는 실행 시 검사합니다.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,99}$"
+    },
     "relation": { "enum": ["NEAR", "FAR_FROM"] },
     "add": {
       "type": "object",

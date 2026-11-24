@@ -26,6 +26,12 @@ Copy the GLBs and their `thumbnails/`, `plan/` and `surfaces/` directories into 
 
 The web tests read every GLB and thumbnail and check model dimensions, floor alignment and fallback behavior. The server tests compare the shipped models with the catalog checksums. Run both suites after changing an asset. [Web model tests](../../frontend/src/features/studio/furniture-models.test.ts) and [server registry tests](../../backend/src/test/java/com/kokoro/room/FurnitureRegistryTest.java).
 
+## Projects and floors
+
+- **Project list and copies:** `GET /projects` returns only the caller's projects, newest `updatedAt` first. `PATCH /projects/{id}` renames (optional `expectedRevision`, `409` when stale). `POST /projects/{id}/duplicate` returns `201` with a new id, revision `0`, an `EMPTY` floor plan, and the source's room, furniture, and floors. An omitted name appends ` 사본` and trims to 1024 UTF-16 units. Missing or foreign projects return `404`.
+- **Floors (`PUT /projects/{id}/floors`):** Saves every floor in one revision. The first entry describes `Project.room` and `Project.furniture` and must not carry its own. 1 to 20 floors with unique ids, non-blank names, and bounded `elevation`/`height`. Single-floor responses omit `floors`. `POST /layout/commands` and `/layout/intents` take an optional `floorId` (unknown ids return `400`); proposals store their floor, so `confirm` still takes only `proposalId`. All floors share one `revision`.
+- **Furniture fields:** `locked: true` makes AI commands and intents reject changes to that item. `variantId` stores a catalog `variants[].id` color choice. Catalog entries may add optional `height`, `placement` (`floor`, `wall`, `ceiling`), `tags`, and `variants`.
+
 ## Manual vs AI placement validation
 
 - **Manual save (`PUT /projects/{id}/layout`):** Permits draft states. Out-of-bounds, wall-intersecting, or overlapping placements still save with `200`, and the frontend displays warnings. Unknown `catalogId`, duplicate `id`, non-finite numbers, and limit violations return `400`.

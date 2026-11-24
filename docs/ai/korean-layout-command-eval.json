@@ -8,7 +8,8 @@
  },
  "targets": {
   "sofa": "소파",
-  "table": "테이블과 책상",
+  "table": "테이블",
+  "desk": "책상",
   "chair": "의자",
   "plant": "화분과 식물",
   "lamp": "플로어 램프"
@@ -92,7 +93,7 @@
    "expectedIntents": [
     {
      "type": "ADD",
-     "target": "table"
+     "target": "desk"
     }
    ],
    "expectedRequiresConfirmation": false,
@@ -274,7 +275,7 @@
    "expectedIntents": [
     {
      "type": "MOVE",
-     "target": "table"
+     "target": "desk"
     }
    ],
    "expectedRequiresConfirmation": false,
@@ -470,7 +471,7 @@
    "expectedIntents": [
     {
      "type": "ROTATE",
-     "target": "table"
+     "target": "desk"
     }
    ],
    "expectedRequiresConfirmation": false,
@@ -638,7 +639,7 @@
    "expectedIntents": [
     {
      "type": "REMOVE",
-     "target": "table"
+     "target": "desk"
     }
    ],
    "expectedRequiresConfirmation": false,
@@ -1194,7 +1195,7 @@
    "id": "unsupported-07",
    "split": "dev",
    "category": "처리불가",
-   "input": "침대를 배치해줘",
+   "input": "벽난로를 배치해줘",
    "expectedIntents": [],
    "expectedRequiresConfirmation": false,
    "expectedRejection": true

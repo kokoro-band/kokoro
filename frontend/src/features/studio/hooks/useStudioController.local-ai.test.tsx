@@ -200,7 +200,7 @@ it("locks edits synchronously during confirmation and keeps them locked after re
   )
   await flush()
   expect(app.get().project.furniture).toEqual([])
-  act(() => app.get().addFurniture("chair-shell"))
+  await act(() => app.get().addFurniture("chair-shell"))
   expect(app.get().project.furniture).toHaveLength(1)
 })
 it("reuses the model intent for candidate selection without running Ollama again", async () => {

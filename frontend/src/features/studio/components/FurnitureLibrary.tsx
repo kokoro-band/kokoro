@@ -1,6 +1,6 @@
-import { useRef } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 import { ActionButton } from "@seed-design/react"
-import { Plus, Search, X } from "lucide-react"
+import { ArrowLeft, ChevronRight, Plus, Search, X } from "lucide-react"
 import {
   ChipTabsList,
   ChipTabsRoot,
@@ -9,7 +9,7 @@ import {
 import { Type } from "@/components/kokoro/Type"
 import { catalog } from "../data"
 import { formatPrice } from "../format"
-import { furnitureCategories, type Category } from "../types"
+import { furnitureCategories, type CatalogItem, type Category } from "../types"
 import { FurnitureThumb } from "./FurnitureThumb"
 import "@/styles/furniture-library.css"
 
@@ -36,6 +36,19 @@ export function FurnitureLibrary({
   onAddFurniture: (catalogId: string) => void
 }) {
   const searchRef = useRef<HTMLInputElement>(null)
+  const [detail, setDetail] = useState<CatalogItem | null>(null)
+  const detailTrigger = useRef<HTMLButtonElement | null>(null)
+  const backButton = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(
+    function focusCatalogView() {
+      if (detail) backButton.current?.focus()
+      else if (detailTrigger.current) {
+        detailTrigger.current.focus()
+        detailTrigger.current = null
+      }
+    },
+    [detail]
+  )
   const words = query.normalize("NFC").trim().toLowerCase().split(/\s+/)
   const items = catalog.filter((item) => {
     if (category !== "전체" && item.category !== category) return false
@@ -54,108 +67,173 @@ export function FurnitureLibrary({
 
   return (
     <div className="furniture-library">
-      <div className="library-filters">
-        <div className="library-search">
-          <Search aria-hidden size={18} />
-          <input
-            type="search"
-            ref={searchRef}
-            aria-label="가구 검색"
-            placeholder="이름, 종류, 소재로 검색"
-            value={query}
-            maxLength={80}
-            onChange={(event) => onQueryChange(event.currentTarget.value)}
-          />
-          {query.length > 0 && (
-            <button
-              type="button"
-              aria-label="검색어 지우기"
-              onClick={clearQuery}
-            >
-              <X aria-hidden size={16} />
-            </button>
-          )}
-        </div>
-        <ChipTabsRoot
-          value={category}
-          onValueChange={(value) => onCategoryChange(value as Category)}
-          variant="neutralSolid"
-          size="medium"
-        >
-          <ChipTabsList className="library-categories" aria-label="가구 종류">
-            {categories.map((entry) => (
-              <ChipTabsTrigger key={entry} value={entry}>
-                {entry}
-              </ChipTabsTrigger>
-            ))}
-          </ChipTabsList>
-        </ChipTabsRoot>
-      </div>
-      <div className="library-result-tools">
-        <Type variant="label" role="status" aria-label="가구 검색 결과" numeric>
-          가구 {items.length}개
-        </Type>
-        <select
-          aria-label="가구 정렬"
-          value={sort}
-          onChange={(event) =>
-            onSortChange(event.currentTarget.value as CatalogSort)
-          }
-        >
-          <option value="default">기본순</option>
-          <option value="price-asc">낮은 가격순</option>
-          <option value="price-desc">높은 가격순</option>
-        </select>
-      </div>
-      {items.length === 0 ? (
-        <div className="library-empty">
-          <Type variant="heading" as="p">
-            조건에 맞는 가구가 없어요
-          </Type>
-          <ActionButton
-            variant="neutralWeak"
-            size="small"
-            onClick={() => {
-              onCategoryChange("전체")
-              clearQuery()
-            }}
+      {detail && (
+        <section className="library-detail" aria-label={`${detail.name} 상세`}>
+          <button
+            className="library-detail-back"
+            ref={backButton}
+            type="button"
+            onClick={() => setDetail(null)}
           >
-            필터 초기화
+            <ArrowLeft size={16} aria-hidden /> 가구 목록으로
+          </button>
+          <FurnitureThumb
+            catalogId={detail.id}
+            category={detail.category}
+            color={detail.color}
+            size="large"
+          />
+          <div>
+            <Type as="h3" variant="title">
+              {detail.name}
+            </Type>
+            <Type as="p" variant="description">
+              {detail.description}
+            </Type>
+          </div>
+          <dl className="library-detail-specs">
+            <div>
+              <dt>가로</dt>
+              <dd>{Math.round(detail.width * 100)} cm</dd>
+            </div>
+            <div>
+              <dt>깊이</dt>
+              <dd>{Math.round(detail.depth * 100)} cm</dd>
+            </div>
+            <div>
+              <dt>예제 가격</dt>
+              <dd>{formatPrice(detail.price)}</dd>
+            </div>
+          </dl>
+          <ActionButton
+            variant="brandSolid"
+            size="medium"
+            onClick={() => onAddFurniture(detail.id)}
+          >
+            {roomName}에 놓기
           </ActionButton>
-        </div>
-      ) : (
-        <ul className="library-products" aria-label="가구 목록">
-          {items.map((item) => (
-            <li key={item.id}>
-              <button
-                className="library-product"
-                type="button"
-                aria-label={`${item.name} ${roomName}에 놓기`}
-                aria-description={`가로 ${item.width} m, 깊이 ${item.depth} m, ${formatPrice(item.price)}`}
-                onClick={() => onAddFurniture(item.id)}
-              >
-                <span className="library-product-preview">
-                  <FurnitureThumb
-                    catalogId={item.id}
-                    category={item.category}
-                    color={item.color}
-                  />
-                  <span className="library-product-add" aria-hidden>
-                    <Plus size={14} />
-                  </span>
-                </span>
-                <Type variant="label">{item.name}</Type>
-                <Type variant="caption" numeric>
-                  {item.width} × {item.depth} m
-                </Type>
-                <Type variant="heading" numeric>
-                  {formatPrice(item.price)}
-                </Type>
-              </button>
-            </li>
-          ))}
-        </ul>
+        </section>
       )}
+      <div hidden={detail !== null}>
+        <div className="library-filters">
+          <div className="library-search">
+            <Search aria-hidden size={18} />
+            <input
+              type="search"
+              ref={searchRef}
+              aria-label="가구 검색"
+              placeholder="이름, 종류, 소재로 검색"
+              value={query}
+              maxLength={80}
+              onChange={(event) => onQueryChange(event.currentTarget.value)}
+            />
+            {query.length > 0 && (
+              <button
+                type="button"
+                aria-label="검색어 지우기"
+                onClick={clearQuery}
+              >
+                <X aria-hidden size={16} />
+              </button>
+            )}
+          </div>
+          <ChipTabsRoot
+            value={category}
+            onValueChange={(value) => onCategoryChange(value as Category)}
+            variant="neutralSolid"
+            size="medium"
+          >
+            <ChipTabsList className="library-categories" aria-label="가구 종류">
+              {categories.map((entry) => (
+                <ChipTabsTrigger key={entry} value={entry}>
+                  {entry}
+                </ChipTabsTrigger>
+              ))}
+            </ChipTabsList>
+          </ChipTabsRoot>
+        </div>
+        <div className="library-result-tools">
+          <Type
+            variant="label"
+            role="status"
+            aria-label="가구 검색 결과"
+            numeric
+          >
+            가구 {items.length}개
+          </Type>
+          <select
+            aria-label="가구 정렬"
+            value={sort}
+            onChange={(event) =>
+              onSortChange(event.currentTarget.value as CatalogSort)
+            }
+          >
+            <option value="default">기본순</option>
+            <option value="price-asc">낮은 가격순</option>
+            <option value="price-desc">높은 가격순</option>
+          </select>
+        </div>
+        {items.length === 0 ? (
+          <div className="library-empty">
+            <Type variant="heading" as="p">
+              조건에 맞는 가구가 없어요
+            </Type>
+            <ActionButton
+              variant="neutralWeak"
+              size="small"
+              onClick={() => {
+                onCategoryChange("전체")
+                clearQuery()
+              }}
+            >
+              필터 초기화
+            </ActionButton>
+          </div>
+        ) : (
+          <ul className="library-products" aria-label="가구 목록">
+            {items.map((item) => (
+              <li key={item.id}>
+                <button
+                  className="library-product"
+                  type="button"
+                  aria-label={`${item.name} ${roomName}에 놓기`}
+                  aria-description={`가로 ${item.width} m, 깊이 ${item.depth} m, 예제 가격 ${formatPrice(item.price)}`}
+                  onClick={() => onAddFurniture(item.id)}
+                >
+                  <span className="library-product-preview">
+                    <FurnitureThumb
+                      catalogId={item.id}
+                      category={item.category}
+                      color={item.color}
+                    />
+                    <span className="library-product-add" aria-hidden>
+                      <Plus size={14} />
+                    </span>
+                  </span>
+                  <Type variant="label">{item.name}</Type>
+                  <Type variant="caption" numeric>
+                    {item.width} × {item.depth} m
+                  </Type>
+                  <Type variant="heading" numeric>
+                    {formatPrice(item.price)}
+                  </Type>
+                </button>
+                <button
+                  type="button"
+                  className="library-detail-trigger"
+                  aria-label={`${item.name} 상세 보기`}
+                  onClick={(event) => {
+                    detailTrigger.current = event.currentTarget
+                    setDetail(item)
+                  }}
+                >
+                  상세 보기 <ChevronRight size={13} aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   )
 }

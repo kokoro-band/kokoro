@@ -327,8 +327,11 @@ export function ArrangeView({
   }
 
   const addFurniture = (catalogId: string) => {
+    if (
+      !studio.addFurniture(catalogId, room ? roomCenter(room) : undefined, room)
+    )
+      return
     setInspectorTab("selection")
-    studio.addFurniture(catalogId, room ? roomCenter(room) : undefined, room)
     // 방금 놓은 가구를 화면에서 바로 보고 옮길 수 있게 시트를 닫습니다.
     if (isMobile) setSheet(null)
   }

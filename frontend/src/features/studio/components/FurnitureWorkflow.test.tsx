@@ -159,6 +159,32 @@ async function setup(overrides: Partial<Project> = {}, isMobile = false) {
 }
 
 describe("furniture search and real local workflow", () => {
+  it("previews dimensions and the example price before placing anything and returns to the same search result", async () => {
+    const ui = await setup()
+    await ui.type("가구 검색", "클라우드")
+    const open = ui.button("클라우드 소파 상세 보기")
+    open.focus()
+    await act(async () => open.click())
+    const detail = ui.container.querySelector(
+      '[aria-label="클라우드 소파 상세"]'
+    )
+    expect(detail?.textContent).toContain("차분한 패브릭 3인 소파")
+    expect(detail?.textContent).toContain("가로220 cm")
+    expect(detail?.textContent).toContain("깊이92 cm")
+    expect(detail?.textContent).toContain("예제 가격₩890,000")
+    expect(document.activeElement).toBe(ui.button("가구 목록으로"))
+    expect(ui.saved().furniture).toHaveLength(0)
+    await ui.click("가구 목록으로")
+    expect(ui.input("가구 검색").value).toBe("클라우드")
+    expect(document.activeElement).toBe(open)
+    expect(ui.saved().furniture).toHaveLength(0)
+    await ui.click("클라우드 소파 상세 보기")
+    await ui.click("거실에 놓기")
+    expect(ui.saved().furniture.map((item) => item.catalogId)).toEqual([
+      "sofa-cloud",
+    ])
+  })
+
   it("compares matching furniture by price and clears the search without losing the category", async () => {
     const ui = await setup()
     await ui.click("의자")
@@ -272,6 +298,32 @@ describe("furniture search and real local workflow", () => {
     await ui.click("필터 초기화")
     expect(ui.input("가구 검색").value).toBe("")
     expect(ui.catalogButtons()).toHaveLength(catalog.length)
+  })
+
+  it("keeps the mobile catalogue open when a sofa cannot fit and closes it after placing a smaller chair", async () => {
+    const room = {
+      id: "room",
+      name: "작은 방",
+      x: 0,
+      z: 0,
+      width: 1.4,
+      depth: 1.4,
+    }
+    const ui = await setup(
+      { room: buildRoomModel({ rooms: [room], wallHeight: 2.4 }) },
+      true
+    )
+    await ui.click("가구 놓기")
+    await ui.click("클라우드 소파 상세 보기")
+    await ui.click("작은 방에 놓기")
+    expect(ui.saved().furniture).toHaveLength(0)
+    expect(ui.controller.current!.notice?.tone).toBe("critical")
+    await ui.click("가구 목록으로")
+    await ui.click("셸 체어 작은 방에 놓기")
+    expect(ui.saved().furniture.map((item) => item.catalogId)).toEqual([
+      "chair-shell",
+    ])
+    expect(ui.container.querySelector('[aria-label="가구 목록"]')).toBeNull()
   })
 
   it("normalizes decomposed Korean search and leaves the current category active", async () => {

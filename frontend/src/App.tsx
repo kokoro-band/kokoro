@@ -34,7 +34,6 @@ import {
   logout,
   subscribeSession,
 } from "@/lib/auth"
-import { queryClient } from "@/lib/query-client"
 import { useMediaQuery } from "@/lib/use-media-query"
 
 export default function App() {
@@ -162,8 +161,6 @@ function Studio() {
       !window.confirm("저장하지 않은 변경이 있어요. 그래도 로그아웃할까요?")
     )
       return
-    // Each account keeps its own remembered project, so only cached data is dropped here.
-    queryClient.clear()
     logout()
   }
 

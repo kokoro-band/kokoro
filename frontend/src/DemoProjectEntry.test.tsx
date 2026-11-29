@@ -116,6 +116,31 @@ async function click(name: string) {
 
 const requestedUrls = () => http.calls.map((call) => call.config.url)
 
+async function sessionFromAnotherTab(username: string | null) {
+  const key = "kokoro-demo-session-v1"
+  const oldValue = localStorage.getItem(key)
+  const next =
+    username &&
+    JSON.stringify({
+      username,
+      token: "other-tab-" + username,
+      expiresAt: Date.now() + 3600000,
+    })
+  await act(async () => {
+    if (next) localStorage.setItem(key, next)
+    else localStorage.removeItem(key)
+    window.dispatchEvent(
+      new StorageEvent("storage", {
+        key,
+        oldValue,
+        newValue: next,
+        storageArea: localStorage,
+      })
+    )
+  })
+  await flush()
+}
+
 describe("demo project entry", () => {
   it("shows a first-project entry instead of the shared sample for an account with no projects", async () => {
     await mount("fresh-01")
@@ -130,6 +155,43 @@ describe("demo project entry", () => {
     )
     await click("로그아웃")
     expect(currentSession()).toBeNull()
+  })
+
+  it("replaces the active workspace on another tab's account switch and logs in again after a shared logout", async () => {
+    await mount("maker-01")
+    await answer([project("home-a", "첫 번째 집")])
+    await answer(project("home-a", "첫 번째 집"))
+    expect(document.body.textContent).toContain("첫 번째 집")
+    await sessionFromAnotherTab("maker-02")
+    expect(document.body.textContent).not.toContain("첫 번째 집")
+    expect(lastCall().config.url).toBe("/projects")
+    await answer([project("home-b", "두 번째 집")])
+    await answer(project("home-b", "두 번째 집"))
+    expect(document.body.textContent).toContain("두 번째 집")
+    await sessionFromAnotherTab(null)
+    expect(document.querySelector('input[type="password"]')).not.toBeNull()
+    expect(document.body.textContent).not.toContain("두 번째 집")
+    await sessionFromAnotherTab("maker-01")
+    expect(lastCall().config.url).toBe("/projects/home-a")
+    await answer(project("home-a", "다시 연 첫 번째 집"))
+    expect(document.body.textContent).toContain("다시 연 첫 번째 집")
+  })
+
+  it("drops a previous account's late startup response after switching accounts", async () => {
+    await mount("maker-01")
+    await answer([project("home-a", "이전 응답")])
+    const pending = lastCall()
+    expect(pending.config.url).toBe("/projects/home-a")
+    await sessionFromAnotherTab("maker-02")
+    expect(lastCall().config.url).toBe("/projects")
+    await act(async () => pending.resolve(project("home-a", "이전 응답")))
+    await flush()
+    expect(
+      localStorage.getItem("kokoro-active-server-project-v1:maker-02")
+    ).toBeNull()
+    expect(document.body.textContent).not.toContain("이전 응답")
+    await answer([])
+    expect(document.body.textContent).toContain("첫 프로젝트를 만들어 주세요")
   })
 
   it("opens the account's most recent project when nothing is remembered", async () => {

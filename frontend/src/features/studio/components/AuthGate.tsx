@@ -4,6 +4,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react"
+import { QueryClientProvider } from "@tanstack/react-query"
 import { ActionButton } from "@seed-design/react"
 import { TextField, TextFieldInput } from "seed-design/ui/text-field"
 
@@ -17,6 +18,7 @@ import {
   usernameError,
 } from "@/lib/auth"
 import { Type } from "@/components/kokoro/Type"
+import { createQueryClient } from "@/lib/query-client"
 import { normalizeApiError } from "@/lib/http-client"
 
 type DemoHint = { username: string; password: string }
@@ -40,8 +42,17 @@ export function AuthGate({
   children: ReactNode
 }) {
   const session = useSyncExternalStore(subscribeSession, currentSession)
-  if (!required || session) return <>{children}</>
+  if (!required) return <>{children}</>
+  if (session)
+    return (
+      <AccountWorkspace key={session.username}>{children}</AccountWorkspace>
+    )
   return <LoginScreen hint={hint} />
+}
+
+function AccountWorkspace({ children }: { children: ReactNode }) {
+  const [client] = useState(createQueryClient)
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>
 }
 
 function LoginScreen({ hint }: { hint?: DemoHint }) {

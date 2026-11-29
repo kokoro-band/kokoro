@@ -68,11 +68,12 @@ export function makeFallbackModel(item: Furniture, catalogItem?: CatalogItem) {
     addBox(group, [width, 0.7, 0.06], [0, 0.35, -depth / 2 + 0.03], item.color)
   } else if (item.category === "수납") {
     const height =
-      item.catalogId === "storage-media"
+      catalogItem?.commerce?.height ??
+      (item.catalogId === "storage-media"
         ? 0.5
         : item.catalogId === "storage-open"
           ? 1.6
-          : 0.9
+          : 0.9)
     const panel = Math.min(0.04, width / 8, depth / 8)
     for (const side of [-1, 1]) {
       addBox(
@@ -84,6 +85,15 @@ export function makeFallbackModel(item: Furniture, catalogItem?: CatalogItem) {
     }
     for (const level of [panel / 2, height / 2, height - panel / 2]) {
       addBox(group, [width, panel, depth], [0, level, 0], item.color)
+    }
+    if (
+      item.catalogId === "ikea-70351886" ||
+      item.catalogId === "ikea-50351892"
+    ) {
+      const opening = (height - 3 * panel) / 2
+      for (const y of [panel + opening / 2, height - panel - opening / 2]) {
+        addBox(group, [panel, opening, depth], [0, y, 0], item.color)
+      }
     }
   } else if (item.catalogId === "lamp-arc") {
     const base = new THREE.Mesh(

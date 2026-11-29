@@ -21,6 +21,7 @@ import {
   animateDoors,
   setManualDoorStates,
   buildRoomGroup,
+  updateFocusedRoomWalls,
   buildDimensionRoom,
   updatePlanLabels,
   createWalkableTest,
@@ -392,6 +393,11 @@ export function RoomScene({
           if (node instanceof THREE.Sprite) node.visible = false
         })
       scene.add(roomGroup)
+      const updateCut = () => updateFocusedRoomWalls(roomGroup, camera.position)
+      if (mode === "3d" && focusRoom) {
+        updateCut()
+        controls.addEventListener("change", updateCut)
+      }
       const measures =
         camera instanceof THREE.OrthographicCamera && room
           ? mountPlanDimensions(
@@ -944,6 +950,7 @@ export function RoomScene({
         if (measures) controls.removeEventListener("change", measures.update)
         measures?.dispose()
         locomotion?.dispose()
+        controls.removeEventListener("change", updateCut)
         controls.dispose()
         drawingGrid?.children.forEach((grid) => {
           if (grid instanceof THREE.GridHelper) grid.dispose()

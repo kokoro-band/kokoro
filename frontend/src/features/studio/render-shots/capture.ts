@@ -2,7 +2,11 @@ import * as THREE from "three"
 import { loadRoomMaps } from "../floor-patterns"
 import { containsPoint, roomCenter } from "../house-navigation"
 import { upgradeFurnitureModel } from "../furniture-models"
-import { buildRoomGroup, buildDimensionRoom } from "../room-geometry"
+import {
+  buildRoomGroup,
+  buildDimensionRoom,
+  updateFocusedRoomWalls,
+} from "../room-geometry"
 import { makeFurnitureModel, disposeGroup } from "../scene-models"
 import { overviewDistance } from "../overview-camera"
 import type { Project, RoomLabel, Point2 } from "../types"
@@ -308,6 +312,11 @@ export async function captureShot(
         focusRoom: settings.camera === "editor" ? focusRoom : undefined,
         floorMaps,
       })
+      if (settings.camera === "editor" && view)
+        updateFocusedRoomWalls(
+          shell,
+          new THREE.Vector3().fromArray(view.position)
+        )
       shell.traverse((node) => {
         if (node instanceof THREE.Sprite) node.visible = false
       })

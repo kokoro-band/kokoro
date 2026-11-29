@@ -1,5 +1,6 @@
 import * as THREE from "three"
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
+import { FocusedWallCut } from "./focused-wall-cut"
 import { makeDoorLever } from "./door-lever"
 
 import { createFinishMaterials } from "./finish-materials"
@@ -345,7 +346,8 @@ function buildWall(
   doorRest: number,
   doors: DoorState[],
   lever: THREE.Mesh | undefined,
-  doorMap?: THREE.Texture
+  doorMap?: THREE.Texture,
+  cut?: FocusedWallCut
 ) {
   const group = new THREE.Group()
   group.name = wall.id
@@ -358,26 +360,31 @@ function buildWall(
   })
 
   for (const piece of sliceWall(frame.length, height, openings)) {
-    const pieceLength = piece.to - piece.from
-    const pieceHeight = piece.top - piece.bottom
-    if (pieceLength <= 0 || pieceHeight <= 0) continue
-    const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(pieceLength, pieceHeight, wall.thickness),
-      material
-    )
-    mesh.position.copy(
-      frame.pointAt(
-        (piece.from + piece.to) / 2,
-        piece.bottom + pieceHeight / 2,
-        offsetX,
-        offsetZ
+    for (const [start, end] of cut?.intervals(wall, piece.from, piece.to) ?? [
+      [piece.from, piece.to],
+    ]) {
+      const pieceLength = end - start
+      const pieceHeight = piece.top - piece.bottom
+      if (pieceLength <= 0 || pieceHeight <= 0) continue
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(pieceLength, pieceHeight, wall.thickness),
+        material
       )
-    )
-    mesh.rotation.y = frame.angle
-    mesh.userData.finishWall = wall
-    mesh.castShadow = true
-    mesh.receiveShadow = true
-    group.add(mesh)
+      mesh.position.copy(
+        frame.pointAt(
+          (start + end) / 2,
+          piece.bottom + pieceHeight / 2,
+          offsetX,
+          offsetZ
+        )
+      )
+      mesh.rotation.y = frame.angle
+      mesh.userData.finishWall = wall
+      mesh.castShadow = true
+      mesh.receiveShadow = true
+      group.add(mesh)
+      cut?.track(wall, (start + end) / 2, mesh)
+    }
   }
 
   const glassMaterial = new THREE.MeshStandardMaterial({
@@ -513,6 +520,7 @@ function buildWall(
         }
       }
     }
+    cut?.track(wall, (opening.from + opening.to) / 2, local)
   }
 
   return group
@@ -680,6 +688,33 @@ function pointInPolygon([px, pz]: Point2, polygon: Point2[]) {
     if (crosses) inside = !inside
   }
   return inside
+}
+
+function interiorFocusFaces(model: RoomModel, room: RoomLabel) {
+  return roomWallFaces(model, room).flatMap((face) => {
+    const { wall, from, to, side } = face
+    const frame = wallFrame(wall)
+    const cuts = [
+      from,
+      ...model.outline
+        .filter((p) => isOnSegment(p, wall.a, wall.b))
+        .map(([x, z]) => Math.hypot(x - wall.a[0], z - wall.a[1]))
+        .filter((distance) => distance > from && distance < to),
+      to,
+    ].sort((a, b) => a - b)
+    return cuts.slice(1).flatMap((end, i) => {
+      const start = cuts[i]
+      if (end - start < 1e-6) return []
+      const center = frame.pointAt((start + end) / 2, 0, 0, 0)
+      const outward = [
+        center.x - side * Math.sin(frame.angle) * 0.02,
+        center.z - side * Math.cos(frame.angle) * 0.02,
+      ] as Point2
+      return pointInPolygon(outward, model.outline)
+        ? [{ ...face, from: start, to: end }]
+        : []
+    })
+  })
 }
 
 function studioWallHeight(
@@ -878,7 +913,8 @@ function finishRoom(
   offsetX: number,
   offsetZ: number,
   sourceMaterial: ReturnType<typeof createFinishMaterials>,
-  floorMaps?: Map<string, THREE.Texture>
+  floorMaps?: Map<string, THREE.Texture>,
+  cut?: FocusedWallCut
 ) {
   const floorId = finishId(room, "floorFinish")
   if (floorId !== "oak") {
@@ -929,36 +965,50 @@ function finishRoom(
           )
         : sliceWall(frame.length, height, openings)
     for (const piece of pieces) {
-      const start = Math.max(from, piece.from),
-        end = Math.min(to, piece.to)
-      if (end <= start) continue
-      const flat = mode === "2d"
-      const mesh = new THREE.Mesh(
-        new THREE.BoxGeometry(
-          end - start,
-          flat ? 0.006 : piece.top - piece.bottom,
-          flat ? wall.thickness * 0.48 : 0.003
-        ),
-        material
-      )
-      mesh.rotation.y = frame.angle
-      mesh.position.copy(
-        frame.pointAt(
-          (start + end) / 2,
-          flat ? 0.045 : (piece.bottom + piece.top) / 2,
-          offsetX,
-          offsetZ
+      const left = Math.max(from, piece.from),
+        right = Math.min(to, piece.to)
+      if (right <= left) continue
+      for (const [start, end] of cut?.intervals(wall, left, right) ?? [
+        [left, right],
+      ]) {
+        const flat = mode === "2d"
+        const mesh = new THREE.Mesh(
+          new THREE.BoxGeometry(
+            end - start,
+            flat ? 0.006 : piece.top - piece.bottom,
+            flat ? wall.thickness * 0.48 : 0.003
+          ),
+          material
         )
-      )
-      mesh.translateZ(
-        side * (flat ? wall.thickness * 0.25 : wall.thickness / 2 + 0.0015)
-      )
-      mesh.receiveShadow = true
-      mesh.userData.finishId = wallId
-      mesh.raycast = () => {}
-      group.add(mesh)
+        mesh.rotation.y = frame.angle
+        mesh.position.copy(
+          frame.pointAt(
+            (start + end) / 2,
+            flat ? 0.045 : (piece.bottom + piece.top) / 2,
+            offsetX,
+            offsetZ
+          )
+        )
+        mesh.translateZ(
+          side * (flat ? wall.thickness * 0.25 : wall.thickness / 2 + 0.0015)
+        )
+        mesh.receiveShadow = true
+        mesh.userData.finishId = wallId
+        mesh.raycast = () => {}
+        group.add(mesh)
+        cut?.track(wall, (start + end) / 2, mesh)
+      }
     }
   }
+}
+
+const focusCuts = new WeakMap<THREE.Group, (camera: THREE.Vector3) => void>()
+
+export function updateFocusedRoomWalls(
+  room: THREE.Group,
+  camera: THREE.Vector3
+) {
+  focusCuts.get(room)?.(camera)
 }
 
 export function buildRoomGroup(
@@ -978,6 +1028,10 @@ export function buildRoomGroup(
   const group = new THREE.Group()
   const offsetX = -model.bounds.width / 2
   const offsetZ = -model.bounds.depth / 2
+  const cut =
+    mode === "3d" && focusRoom
+      ? new FocusedWallCut(interiorFocusFaces(model, focusRoom))
+      : undefined
   const wallHeight =
     mode === "2d"
       ? Math.min(planViewWallHeight, model.wallHeight)
@@ -1019,7 +1073,8 @@ export function buildRoomGroup(
         doorRest,
         doors,
         lever,
-        floorMaps?.get("door-oak")
+        floorMaps?.get("door-oak"),
+        cut
       )
     )
   }
@@ -1034,8 +1089,16 @@ export function buildRoomGroup(
       offsetX,
       offsetZ,
       sourceMaterial,
-      floorMaps
+      floorMaps,
+      cut
     )
+  if (cut && focusRoom) {
+    const [x, z] = labelPoint(focusRoom.polygon)
+    cut.update(x + 5, z + 7)
+    focusCuts.set(group, (camera) =>
+      cut.update(camera.x - offsetX, camera.z - offsetZ)
+    )
+  }
   for (const door of doors) {
     const angle = previousDoorAngles?.get(door.id)
     if (angle === undefined) continue

@@ -158,6 +158,24 @@ async function setup(initialRoom: number | null = null) {
 }
 
 describe("scene tools wired to actual keyboard controls", () => {
+  it("describes each cursor tool without exposing its closed help as a dialog", async () => {
+    const app = await setup()
+    for (const [name, instruction] of [
+      ["선택", "가구를 눌러 선택해요"],
+      ["가구 이동", "가구는 벽에 맞춰 멈춰요"],
+      ["화면 이동", "오른쪽 버튼을 누르고 끌면 회전해요"],
+    ]) {
+      const button = app.button(name)
+      const hint = document.getElementById(
+        button.getAttribute("aria-describedby") ?? ""
+      )
+      expect(hint?.textContent).toContain(instruction)
+      expect(hint?.getAttribute("role")).toBe("tooltip")
+      expect(hint?.getAttribute("aria-hidden")).toBe("true")
+      expect(hint?.closest('[role="dialog"]')).toBeNull()
+    }
+  })
+
   it("shows the focused room next to the view modes and returns to the whole house", async () => {
     const app = await setup(0)
     const scope = app.container.querySelector('[aria-label="공간 보기"]')

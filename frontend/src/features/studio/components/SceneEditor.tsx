@@ -3,6 +3,7 @@ import {
   useCallback,
   Suspense,
   useEffect,
+  useId,
   useRef,
   useState,
   type ReactNode,
@@ -137,6 +138,7 @@ export function SceneEditor({
   const [isMinimapOpen, setIsMinimapOpen] = useState(false)
   const [tool, setTool] = useState<CursorTool>("move")
   const [hintTool, setHintTool] = useState<CursorTool | null>(null)
+  const hintId = useId()
   const hintTimerRef = useRef<number | undefined>(undefined)
   const hintClosedAtRef = useRef(0)
   const [doorStates, setDoorStates] = useState<Record<string, boolean>>({})
@@ -510,7 +512,10 @@ export function SceneEditor({
             <div className="viewport-overlay viewport-cursor-dock">
               <div className="viewport-cursor-tools">
                 <ToolbarChoice
-                  items={cursorTools}
+                  items={cursorTools.map((item) => ({
+                    ...item,
+                    "aria-describedby": `${hintId}-${item.value}`,
+                  }))}
                   value={tool}
                   onValueChange={setTool}
                   aria-label="커서 도구"
@@ -525,7 +530,16 @@ export function SceneEditor({
                           ? " 오른쪽 버튼을 누르고 끌면 회전해요."
                           : "")
                       }
-                      contentProps={{ maxWidth: "20rem" }}
+                      positionerProps={{
+                        role: "presentation",
+                        "aria-hidden": hintTool !== item.value,
+                      }}
+                      contentProps={{
+                        id: item["aria-describedby"],
+                        role: "tooltip",
+                        "aria-hidden": hintTool !== item.value,
+                        maxWidth: "20rem",
+                      }}
                     >
                       <span
                         className="viewport-cursor-tool"

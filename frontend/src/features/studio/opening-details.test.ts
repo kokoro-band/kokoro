@@ -121,3 +121,31 @@ it("keeps the passage below a raised door leaf clear", () => {
   ray.ray.origin.y = 0.4
   expect(ray.intersectObject(door.hinge, true).length).toBeGreaterThan(0)
 })
+
+it("keeps the oak grain at the same physical scale on full and cutaway door leaves", () => {
+  const model = house("door", 0.9, true)
+  const veneer = new THREE.Texture()
+  for (const mode of ["3d", "vr"] as const) {
+    const scene = buildRoomGroup(model, mode, undefined, {
+      overview: true,
+      floorMaps: new Map([["door-oak", veneer]]),
+    })
+    const [door] = scene.userData.doors as DoorState[]
+    const leaf = door.hinge.children[0] as THREE.Mesh<
+      THREE.BoxGeometry,
+      THREE.MeshStandardMaterial
+    >
+    expect(leaf.material.map).toBe(veneer)
+    const uv = leaf.geometry.getAttribute("uv")
+    const normals = leaf.geometry.getAttribute("normal")
+    const front = Array.from({ length: uv.count }, (_, i) => i).filter(
+      (i) => normals.getZ(i) > 0.9
+    )
+    const us = front.map((i) => uv.getX(i))
+    const vs = front.map((i) => uv.getY(i))
+    expect(Math.max(...us) - Math.min(...us)).toBeCloseTo(0.8)
+    expect(Math.max(...vs) - Math.min(...vs)).toBeCloseTo(
+      mode === "vr" ? 2.05 : 0.69
+    )
+  }
+})

@@ -26,7 +26,7 @@ import {
   type DoorState,
 } from "./room-geometry"
 import { fitPlanCamera } from "./plan-view"
-import { loadFloorMaps } from "./floor-patterns"
+import { loadRoomMaps } from "./floor-patterns"
 import { overviewDistance } from "./overview-camera"
 import { mountPlanDimensions } from "./plan-dimensions"
 import { viewForward } from "./keyboard-nudge"
@@ -349,8 +349,9 @@ export function RoomScene({
       }
       scene.add(sun)
 
-      const floorMaps = loadFloorMaps(
-        room?.rooms ?? [],
+      const floorMaps = loadRoomMaps(
+        room ?? undefined,
+        mode,
         renderer.capabilities.getMaxAnisotropy()
       )
       let roomGroup: THREE.Group

@@ -2,7 +2,8 @@
 
 Blender 4.5 LTS:
   blender -b --factory-startup -P tools/blender/floor_materials.py -- frontend/public/models/finishes
-Wood covers 2.4 x 1.2 meters. Stone covers 1.2 x 1.2 meters.
+Floor wood covers 2.4 x 1.2 meters. Stone covers 1.2 x 1.2 meters.
+The vertical oak door veneer covers 0.9 x 2.1 meters.
 """
 
 from pathlib import Path
@@ -54,6 +55,15 @@ def stone(x, y, rng):
     return 0.95 + shade + clouds + grain - 0.39 * grout
 
 
+def veneer(x, y, rng):
+    # The door uses a continuous vertical sheet with fine pores and no plank joints.
+    drift = 0.024 * smooth_noise(x, y, 3, 2, rng)
+    grain = smooth_noise(x + drift, y, 42, 4, rng)
+    pores = smooth_noise(x + drift, y, 160, 22, rng)
+    rings = np.cos(2 * np.pi * (x + drift) * 23)
+    return 0.925 + 0.057 * grain + 0.025 * pores + 0.018 * rings
+
+
 def generate(output):
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
@@ -63,12 +73,19 @@ def generate(output):
         scene.render.image_settings.file_format = "WEBP"
         scene.render.image_settings.color_mode = "RGB"
         scene.render.image_settings.quality = 91
-        for seed, finish in enumerate(("oak", "walnut", "stone"), start=430):
+        for seed, finish in enumerate(("oak", "walnut", "stone", "door-oak"), start=430):
             width, height = (768, 768) if finish == "stone" else (1024, 512)
+            if finish == "door-oak":
+                width, height = 384, 768
             y, x = np.mgrid[:height, :width]
             x, y = (x + 0.5) / width, (y + 0.5) / height
             rng = np.random.default_rng(seed)
-            tone = stone(x, y, rng) if finish == "stone" else wood(x, y, rng, finish == "walnut")
+            if finish == "door-oak":
+                tone = veneer(x, y, rng)
+            elif finish == "stone":
+                tone = stone(x, y, rng)
+            else:
+                tone = wood(x, y, rng, finish == "walnut")
             srgb = np.clip(tone, 0, 1)
             rgba = np.ones((height, width, 4), dtype=np.float32)
             rgba[:, :, :3] = ((srgb[:, :, None] + 0.055) / 1.055) ** 2.4
@@ -76,7 +93,8 @@ def generate(output):
             try:
                 image.colorspace_settings.name = "Linear Rec.709"
                 image.pixels.foreach_set(rgba.ravel())
-                image.save_render(str(output / f"{finish}-floor.webp"), scene=scene)
+                name = "oak-door.webp" if finish == "door-oak" else f"{finish}-floor.webp"
+                image.save_render(str(output / name), scene=scene)
             finally:
                 bpy.data.images.remove(image)
     finally:

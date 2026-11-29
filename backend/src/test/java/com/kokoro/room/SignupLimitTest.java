@@ -1,11 +1,13 @@
 package com.kokoro.room;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -17,7 +19,13 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -44,7 +52,37 @@ class SignupLimitTest {
     }
 
     @Autowired MockMvc mvc;
+    @Autowired JdbcTemplate jdbc;
     @MockitoBean com.kokoro.room.project.FloorPlanJobDispatcher dispatcher;
+
+    @AfterEach
+    void clearRegisteredAccounts() {
+        jdbc.update("DELETE FROM app_users");
+    }
+
+    @Test
+    void concurrentRegistrationsShareTheLastAvailableSlot() throws Exception {
+        mvc.perform(signup("existing-user")).andExpect(status().isCreated());
+        var start = new CyclicBarrier(2);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var first = pool.submit(registerAtBarrier("first-user", start));
+            var second = pool.submit(registerAtBarrier("second-user", start));
+
+            assertThat(List.of(first.get(15, TimeUnit.SECONDS), second.get(15, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(201, 429);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM app_users", Integer.class)).isEqualTo(2);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    private Callable<Integer> registerAtBarrier(String username, CyclicBarrier start) {
+        return () -> {
+            start.await(10, TimeUnit.SECONDS);
+            return mvc.perform(signup(username)).andReturn().getResponse().getStatus();
+        };
+    }
 
     @Test
     void signingUpStopsWhenTheAccountLimitIsReached() throws Exception {

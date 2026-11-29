@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
@@ -51,6 +52,7 @@ public class UserAccounts {
     }
 
     /** Creates the account and returns its normalized username. */
+    @Transactional
     public String register(String rawUsername, String password) {
         String username = normalize(rawUsername);
         if (!USERNAME.matcher(username).matches())
@@ -60,6 +62,8 @@ public class UserAccounts {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "비밀번호는 8자 이상이어야 하고 너무 길 수 없어요.");
         if (demoAccounts.has(username) || reservedOwners.contains(username))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 사용 중인 아이디예요.");
+        // Serialize registrations across server instances while allowing logins to read the table.
+        jdbc.execute("LOCK TABLE app_users IN SHARE ROW EXCLUSIVE MODE");
         Integer count = jdbc.queryForObject("SELECT count(*) FROM app_users", Integer.class);
         if (count != null && count >= maxUsers)
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "가입 가능한 계정이 가득 찼어요. 시연 계정으로 로그인해 주세요.");

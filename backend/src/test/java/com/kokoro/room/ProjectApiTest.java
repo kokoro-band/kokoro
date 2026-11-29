@@ -167,6 +167,35 @@ class ProjectApiTest {
     }
 
     @Test
+    void preservesRoomFinishesAndRejectsUnknownOrWrongSurfaceWithoutChangingStoredRoom() throws Exception {
+        var created = mockMvc.perform(post("/api/projects").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"마감 저장","roomType":"거실","dimensions":{"width":6,"depth":4,"height":2.4}}
+                                """)).andExpect(status().isCreated()).andReturn();
+        var id = mapper.readTree(created.getResponse().getContentAsString()).path("id").asString();
+        try (var input = getClass().getResourceAsStream("/contracts/room-v2.json")) {
+            var room = mapper.readTree(input).path("room");
+            var label = (tools.jackson.databind.node.ObjectNode) room.path("rooms").get(0);
+            label.put("floorFinish", "walnut").put("wallFinish", "sage");
+            var body = mapper.createObjectNode().set("room", room);
+            mockMvc.perform(put("/api/projects/{id}/room", id).contentType(MediaType.APPLICATION_JSON)
+                            .content(mapper.writeValueAsString(body)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.room.rooms[0].floorFinish").value("walnut"));
+            for (String invalid : java.util.List.of("unregistered", "walnut")) {
+                label.put("wallFinish", invalid);
+                mockMvc.perform(put("/api/projects/{id}/room", id).contentType(MediaType.APPLICATION_JSON)
+                                .content(mapper.writeValueAsString(body)))
+                        .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_ROOM"));
+            }
+            mockMvc.perform(get("/api/projects/{id}", id)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.room.rooms[0].floorFinish").value("walnut"))
+                    .andExpect(jsonPath("$.room.rooms[0].wallFinish").value("sage"))
+                    .andExpect(jsonPath("$.revision").value(1));
+        }
+    }
+
+    @Test
     void savesAndReloadsRoomModel() throws Exception {
         String response = mockMvc.perform(post("/api/projects")
                         .contentType(MediaType.APPLICATION_JSON)

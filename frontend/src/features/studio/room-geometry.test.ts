@@ -250,3 +250,23 @@ it.each(["2d", "3d", "vr"] as const)(
       )
   }
 )
+
+it.each(["2d", "3d", "vr"] as const)(
+  "renders each room's selected floor and interior wall in %s",
+  (mode) => {
+    const model = structuredClone(sampleRoom)
+    Object.assign(model.rooms[0], { floorFinish: "walnut", wallFinish: "sage" })
+    const group = buildRoomGroup(model, mode)
+    const tags: string[] = []
+    group.traverse((object) => {
+      if (object instanceof THREE.Mesh && object.userData.finishId) {
+        const color = (
+          object.material as THREE.MeshStandardMaterial
+        ).color.getHexString()
+        tags.push(`${object.userData.finishId}:${color}`)
+      }
+    })
+    expect(tags).toContain("walnut:956a4d")
+    expect(tags).toContain("sage:91a68d")
+  }
+)

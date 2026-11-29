@@ -1,5 +1,6 @@
 import * as THREE from "three"
 
+import { finishCatalog, finishId, roomWallFaces } from "./room-finishes"
 import { addBox } from "./furniture-fallback"
 import { labelPoint } from "./room-builder"
 import { roomArea } from "./house-navigation"
@@ -711,6 +712,100 @@ export function roomSpawnPoint(model: RoomModel) {
   )
 }
 
+function finishRoom(
+  group: THREE.Group,
+  model: RoomModel,
+  room: RoomLabel,
+  mode: ViewMode,
+  overview: boolean,
+  offsetX: number,
+  offsetZ: number,
+  floorMap?: THREE.Texture
+) {
+  const floorId = finishId(room, "floorFinish")
+  if (floorId !== "oak") {
+    const floor = finishCatalog.floorFinish[floorId]
+    const map = mode !== "2d" && floorId !== "stone" ? floorMap : undefined
+    const shape = new THREE.Shape(
+      room.polygon.map(([x, z]) => new THREE.Vector2(x + offsetX, -z - offsetZ))
+    )
+    const floorMaterial =
+      mode === "2d"
+        ? new THREE.MeshBasicMaterial({ color: floor.color })
+        : new THREE.MeshStandardMaterial({
+            color: floor.color,
+            map: map ?? null,
+            roughness: 0.86,
+          })
+    const layer = new THREE.Mesh(new THREE.ShapeGeometry(shape), floorMaterial)
+    layer.rotation.x = -Math.PI / 2
+    layer.position.y = 0.003
+    layer.receiveShadow = true
+    layer.userData.finishId = floorId
+    layer.raycast = () => {} // The structural floor owns editing and teleport targets.
+    group.add(layer)
+  }
+
+  const wallId = finishId(room, "wallFinish")
+  if (wallId === "linen") return
+  const color = finishCatalog.wallFinish[wallId].color
+  const material =
+    mode === "2d"
+      ? new THREE.MeshBasicMaterial({ color })
+      : new THREE.MeshStandardMaterial({ color, roughness: 0.92 })
+  for (const { wall, from, to, side } of roomWallFaces(model, room)) {
+    const frame = wallFrame(wall)
+    const height =
+      mode === "3d"
+        ? studioWallHeight(
+            wall,
+            model,
+            isExteriorWall(wall, model.outline),
+            overview
+          )
+        : model.wallHeight
+    const openings = model.openings.filter((o) => o.wallId === wall.id)
+    const pieces =
+      mode === "2d"
+        ? sliceWall(
+            frame.length,
+            1,
+            openings.map((o) => ({ ...o, bottom: 0, top: 1 }))
+          )
+        : sliceWall(frame.length, height, openings)
+    for (const piece of pieces) {
+      const start = Math.max(from, piece.from),
+        end = Math.min(to, piece.to)
+      if (end <= start) continue
+      const flat = mode === "2d"
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(
+          end - start,
+          flat ? 0.006 : piece.top - piece.bottom,
+          flat ? wall.thickness * 0.48 : 0.003
+        ),
+        material
+      )
+      mesh.rotation.y = frame.angle
+      mesh.position.copy(
+        frame.pointAt(
+          (start + end) / 2,
+          flat ? 0.045 : (piece.bottom + piece.top) / 2,
+          offsetX,
+          offsetZ
+        )
+      )
+      mesh.translateZ(
+        side * (flat ? wall.thickness * 0.25 : wall.thickness / 2 + 0.0015)
+      )
+      mesh.receiveShadow = true
+      mesh.userData.finishId = wallId
+      mesh.raycast = () => {}
+      group.add(mesh)
+    }
+  }
+}
+
 export function buildRoomGroup(
   model: RoomModel,
   mode: ViewMode,
@@ -741,7 +836,9 @@ export function buildRoomGroup(
     )
     const floor = new THREE.Mesh(
       new THREE.ShapeGeometry(shape),
-      new THREE.MeshBasicMaterial({ color: "#FFFEF9" })
+      new THREE.MeshBasicMaterial({
+        color: finishCatalog.floorFinish.oak.color,
+      })
     )
     floor.rotation.x = -Math.PI / 2
     group.add(floor)
@@ -775,6 +872,8 @@ export function buildRoomGroup(
       )
     )
   }
+  for (const room of model.rooms)
+    finishRoom(group, model, room, mode, overview, offsetX, offsetZ, floorMap)
   for (const door of doors) {
     const angle = previousDoorAngles?.get(door.id)
     if (angle === undefined) continue

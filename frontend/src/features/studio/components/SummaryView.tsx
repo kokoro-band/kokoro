@@ -1,3 +1,4 @@
+import { FinishEstimate } from "./RoomFinishes"
 import { IconReceiptLine } from "@karrotmarket/react-monochrome-icon"
 import { ActionButton, Icon } from "@seed-design/react"
 import { List, ListItem } from "seed-design/ui/list"
@@ -53,7 +54,10 @@ export function SummaryView({
 
   if (project.furniture.length === 0) {
     return (
-      <div className="view-empty">
+      <div className="summary">
+        {project.room && rooms.length > 0 && (
+          <FinishEstimate model={project.room} />
+        )}
         <ResultSection
           asset={
             <span className="result-asset">
@@ -97,6 +101,9 @@ export function SummaryView({
         </dl>
       </header>
 
+      {project.room && rooms.length > 0 && (
+        <FinishEstimate model={project.room} />
+      )}
       {groups.map((group) => (
         <section
           className="summary-group"

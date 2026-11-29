@@ -2,6 +2,7 @@ import type {
   Opening,
   Point2,
   RoomLabel,
+  RoomFinishes,
   RoomModel,
   RoomSource,
   Wall,
@@ -11,7 +12,7 @@ export type Corner = "nw" | "ne" | "se" | "sw"
 
 export type Notch = { corner: Corner; width: number; depth: number }
 
-export type RoomRect = {
+export type RoomRect = RoomFinishes & {
   id: string
   name: string
   x: number
@@ -870,6 +871,8 @@ export function buildRoomModel(
   const labels: RoomLabel[] = rooms.map((room) => ({
     name: room.name,
     polygon: roomPolygon(room),
+    ...(room.floorFinish && { floorFinish: room.floorFinish }),
+    ...(room.wallFinish && { wallFinish: room.wallFinish }),
   }))
 
   const bounds = {
@@ -1065,6 +1068,8 @@ export function draftFromModel(model: RoomModel): RoomDraft {
       z,
       width,
       depth,
+      ...(room.floorFinish && { floorFinish: room.floorFinish }),
+      ...(room.wallFinish && { wallFinish: room.wallFinish }),
       notch: notchFromPolygon(room.polygon, x, z, width, depth),
     }
   })

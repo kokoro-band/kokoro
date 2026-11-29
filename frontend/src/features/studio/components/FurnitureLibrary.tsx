@@ -14,7 +14,9 @@ import { catalogCategories, type CatalogItem, type Category } from "../types"
 import { FurnitureThumb } from "./FurnitureThumb"
 import "@/styles/furniture-library.css"
 
-const categories: Category[] = ["전체", ...catalogCategories]
+const categoryPreviews = catalogCategories
+  .map((category) => catalog.find((item) => item.category === category))
+  .filter((item) => item !== undefined)
 export type CatalogSort = "default" | "price-asc" | "price-desc"
 
 export function FurnitureLibrary({
@@ -149,9 +151,24 @@ export function FurnitureLibrary({
             size="medium"
           >
             <ChipTabsList className="library-categories" aria-label="가구 종류">
-              {categories.map((entry) => (
-                <ChipTabsTrigger key={entry} value={entry}>
-                  {entry}
+              <Type variant="label" className="library-category-heading">
+                가구 종류
+              </Type>
+              <ChipTabsTrigger value="전체" className="library-category-all">
+                전체 보기
+              </ChipTabsTrigger>
+              {categoryPreviews.map((item) => (
+                <ChipTabsTrigger
+                  key={item.category}
+                  value={item.category}
+                  className="library-category-tile"
+                >
+                  <span>{item.category}</span>
+                  <FurnitureThumb
+                    catalogId={item.id}
+                    category={item.category}
+                    color={item.color}
+                  />
                 </ChipTabsTrigger>
               ))}
             </ChipTabsList>

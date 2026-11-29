@@ -1,7 +1,11 @@
 import { useEffect, useRef, type RefObject } from "react"
 import * as THREE from "three"
 import { createDesktopCamera } from "../editing/desktop-camera"
-import { walkingSurface, type DesktopCamera } from "../editing/camera-math"
+import {
+  walkingSurface,
+  walkSpawn,
+  type DesktopCamera,
+} from "../editing/camera-math"
 import { followSelection } from "./selection-tools"
 import { OrbitControls } from "three/addons/controls/OrbitControls.js"
 
@@ -546,6 +550,37 @@ export function RoomScene({
         : (x: number, z: number) =>
             Math.abs(x) <= bounds.width / 2 - walkerRadius &&
             Math.abs(z) <= bounds.depth / 2 - walkerRadius
+      const walkable = walkingSurface(
+        floor,
+        bounds,
+        () => furnitureRef.current,
+        walkerRadius
+      )
+      const startRoom =
+        focusRoom ??
+        (room &&
+          room.rooms[
+            roomAtPoint(
+              room.rooms,
+              spawn.x + bounds.width / 2,
+              spawn.z + bounds.depth / 2
+            )
+          ])
+      function findSpawn() {
+        return walkSpawn(
+          [spawn.x, spawn.z],
+          (x, z) =>
+            (!startRoom ||
+              containsPoint(
+                startRoom.polygon,
+                x + bounds.width / 2,
+                z + bounds.depth / 2
+              )) &&
+            walkable(x, z),
+          focusWidth,
+          focusDepth
+        )
+      }
       const desktop =
         mode === "3d" && camera instanceof THREE.PerspectiveCamera
           ? createDesktopCamera({
@@ -554,26 +589,13 @@ export function RoomScene({
               canvas: renderer.domElement,
               viewport: host.parentElement ?? host,
               center: [centerX, centerZ],
-              spawn: [spawn.x, spawn.z],
+              findSpawn,
               scope: {
                 width: focusWidth,
                 depth: focusDepth,
                 height: room?.wallHeight ?? projectHeight,
               },
-              bounds: { width: focusWidth, depth: focusDepth },
-              walkable: walkingSurface(
-                floor,
-                bounds,
-                () => furnitureRef.current,
-                walkerRadius
-              ),
-              spawnAllowed: (x, z) =>
-                !focusRoom ||
-                containsPoint(
-                  focusRoom.polygon,
-                  x + bounds.width / 2,
-                  z + bounds.depth / 2
-                ),
+              walkable,
               restoreOrbit: () => fitEditorCamera(false),
               onNoSpace: () => onWalkUnavailable?.(),
             })
@@ -772,9 +794,16 @@ export function RoomScene({
         if (saved) showPose(saved)
       }
       if (mode === "vr" && camera instanceof THREE.PerspectiveCamera) {
+        const vrSpawn = new THREE.Vector3()
         disposeVrEntry = mountVrEntry(
           xrEntryContainer?.current ?? host,
-          renderer.xr
+          renderer.xr,
+          () => {
+            const point = findSpawn()
+            if (!point) return false
+            vrSpawn.set(point[0], 0, point[1])
+            return true
+          }
         )
         locomotion = createVrLocomotion({
           roomGroup,
@@ -782,12 +811,8 @@ export function RoomScene({
           renderer,
           scene,
           camera,
-          spawn,
-          isWalkable: room
-            ? floor
-            : (x, z) =>
-                Math.abs(x) < bounds.width / 2 &&
-                Math.abs(z) < bounds.depth / 2,
+          spawn: vrSpawn,
+          isWalkable: walkable,
           onSelectStart: grabInVr,
           onSelectEnd: placeInVr,
           onHold: holdInVr,

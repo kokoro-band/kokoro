@@ -45,6 +45,13 @@ it("uses the visible floor surface and only offers a walkable destination", () =
   expect(createVrAim(room, furniture, () => false)(ray, null)?.kind).toBe(
     "blocked"
   )
+  const nearbyFurniture = createVrAim(
+    room,
+    furniture,
+    (_x, _z, heldId) => heldId === "chair"
+  )
+  expect(nearbyFurniture(ray, null)?.kind).toBe("blocked")
+  expect(nearbyFurniture(ray, "chair")?.kind).toBe("floor")
   ray.origin.x = 200
   expect(createVrAim(room, furniture, () => true)(ray, null)).toBeNull()
 })

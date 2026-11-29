@@ -25,11 +25,9 @@ it("moves the focused visitor without sending furniture shortcuts and clears hel
     canvas,
     viewport,
     center: [0, 0],
-    spawn: [1, 1],
+    findSpawn: () => [1, 1],
     scope: { width: 5, depth: 4, height: 2.4 },
-    bounds: { width: 5, depth: 4 },
     walkable: () => true,
-    spawnAllowed: () => true,
     restoreOrbit,
     onNoSpace: noSpace,
   })

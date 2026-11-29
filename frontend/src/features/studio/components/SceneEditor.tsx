@@ -35,7 +35,7 @@ import {
   Plus,
   Ruler,
 } from "lucide-react"
-import type { DesktopCamera } from "../../editing/camera-math"
+import { noWalkingSpace, type DesktopCamera } from "../../editing/camera-math"
 import type { ViewportCameraTools } from "../RoomScene"
 import { HelpBubbleAnchor } from "seed-design/ui/help-bubble"
 import type { ApplyFinish } from "../finish-drag"
@@ -171,9 +171,7 @@ export function SceneEditor({
   }
   const walkUnavailable = useCallback(function reportNoWalkingSpace() {
     setCameraMode("orbit")
-    setWalkMessage(
-      "걸을 공간이 없어요. 가구를 옮기거나 다른 방을 선택해 주세요."
-    )
+    setWalkMessage(noWalkingSpace)
   }, [])
   if (mode !== "3d" && (cameraMode !== "orbit" || walkMessage)) {
     setCameraMode("orbit")

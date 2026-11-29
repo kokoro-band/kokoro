@@ -4,7 +4,6 @@ import type { Point2 } from "../studio/types"
 import {
   fitDistance,
   stepWalk,
-  walkSpawn,
   zoomDistance,
   type DesktopCamera,
 } from "./camera-math"
@@ -22,11 +21,9 @@ export function createDesktopCamera({
   canvas,
   viewport,
   center,
-  spawn,
+  findSpawn,
   scope,
-  bounds,
   walkable,
-  spawnAllowed,
   restoreOrbit,
   onNoSpace,
 }: {
@@ -35,11 +32,9 @@ export function createDesktopCamera({
   canvas: HTMLCanvasElement
   viewport: HTMLElement
   center: Point2
-  spawn: Point2
+  findSpawn: () => Point2 | null
   scope: { width: number; depth: number; height: number }
-  bounds: { width: number; depth: number }
   walkable: (x: number, z: number) => boolean
-  spawnAllowed: (x: number, z: number) => boolean
   restoreOrbit: () => void
   onNoSpace: () => void
 }) {
@@ -85,12 +80,7 @@ export function createDesktopCamera({
     controls.maxDistance = defaultMaxDistance
     camera.updateProjectionMatrix()
     if (isWalking()) {
-      const point = walkSpawn(
-        spawn,
-        (x, z) => spawnAllowed(x, z) && walkable(x, z),
-        bounds.width,
-        bounds.depth
-      )
+      const point = findSpawn()
       if (!point) {
         onNoSpace()
         return

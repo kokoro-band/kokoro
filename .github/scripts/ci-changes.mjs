@@ -6,11 +6,17 @@ const SHARED_AI_FRONTEND_PATHS = new Set([
   "frontend/package.json",
   "frontend/pnpm-lock.yaml",
   "frontend/vite.config.ts",
+  "frontend/playwright.config.ts",
+  "frontend/src/App.tsx",
+  "frontend/src/features/studio/components/ArrangeView.tsx",
+  "frontend/src/features/studio/hooks/useStudioController.ts",
+  "frontend/src/features/studio/project-api.ts",
   "frontend/src/features/studio/command-review.ts",
   "frontend/src/features/studio/components/AssistantPanel.tsx",
   "frontend/src/features/studio/components/CommandReviewDialog.tsx",
   "frontend/src/features/studio/hooks/useStudioController.local-ai.test.tsx",
   "frontend/e2e/process-groups.mjs",
+  "frontend/e2e/runtime.mjs",
 ])
 
 const LOCAL_AI_EXACT_PATHS = new Set([
@@ -21,17 +27,10 @@ const LOCAL_AI_EXACT_PATHS = new Set([
 const OLLAMA_EXACT_PATHS = new Set([
   "frontend/e2e/ollama.spec.ts",
   "frontend/e2e/run.mjs",
-  "frontend/e2e/runtime.mjs",
   "frontend/e2e/helpers.ts",
   "frontend/playwright.ollama.config.ts",
   "backend/pom.xml",
-  "backend/src/main/java/com/kokoro/room/project/LocalLayoutIntent.java",
-  "backend/src/main/java/com/kokoro/room/project/LayoutIntentException.java",
-  "backend/src/main/java/com/kokoro/room/project/LayoutProposalRepository.java",
-  "backend/src/main/java/com/kokoro/room/project/LayoutCommandInterpreter.java",
-  "backend/src/main/java/com/kokoro/room/project/RuleBasedLayoutCommandInterpreter.java",
-  "backend/src/main/java/com/kokoro/room/project/AnchorQuery.java",
-  "backend/src/main/java/com/kokoro/room/project/RelativePlacementPlanner.java",
+  "backend/src/main/java/com/kokoro/room/ApiExceptionHandler.java",
   "backend/src/test/java/com/kokoro/room/LayoutIntentApiTest.java",
   "backend/src/test/java/com/kokoro/room/RelativePlacementPlannerTest.java",
 ])
@@ -60,7 +59,12 @@ export function changedAreas(paths) {
       ollama = true
     }
     if (path.startsWith("frontend/")) frontend = true
-    if (path.startsWith("backend/")) backend = true
+    if (
+      path.startsWith("backend/") ||
+      (path.startsWith("frontend/public/models/") && path.endsWith(".glb"))
+    ) {
+      backend = true
+    }
     if (
       SHARED_AI_FRONTEND_PATHS.has(path) ||
       path.startsWith("frontend/src/features/studio/local-ai")
@@ -75,7 +79,11 @@ export function changedAreas(paths) {
     ) {
       localAi = true
     }
-    if (OLLAMA_EXACT_PATHS.has(path)) {
+    if (
+      OLLAMA_EXACT_PATHS.has(path) ||
+      path.startsWith("backend/src/main/java/com/kokoro/room/project/") ||
+      path.startsWith("backend/src/main/resources/db/migration/")
+    ) {
       ollama = true
     }
   }

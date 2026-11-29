@@ -16,7 +16,7 @@ import { assertResults, changedAreas } from "./ci-changes.mjs"
 for (const [name, paths, expected] of [
   [
     "frontend only (non-AI)",
-    ["frontend/src/App.tsx"],
+    ["frontend/src/features/studio/shortcuts.test.ts"],
     { frontend: true, backend: false, localAi: false, ollama: false },
   ],
   [
@@ -82,6 +82,50 @@ for (const [name, paths, expected] of [
 ]) {
   test(name, () => assert.deepEqual(changedAreas(paths), expected))
 }
+
+for (const path of [
+  "frontend/src/App.tsx",
+  "frontend/src/features/studio/components/ArrangeView.tsx",
+  "frontend/src/features/studio/hooks/useStudioController.ts",
+  "frontend/src/features/studio/project-api.ts",
+  "frontend/playwright.config.ts",
+  "frontend/e2e/runtime.mjs",
+]) {
+  test(`shared AI entry point or test runner requires both browser suites: ${path}`, () => {
+    assert.deepEqual(changedAreas([path]), {
+      frontend: true,
+      backend: false,
+      localAi: true,
+      ollama: true,
+    })
+  })
+}
+
+for (const path of [
+  "backend/src/main/java/com/kokoro/room/project/ProjectController.java",
+  "backend/src/main/java/com/kokoro/room/project/ProjectService.java",
+  "backend/src/main/java/com/kokoro/room/project/ProjectModels.java",
+  "backend/src/main/java/com/kokoro/room/ApiExceptionHandler.java",
+  "backend/src/main/resources/db/migration/V5__add_layout_proposals.sql",
+]) {
+  test(`layout API and persistence require the Ollama suite: ${path}`, () => {
+    assert.deepEqual(changedAreas([path]), {
+      frontend: false,
+      backend: true,
+      localAi: false,
+      ollama: true,
+    })
+  })
+}
+
+test("changing a published GLB runs the backend catalog integrity check", () => {
+  assert.deepEqual(changedAreas(["frontend/public/models/storage-cart.glb"]), {
+    frontend: true,
+    backend: true,
+    localAi: false,
+    ollama: false,
+  })
+})
 
 const result = {
   changes: "success",

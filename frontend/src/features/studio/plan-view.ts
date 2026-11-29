@@ -77,8 +77,7 @@ export function planLabelAnchor(
 
 /** Layered plan symbols lie flat in the same local X/Z coordinates as the GLB footprint. */
 export function planFurnitureSymbol(item: Furniture, entry?: CatalogItem) {
-  const width = entry?.width ?? 0.6
-  const depth = entry?.depth ?? 0.6
+  const { width, depth } = item.size ?? entry ?? { width: 0.6, depth: 0.6 }
   const group = new THREE.Group()
   const ink = new THREE.Color(item.color).lerp(new THREE.Color("#283931"), 0.64)
   const fill = new THREE.Color(item.color).lerp(new THREE.Color("#fbf7ee"), 0.4)

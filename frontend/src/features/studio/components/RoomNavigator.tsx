@@ -23,7 +23,7 @@ import {
   roomForFurniture,
 } from "@/features/studio/house-navigation"
 import {
-  furnitureCategories,
+  catalogCategories,
   type Category,
   type Furniture,
   type Project,
@@ -33,7 +33,7 @@ import type { PlacementIssue } from "@/features/studio/placement-issues"
 import { FurnitureThumb } from "./FurnitureThumb"
 import { PlacementIssueList } from "./PlacementIssueList"
 
-const categories: Category[] = ["전체", ...furnitureCategories]
+const categories: Category[] = ["전체", ...catalogCategories]
 
 function sumPrice(items: Furniture[]) {
   return items.reduce((total, item) => total + furniturePrice(item), 0)
@@ -49,6 +49,7 @@ export function RoomNavigator({
   onTabChange,
   onCategoryChange,
   onAddFurniture,
+  onAddFromPhoto,
   onSelectFurniture,
   issues,
   onSelectIssue,
@@ -62,6 +63,8 @@ export function RoomNavigator({
   onTabChange: (tab: "furniture" | "placed") => void
   onCategoryChange: (category: Category) => void
   onAddFurniture: (catalogId: string) => void
+  /** 사진으로 크기를 재서 가구를 추가합니다. 없으면 버튼을 숨깁니다. */
+  onAddFromPhoto?: () => void
   onSelectFurniture: (id: string) => void
   issues: PlacementIssue[]
   onSelectIssue: (id: string) => void
@@ -211,6 +214,18 @@ export function RoomNavigator({
               />
             </TextField>
           </div>
+          {onAddFromPhoto && (
+            <div className="photo-add">
+              <ActionButton
+                variant="neutralWeak"
+                size="medium"
+                layout="withText"
+                onClick={onAddFromPhoto}
+              >
+                사진으로 추가
+              </ActionButton>
+            </div>
+          )}
           {visibleCatalog.length === 0 && (
             <div className="panel-empty">
               <Type variant="description" as="p" role="status">

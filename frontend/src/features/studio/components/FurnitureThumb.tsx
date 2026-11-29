@@ -3,6 +3,7 @@ import {
   Archive,
   Armchair,
   BedDouble,
+  Box,
   Flower2,
   Sofa,
   Table2,
@@ -18,6 +19,7 @@ const glyphs = {
   침대: BedDouble,
   수납: Archive,
   장식: Flower2,
+  기타: Box,
 } satisfies Record<Exclude<Category, "전체">, typeof Sofa>
 
 /**

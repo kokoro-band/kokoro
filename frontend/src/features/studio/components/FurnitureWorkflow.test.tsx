@@ -15,6 +15,7 @@ import { SummaryView } from "./SummaryView"
 import { useStudioController } from "../hooks/useStudioController"
 import { sampleProject, catalog } from "../data"
 import { buildRoomModel } from "../room-builder"
+import { placementIssues } from "../placement-issues"
 import type { Furniture, Project } from "../types"
 
 // Only the WebGL scene boundary is replaced. UI, controller and persistence are real.
@@ -456,6 +457,65 @@ describe("moving furniture between rooms", () => {
     rotation: 90,
     color: "#000000",
   }
+
+  it.each([false, true])(
+    "duplicates a selected piece in its own room and can undo the copy (mobile %s)",
+    async (mobile) => {
+      const ui = await setup({ ...twoRooms(), furniture: [chair] }, mobile)
+      await act(async () => ui.controller.current!.selectFurniture(chair.id))
+      await ui.click("가구 복사")
+      const [original, copy] = ui.saved().furniture
+      expect(original).toEqual(chair)
+      expect(copy).toMatchObject({
+        catalogId: chair.catalogId,
+        name: chair.name,
+        rotation: chair.rotation,
+        color: chair.color,
+      })
+      expect(copy.id).not.toBe(original.id)
+      expect([copy.x, copy.z]).not.toEqual([original.x, original.z])
+      expect(copy.x).toBeLessThan(4.8)
+      expect(placementIssues(ui.saved())).toEqual([])
+      expect(ui.controller.current!.selectedId).toBe(copy.id)
+      await act(async () => ui.controller.current!.undo())
+      expect(ui.saved().furniture).toEqual([chair])
+      await act(async () => ui.controller.current!.redo())
+      expect(ui.saved().furniture).toEqual([chair, copy])
+      await ui.click(mobile ? "방 이동" : "다른 방으로 옮기기")
+      await ui.click("침실")
+      const [still, moved] = ui.saved().furniture
+      expect(still).toEqual(chair)
+      expect(moved.id).toBe(copy.id)
+      expect(moved.x).toBeGreaterThan(4.8)
+    }
+  )
+
+  it("keeps the original selection when only the neighboring room has space", async () => {
+    const home = twoRooms(0.8, 0.8)
+    const source = { ...chair, x: 5.2, z: 0.4 }
+    const ui = await setup({ ...home, furniture: [source] })
+    await act(async () => ui.controller.current!.selectFurniture(source.id))
+    await ui.click("가구 복사")
+    expect(ui.controller.current!.notice?.text).toContain(
+      "복사할 자리가 없어요"
+    )
+    expect(ui.controller.current!.selectedId).toBe(source.id)
+    expect(ui.controller.current!.canUndo).toBe(false)
+    expect(ui.saved().furniture).toEqual([source])
+  })
+
+  it("leaves a project at the 200-piece limit untouched", async () => {
+    const full = Array.from({ length: 200 }, (_, i) => ({
+      ...chair,
+      id: `chair-${i}`,
+    }))
+    const ui = await setup({ ...twoRooms(), furniture: full })
+    await act(async () => ui.controller.current!.selectFurniture(full[0].id))
+    await ui.click("가구 복사")
+    expect(ui.controller.current!.notice?.text).toContain("최대 200개")
+    expect(ui.saved().furniture).toEqual(full)
+    expect(ui.controller.current!.canUndo).toBe(false)
+  })
 
   it("moves the selected furniture into another room keeping its identity", async () => {
     const ui = await setup({ ...twoRooms(), furniture: [chair] })

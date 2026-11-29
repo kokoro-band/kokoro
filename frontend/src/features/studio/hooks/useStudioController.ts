@@ -41,7 +41,10 @@ import {
   withDirectionParticle,
   withObjectParticle,
 } from "@/features/studio/format"
-import { roomCenter } from "@/features/studio/house-navigation"
+import {
+  roomCenter,
+  roomForFurniture,
+} from "@/features/studio/house-navigation"
 import {
   constrainFurniturePose,
   findFreePlacement,
@@ -62,7 +65,11 @@ import type {
   ViewMode,
 } from "@/features/studio/types"
 
-import { chatInputError, projectNameError } from "../input-limits"
+import {
+  chatInputError,
+  maxFurnitureCount,
+  projectNameError,
+} from "../input-limits"
 
 export type Notice = {
   id: number
@@ -761,6 +768,40 @@ export function useStudioController() {
       `${withObjectParticle(current.name)} ${withDirectionParticle(room.name)} 옮겼어요.`
     )
     return placed
+  }
+
+  function duplicateSelected() {
+    if (isConfirmationPending(commandReviewRef.current)) return
+    if (conflictRef.current?.status === "applying") return
+    const current = projectRef.current
+    const source = current.furniture.find((item) => item.id === selectedId)
+    if (!source) return
+    if (current.furniture.length >= maxFurnitureCount) {
+      setNotice(
+        `가구는 최대 ${maxFurnitureCount}개까지 배치할 수 있어요.`,
+        "critical"
+      )
+      return
+    }
+
+    const rooms = current.room?.rooms ?? []
+    const room = rooms[roomForFurniture(rooms, source)]
+    if (rooms.length > 0 && !room) {
+      setNotice("원본 가구를 방 안으로 옮긴 뒤 복사해 주세요.", "critical")
+      return
+    }
+    const copy = findFreePlacement(
+      current,
+      { ...source, id: crypto.randomUUID() },
+      room
+    )
+    if (!copy) {
+      setNotice("이 방에는 가구를 복사할 자리가 없어요.", "critical")
+      return
+    }
+    commitFurniture([...current.furniture, copy])
+    setSelectedId(copy.id)
+    setNotice(`${withObjectParticle(source.name)} 복사했어요.`)
   }
 
   function deleteSelected() {
@@ -1641,6 +1682,7 @@ export function useStudioController() {
     setLeftTab,
     setCategory,
     addFurniture,
+    duplicateSelected,
     retryUpload,
     setMode,
     undo,

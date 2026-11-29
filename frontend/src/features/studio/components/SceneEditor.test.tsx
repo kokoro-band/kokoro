@@ -63,13 +63,14 @@ async function key(
   })
   await flush()
 }
-async function setup(initialRoom: number | null = null) {
+async function setup(initialRoom: number | null = null, selected = false) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
   const project = structuredClone(sampleProject)
   const doors = project
     .room!.openings.filter((opening) => opening.type === "door")
     .slice(0, 2)
   project.room!.openings = doors
+  const actions = { rotate: vi.fn(), duplicate: vi.fn() }
   const undo = vi.fn()
   const redo = vi.fn()
   function Harness() {
@@ -91,7 +92,8 @@ async function setup(initialRoom: number | null = null) {
           minimap={<div aria-label="집 미니맵">축소 도면</div>}
           focusRoom={roomIndex === null ? null : project.room!.rooms[roomIndex]}
           onShowHouse={() => setRoomIndex(null)}
-          selectedId={null}
+          selectedId={selected ? project.furniture[0].id : null}
+          selectionActions={actions}
           mode={mode}
           canUndo
           canRedo
@@ -144,6 +146,7 @@ async function setup(initialRoom: number | null = null) {
   ]
   return {
     container,
+    actions,
     scene,
     button,
     click,
@@ -174,6 +177,21 @@ describe("scene tools wired to actual keyboard controls", () => {
     expect(app.button("확대")).toBeUndefined()
     expect(app.button("3D")?.closest(".viewport-toolbar")).toBeTruthy()
   })
+  it("provides rotate and duplicate next to selected furniture and hides the tools in VR", async () => {
+    const app = await setup(null, true)
+    expect(
+      app.container.querySelector('[aria-label="선택 가구 도구"]')
+    ).not.toBeNull()
+    await app.click("선택 가구 90도 회전")
+    await app.click("선택 가구 복사")
+    expect(app.actions.rotate).toHaveBeenCalledOnce()
+    expect(app.actions.duplicate).toHaveBeenCalledOnce()
+    await app.click("VR")
+    expect(
+      app.container.querySelector('[aria-label="선택 가구 도구"]')
+    ).toBeNull()
+  })
+
   it("describes each cursor tool without exposing its closed help as a dialog", async () => {
     const app = await setup()
     for (const [name, instruction] of [

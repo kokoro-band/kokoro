@@ -1,5 +1,6 @@
 import { useEffect, useRef, type RefObject } from "react"
 import * as THREE from "three"
+import { followSelection } from "./selection-tools"
 import { OrbitControls } from "three/addons/controls/OrbitControls.js"
 
 import { bindCatalogDrop } from "./scene-catalog-drop"
@@ -82,6 +83,7 @@ type Props = {
   onCameraTools?: (tools: ViewportCameraTools | null) => void
   paused?: boolean
   cameraRef?: RefObject<ReadCamera | null>
+  selectionToolsRef?: RefObject<HTMLDivElement | null>
   furniture: Furniture[]
   selectedId: string | null
   mode: ViewMode
@@ -123,6 +125,7 @@ function setDoorHighlight(
 export function RoomScene({
   paused = false,
   cameraRef,
+  selectionToolsRef,
   furniture,
   selectedId,
   mode,
@@ -713,6 +716,9 @@ export function RoomScene({
         camera.position.copy(controls.target).add(offset.setLength(distance))
         controls.update()
       }
+      let viewportWidth = 0
+      let viewportHeight = 0
+      const positionTools = followSelection()
       let fittedPosition: THREE.Vector3 | undefined
       if (
         cameraRef &&
@@ -729,6 +735,8 @@ export function RoomScene({
       const observer = new ResizeObserver(function resizeRoomRenderer() {
         const width = host.clientWidth
         const height = host.clientHeight
+        viewportWidth = width
+        viewportHeight = height
         renderer.setSize(width, height)
         const aspect = Math.max(width, 1) / Math.max(height, 1)
         if (camera instanceof THREE.OrthographicCamera)
@@ -800,6 +808,15 @@ export function RoomScene({
           if (helper.visible) helper.update()
         }
         renderer.render(scene, camera)
+        const toolbar = selectionToolsRef?.current
+        if (toolbar)
+          positionTools(
+            toolbar,
+            runtime.outline,
+            camera,
+            viewportWidth,
+            viewportHeight
+          )
       })
 
       return function disposeRoomRenderer() {
@@ -839,6 +856,7 @@ export function RoomScene({
       projectWidth,
       projectDepth,
       projectHeight,
+      selectionToolsRef,
       focusRoom,
       onMove,
       onMoveEnd,

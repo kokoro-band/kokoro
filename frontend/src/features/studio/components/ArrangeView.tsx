@@ -453,6 +453,10 @@ export function ArrangeView({
       project={studio.project}
       focusRoom={room}
       selectedId={studio.selectedId}
+      selectionActions={{
+        rotate: () => rotate(90),
+        duplicate: studio.duplicateSelected,
+      }}
       mode={studio.mode}
       isMobile={isMobile}
       canUndo={studio.canUndo}

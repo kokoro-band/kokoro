@@ -1,5 +1,6 @@
 import {
   customFurnitureId,
+  furnitureCategories,
   type Furniture,
   type FurnitureSize,
   type Point2,
@@ -56,7 +57,6 @@ function choice<T extends string>(value: unknown, allowed: readonly T[]): T {
   check(typeof value === "string" && allowed.includes(value as T))
   return value as T
 }
-const categories = ["소파", "테이블", "의자", "장식", "기타"] as const
 // FurnitureSize 경계는 서버 ProjectInputLimits와 같습니다.
 const minFurnitureSide = 0.05
 const maxFurnitureSide = 5
@@ -224,7 +224,7 @@ export function assertFurnitureWrite(
     }
     id(item.id, ids)
     furnitureSizeOf(id(item.catalogId), item.size)
-    choice(item.category, categories)
+    choice(item.category, furnitureCategories)
     number(item.x)
     number(item.z)
     number(item.rotation)
@@ -247,7 +247,7 @@ export function parseStoredProject(value: unknown): Project {
         id: id(item.id, ids),
         catalogId,
         name: text(item.name, 256),
-        category: choice(item.category, categories),
+        category: choice(item.category, furnitureCategories),
         // Valid out-of-room furniture stays available to the existing repair UI.
         x: number(item.x),
         z: number(item.z),

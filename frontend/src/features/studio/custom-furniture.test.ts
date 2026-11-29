@@ -119,3 +119,15 @@ describe("크기를 직접 가진 가구의 3D 모양", () => {
     expect(bounds.min.y).toBeCloseTo(0)
   })
 })
+
+it("사진 가구의 2D 평면도는 직접 입력한 너비와 깊이를 사용한다", async () => {
+  const THREE = await import("three")
+  const { planFurnitureSymbol } = await import("./plan-view")
+  const measured = { width: 1.32, depth: 0.77, height: 2.1 }
+  const model = planFurnitureSymbol(fridge(2, 2, measured))
+  const size = new THREE.Box3()
+    .setFromObject(model)
+    .getSize(new THREE.Vector3())
+  expect(size.x).toBeCloseTo(measured.width)
+  expect(size.z).toBeCloseTo(measured.depth)
+})

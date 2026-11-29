@@ -31,17 +31,9 @@ import {
   type MeasuredSize,
   type PhotoBox,
 } from "@/features/studio/photo-measure"
-import type { Furniture } from "@/features/studio/types"
+import { furnitureCategories, type Furniture } from "@/features/studio/types"
 
 import { MeterField } from "./MeterField"
-
-const categories: Furniture["category"][] = [
-  "기타",
-  "소파",
-  "테이블",
-  "의자",
-  "장식",
-]
 
 type Step = "pick" | "box" | "measuring" | "result"
 
@@ -315,7 +307,7 @@ export function PhotoFurnitureDialog({
                   <SelectTrigger />
                   <SelectContent>
                     <SelectGroup>
-                      {categories.map((entry) => (
+                      {furnitureCategories.map((entry) => (
                         <SelectItem key={entry} value={entry} label={entry} />
                       ))}
                     </SelectGroup>

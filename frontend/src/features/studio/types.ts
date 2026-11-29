@@ -1,7 +1,16 @@
 import type { LocalLayoutIntent } from "./local-ai-types"
 
 export type ViewMode = "3d" | "2d" | "vr"
-export type Category = "전체" | "소파" | "테이블" | "의자" | "장식" | "기타"
+export const catalogCategories = [
+  "소파",
+  "테이블",
+  "의자",
+  "침대",
+  "수납",
+  "장식",
+] as const
+export const furnitureCategories = ["기타", ...catalogCategories] as const
+export type Category = "전체" | (typeof furnitureCategories)[number]
 
 /** 사진으로 잰 가구처럼 카탈로그에 없는 가구의 예약 카탈로그 ID입니다. */
 export const customFurnitureId = "custom-box"

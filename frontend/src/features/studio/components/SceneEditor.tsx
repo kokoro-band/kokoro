@@ -11,10 +11,12 @@ import {
 import {
   IconArrowUturnLeftLine,
   IconArrowUturnRightLine,
+  IconChevronRightLine,
   IconCorner4InwardLine,
   IconCorner4OutwardLine,
   IconHandPointUpLine,
   IconHandWaveLine,
+  IconHouseLine,
   IconMapLine,
   IconSofaLine,
 } from "@karrotmarket/react-monochrome-icon"
@@ -32,6 +34,7 @@ import {
 } from "seed-design/ui/menu"
 
 import { SnackbarAvoidOverlap } from "seed-design/ui/snackbar"
+import { VrEntryCard } from "./VrEntryCard"
 import { ToolbarChoice } from "@/components/kokoro/ToolbarChoice"
 import { Type } from "@/components/kokoro/Type"
 import { roomForFurniture } from "@/features/studio/house-navigation"
@@ -91,6 +94,7 @@ export function SceneEditor({
   onFullscreenError,
   onSelect,
   onEnterRoom,
+  onShowHouse,
   viewForwardRef,
   onMove,
   onMoveEnd,
@@ -111,6 +115,7 @@ export function SceneEditor({
   onFullscreenError: () => void
   /** 집 전체에서 빈 바닥을 누르면 그 방으로 들어갑니다. */
   onEnterRoom?: (index: number) => void
+  onShowHouse: () => void
   /** 화면 위쪽이 평면도의 어느 방향인지 장면이 적어 둡니다. */
   viewForwardRef?: RefObject<Point2>
   onSelect: (id: string | null) => void
@@ -126,6 +131,7 @@ export function SceneEditor({
   ) => boolean
 }) {
   const panelRef = useRef<HTMLElement>(null)
+  const scopeRef = useRef<HTMLElement>(null)
   const xrEntryRef = useRef<HTMLDivElement>(null)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [isMinimapOpen, setIsMinimapOpen] = useState(false)
@@ -158,11 +164,13 @@ export function SceneEditor({
     })
   }
   const minimapButtonRef = useRef<HTMLButtonElement>(null)
+  const showMinimap =
+    Boolean(minimap) && (mode === "3d" || (mode === "2d" && Boolean(focusRoom)))
   const rooms = project.room?.rooms
   const focusIndex = focusRoom && rooms ? rooms.indexOf(focusRoom) : -1
-  // 고른 가구는 끌려서 옆방으로 넘어가는 동안에도 화면에 남깁니다.
+  // VR에서는 고른 방에서 출발해 집 전체를 걸어 다닐 수 있습니다.
   const visibleFurniture =
-    focusIndex >= 0 && rooms
+    mode !== "vr" && focusIndex >= 0 && rooms
       ? project.furniture.filter(
           (item) =>
             item.id === selectedId ||
@@ -234,7 +242,44 @@ export function SceneEditor({
 
   return (
     <section ref={panelRef} className="viewport" aria-label="배치 화면">
-      <div className="viewport-toolbar">
+      <div className="viewport-toolbar viewport-toolbar-arrange">
+        <nav
+          ref={scopeRef}
+          className="viewport-scope"
+          aria-label="공간 보기"
+          tabIndex={-1}
+        >
+          {focusRoom ? (
+            <>
+              <ActionButton
+                variant="ghost"
+                size="small"
+                onClick={() => {
+                  onShowHouse()
+                  scopeRef.current?.focus()
+                }}
+              >
+                집 전체
+              </ActionButton>
+              <Icon svg={<IconChevronRightLine />} size="x3" aria-hidden />
+              <Type
+                variant="label"
+                aria-current="location"
+                title={focusRoom.name}
+                maxLines={1}
+              >
+                {focusRoom.name}
+              </Type>
+            </>
+          ) : (
+            <>
+              <Icon svg={<IconHouseLine />} size="x4" aria-hidden />
+              <Type variant="label" aria-current="location">
+                집 전체
+              </Type>
+            </>
+          )}
+        </nav>
         <ToolbarChoice
           items={viewModes.map((item) =>
             item.value === "vr"
@@ -399,6 +444,7 @@ export function SceneEditor({
           }
         >
           <RoomScene
+            dimensions={project.dimensions}
             furniture={visibleFurniture}
             selectedId={selectedId}
             mode={mode}
@@ -419,24 +465,23 @@ export function SceneEditor({
           />
         </Suspense>
         {mode === "vr" && (
-          <div className="viewport-overlay overlay-center">
-            <section className="vr-entry-card" aria-labelledby="vr-entry-title">
-              <Type variant="heading" as="h2" id="vr-entry-title">
-                VR로 들어가기
-              </Type>
-              <Type variant="description" as="p">
-                WebXR을 지원하는 헤드셋이 연결되었는지 확인해주세요.
-              </Type>
-              <div ref={xrEntryRef} className="vr-entry-slot" />
-            </section>
-          </div>
+          <VrEntryCard
+            room={project.room}
+            focusRoom={focusRoom}
+            minimap={minimap}
+            entryRef={xrEntryRef}
+            onReturn={() => {
+              onModeChange("3d")
+              scopeRef.current?.focus()
+            }}
+          />
         )}
-        {minimap && !isMobile && (
+        {showMinimap && !isMobile && (
           <div className="viewport-overlay overlay-top-end viewport-minimap">
             {minimap}
           </div>
         )}
-        {minimap && isMobile && (
+        {showMinimap && isMobile && (
           <div className="viewport-overlay viewport-minimap-mobile">
             {isMinimapOpen && (
               <div id="viewport-minimap-panel" className="viewport-minimap">

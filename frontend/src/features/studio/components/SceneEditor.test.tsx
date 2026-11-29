@@ -7,7 +7,7 @@ import { SceneEditor } from "./SceneEditor"
 import { NewProjectDialog } from "./NewProjectDialog"
 import { useShortcut } from "../hooks/useShortcut"
 import { sampleProject } from "../data"
-import type { ViewMode } from "../types"
+import type { Furniture, ViewMode } from "../types"
 import type { CursorTool } from "../scene-interaction"
 
 // Keep actual SceneEditor, SEED menu/dialog and hotkeys. Replace only WebGL.
@@ -16,14 +16,17 @@ vi.mock("../RoomScene", () => ({
     tool,
     doorStates,
     highlightedDoorId,
+    furniture,
   }: {
     tool: CursorTool
     doorStates: Record<string, boolean>
     highlightedDoorId: string | null
+    furniture: Furniture[]
   }) => (
     <output
       aria-label="장면 입력"
       data-tool={tool}
+      data-furniture={JSON.stringify(furniture.map((item) => item.id))}
       data-doors={JSON.stringify(doorStates)}
       data-highlight={highlightedDoorId ?? ""}
     />
@@ -60,7 +63,7 @@ async function key(
   })
   await flush()
 }
-async function setup() {
+async function setup(initialRoom: number | null = null) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
   const project = structuredClone(sampleProject)
   const doors = project
@@ -71,6 +74,7 @@ async function setup() {
   const redo = vi.fn()
   function Harness() {
     const [mode, setMode] = useState<ViewMode>("3d")
+    const [roomIndex, setRoomIndex] = useState(initialRoom)
     const [dialog, setDialog] = useState(false)
     const [view, setView] = useState("arrange")
     useShortcut("viewStructure", () => setView("structure"))
@@ -84,7 +88,9 @@ async function setup() {
         <output aria-label="화면">{view}</output>
         <SceneEditor
           project={project}
-          focusRoom={null}
+          minimap={<div aria-label="집 미니맵">축소 도면</div>}
+          focusRoom={roomIndex === null ? null : project.room!.rooms[roomIndex]}
+          onShowHouse={() => setRoomIndex(null)}
           selectedId={null}
           mode={mode}
           canUndo
@@ -152,6 +158,59 @@ async function setup() {
 }
 
 describe("scene tools wired to actual keyboard controls", () => {
+  it("shows the focused room next to the view modes and returns to the whole house", async () => {
+    const app = await setup(0)
+    const scope = app.container.querySelector('[aria-label="공간 보기"]')
+    expect(scope?.querySelector('[aria-current="location"]')?.textContent).toBe(
+      sampleProject.room!.rooms[0].name
+    )
+    await app.click("집 전체")
+    expect(scope?.querySelector('[aria-current="location"]')?.textContent).toBe(
+      "집 전체"
+    )
+    expect(app.button("3D").getAttribute("aria-checked")).toBe("true")
+  })
+  it("shows furniture in every walkable room in VR and restores the editing scope on return", async () => {
+    const app = await setup(0)
+    const visible = (): string[] => JSON.parse(app.scene().dataset.furniture!)
+    const focused = visible()
+    const all = sampleProject.furniture.map((item) => item.id)
+    expect(focused.length).toBeLessThan(all.length)
+    await app.click("VR")
+    expect(visible()).toEqual(all)
+    await app.click("3D")
+    expect(visible()).toEqual(focused)
+  })
+  it("keeps the minimap for a focused room without duplicating the whole-house plan", async () => {
+    const house = await setup()
+    await house.click("2D")
+    expect(house.container.querySelector('[aria-label="집 미니맵"]')).toBeNull()
+    const room = await setup(0)
+    await room.click("2D")
+    expect(
+      room.container.querySelector('[aria-label="집 미니맵"]')
+    ).not.toBeNull()
+  })
+  it("shows the VR starting room, explains controller actions and returns directly to the same room in 3D", async () => {
+    const app = await setup(0)
+    await app.click("VR")
+    const panel = app.container.querySelector(".vr-entry-card")!
+    expect(panel.textContent).toContain(sampleProject.room!.rooms[0].name)
+    expect(
+      panel.querySelector(".vr-controller-guide summary")?.textContent
+    ).toBe("컨트롤러 조작법")
+    expect(panel.textContent).toContain("왼쪽 스틱")
+    expect(panel.textContent).toContain("오른쪽 스틱")
+    expect(panel.textContent).toContain("트리거")
+    await app.click("3D로 돌아가기")
+    expect(document.activeElement).toBe(
+      app.container.querySelector('[aria-label="공간 보기"]')
+    )
+    expect(app.button("3D").getAttribute("aria-checked")).toBe("true")
+    expect(
+      app.container.querySelector('[aria-current="location"]')?.textContent
+    ).toBe(sampleProject.room!.rooms[0].name)
+  })
   it("puts the editing area in the tab order and describes how to move furniture", async () => {
     const app = await setup()
     const area = app.container.querySelector<HTMLElement>(

@@ -136,7 +136,7 @@ jobs:
           cache: true
       - run: vp run typecheck:e2e
       - run: vp exec playwright install --with-deps chromium
-      - run: vp run test:e2e:local-ai --project=desktop
+      - run: vp run test:e2e:local-ai
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

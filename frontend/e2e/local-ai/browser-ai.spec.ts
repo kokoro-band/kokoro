@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 import {
   test,
   initialProject,
@@ -8,6 +8,7 @@ import {
   modelWorker,
   gpuSupport,
   openAssistant,
+  openProjectAssistant,
   send,
   review,
   apply,
@@ -52,14 +53,65 @@ test("rotation waits for confirmation and survives reload in storage and furnitu
       exact: true,
     })
   ).toBeVisible()
+  await expectChairRotation(page, narrow, "chair-e2e", 90)
+})
+
+async function expectChairRotation(
+  page: Page,
+  narrow: boolean,
+  chairId: string,
+  rotation: number
+) {
   await page.getByRole("button", { name: "배치", exact: true }).click()
+  if (narrow)
+    await page.getByRole("button", { name: "방과 가구", exact: true }).click()
   await page.getByRole("button", { name: /^거실 가구 2개/ }).click()
   if (narrow)
     await page.getByRole("button", { name: "가구 놓기", exact: true }).click()
   await page.getByRole("tab", { name: "놓은 가구", exact: true }).click()
-  await expect(page.locator('[data-furniture-id="chair-e2e"]')).toContainText(
-    "90°"
+  await expect(page.locator(`[data-furniture-id="${chairId}"]`)).toContainText(
+    rotation + "°"
   )
+}
+
+test("rotates only the open project copy after confirmation and reload @narrow", async ({
+  page,
+  context,
+}, info) => {
+  await gpuSupport(context)
+  await modelWorker(context, [[{ text: rotate }]])
+  await page.goto("/#/projects")
+  await page
+    .getByRole("button", { name: initialProject.name + " 메뉴", exact: true })
+    .click()
+  await page.getByRole("menuitem", { name: "복제", exact: true }).click()
+  const copyName = initialProject.name + " 사본"
+  await page.getByRole("link", { name: copyName, exact: true }).click()
+  await expect(
+    page.getByRole("button", { name: copyName + " 프로젝트 메뉴" })
+  ).toBeVisible()
+  const before = await storedProject(page)
+  expect(before.name).toBe(copyName)
+  expect(before.id).not.toBe(initialProject.id)
+  await openProjectAssistant(page)
+  await send(page, "의자를 90도 회전해줘")
+  await review(page, "셸 체어 회전 (90도)")
+  expect(await storedProject(page)).toEqual(before)
+  await apply(page)
+  const saved = await storedProject(page)
+  expect(saved.id).toBe(before.id)
+  expect(saved.furniture).toEqual([
+    { ...before.furniture[0], rotation: 90 },
+    before.furniture[1],
+  ])
+  expect(saved.room).toEqual(before.room)
+  await page.reload()
+  expect(await storedProject(page)).toEqual(saved)
+  const narrow = info.project.name === "narrow"
+  await expectChairRotation(page, narrow, before.furniture[0].id, 90)
+  await page.goto("/#/project/" + initialProject.id)
+  expect(await storedProject(page)).toEqual(initialProject)
+  await expectChairRotation(page, narrow, initialProject.furniture[0].id, 25)
 })
 
 test("Worker crash preserves storage and recovers on the next AI request", async ({

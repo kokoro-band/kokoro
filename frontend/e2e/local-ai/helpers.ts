@@ -141,13 +141,17 @@ export async function gpuSupport(
   }, mode)
 }
 
-/** The seeded legacy copy until the first save writes the project's own key. */
+/** Read the house open in this tab, including its legacy copy before the first save. */
 export async function stored(page: Page) {
-  return page.evaluate(
-    ({ legacy, current }) =>
-      localStorage.getItem(current) ?? localStorage.getItem(legacy),
-    { legacy: storageKey, current: `kokoro-project-v2:${initialProject.id}` }
-  )
+  return page.evaluate((legacyKey) => {
+    const match = /^#\/project\/([a-zA-Z0-9_-]+)$/.exec(location.hash)
+    if (!match) throw new Error("Open a project before reading its layout")
+    const id = match[1]
+    const current = localStorage.getItem("kokoro-project-v2:" + id)
+    if (current !== null) return current
+    const legacy = localStorage.getItem(legacyKey)
+    return legacy !== null && JSON.parse(legacy).id === id ? legacy : null
+  }, storageKey)
 }
 export async function storedProject(page: Page): Promise<Project> {
   const raw = await stored(page)
@@ -167,6 +171,10 @@ export async function openAssistant(page: Page) {
       exact: true,
     })
   ).toBeVisible()
+  await openProjectAssistant(page)
+}
+
+export async function openProjectAssistant(page: Page) {
   await page.getByRole("button", { name: "배치", exact: true }).click()
   const assistant = page.getByRole("button", { name: "AI 배치", exact: true })
   if ((await assistant.getAttribute("aria-pressed")) !== "true")
@@ -185,13 +193,14 @@ export async function review(page: Page, description: string) {
   await expect(page.locator('.mobile-sheet[aria-modal="true"]')).toHaveCount(0)
 }
 export async function apply(page: Page) {
+  const before = await storedProject(page)
   await confirmation(page)
     .getByRole("button", { name: "변경 적용", exact: true })
     .click()
   await expect(confirmation(page)).toHaveCount(0)
   // On narrow screens the still-open assistant sheet hides the app bar from
   // the accessibility tree. Persistence is the shared completion criterion.
-  await expect.poll(() => stored(page)).not.toBe(JSON.stringify(initialProject))
+  await expect.poll(() => storedProject(page)).not.toEqual(before)
 }
 export async function rulesFallback(page: Page) {
   await page.getByRole("button", { name: "규칙 기반", exact: true }).click()

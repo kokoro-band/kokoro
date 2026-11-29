@@ -8,9 +8,11 @@ import {
   buildRoomGroup,
   setManualDoorStates,
   updatePlanLabels,
+  updateFocusedRoomWalls,
   type DoorState,
 } from "./room-geometry"
 import { sampleProject } from "./data"
+import { createFinishPicker } from "./scene-finish-drop"
 import { footprint, overlaps } from "./placement-issues"
 import { sampleRoom } from "./sample-room"
 import type { RoomModel, ViewMode } from "./types"
@@ -327,4 +329,98 @@ describe("meter-scale floor patterns", () => {
       expect([...seen].sort()).toEqual(["oak", "stone", "walnut"])
     }
   )
+})
+
+describe("the orbit view inside a selected room", () => {
+  const bath = sampleRoom.rooms.find((room) => room.name === "화장실")!
+  const model = {
+    ...sampleRoom,
+    rooms: sampleRoom.rooms.map((room) =>
+      room === bath ? { ...room, wallFinish: "sage" as const } : room
+    ),
+  }
+  function hitAt(group: THREE.Group, x: number, z: number) {
+    group.updateMatrixWorld(true)
+    const mesh = group.children
+      .flatMap((child) => child.children)
+      .filter((n) => n.userData.finishWall)
+    return new THREE.Raycaster(
+      new THREE.Vector3(
+        x - model.bounds.width / 2,
+        4,
+        z - model.bounds.depth / 2
+      ),
+      new THREE.Vector3(0, -1, 0)
+    ).intersectObjects(mesh, false)[0]?.point.y
+  }
+  it("reveals the washbasin behind both near partitions and retains the rear bath window", () => {
+    const room = buildRoomGroup(model, "3d", undefined, { focusRoom: bath })
+    expect(hitAt(room, 7.9, 1)).toBeLessThan(0.4)
+    expect(hitAt(room, 6.52, 2.2)).toBeLessThan(0.4)
+    expect(hitAt(room, 6.4, 0.9)).toBeCloseTo(model.wallHeight)
+    expect(hitAt(room, 7.13, 0)).toBeCloseTo(model.wallHeight)
+    // The same long partition continues past this bathroom into the hall.
+    expect(hitAt(room, 7.9, 2.31)).toBeCloseTo(model.wallHeight)
+  })
+  it("restores the hinged door, handles and painted lintel when orbiting behind the bathroom", () => {
+    const room = buildRoomGroup(model, "3d", undefined, {
+      focusRoom: bath,
+      floorMaps: new Map([["door-oak", new THREE.Texture()]]),
+    })
+    const picker = createFinishPicker(model, room, new THREE.Group())
+    const doors = room.userData.doors as DoorState[]
+    const door = doors.find((d) => d.id === "door-bath")!
+    setManualDoorStates(doors, { "door-bath": true })
+    animateDoors(doors, null, 1)
+    const angle = door.hinge.rotation.y
+    const visibleHandles = () =>
+      door.hinge.children.filter(
+        (n) =>
+          n instanceof THREE.Mesh &&
+          !(n.geometry instanceof THREE.BoxGeometry) &&
+          n.visible
+      ).length
+    const grainLength = () => {
+      const leaf = door.hinge.children.find(
+        (n) =>
+          n instanceof THREE.Mesh && n.geometry instanceof THREE.BoxGeometry
+      ) as THREE.Mesh
+      const normal = leaf.geometry.getAttribute("normal"),
+        uv = leaf.geometry.getAttribute("uv")
+      const front = Array.from({ length: uv.count }, (_, i) => i)
+        .filter((i) => normal.getZ(i) > 0.9)
+        .map((i) => uv.getY(i))
+      return Math.max(...front) - Math.min(...front)
+    }
+    expect(grainLength()).toBeCloseTo(0.28)
+    expect(visibleHandles()).toBe(0)
+    updateFocusedRoomWalls(room, new THREE.Vector3(-8, 8, -8))
+    room.updateMatrixWorld(true)
+    expect(hitAt(room, 7.9, 1)).toBeCloseTo(model.wallHeight)
+    expect(hitAt(room, 6.4, 0.9)).toBeLessThan(0.4)
+    expect(door.hinge.rotation.y).toBe(angle)
+    expect(visibleHandles()).toBe(2)
+    expect(grainLength()).toBeCloseTo(2.05)
+    const interiorLintel = new THREE.Raycaster(
+      new THREE.Vector3(
+        7.125 - model.bounds.width / 2,
+        2.25,
+        1.8 - model.bounds.depth / 2
+      ),
+      new THREE.Vector3(0, 0, 1)
+    )
+    expect(picker(interiorLintel)).toEqual({
+      index: model.rooms.findIndex((r) => r.name === "화장실"),
+      surface: "wallFinish",
+    })
+    updateFocusedRoomWalls(room, new THREE.Vector3(8, 8, 8))
+    room.updateMatrixWorld(true)
+    expect(hitAt(room, 7.9, 1)).toBeLessThan(0.4)
+    expect(picker(interiorLintel)).not.toEqual({
+      index: model.rooms.findIndex((r) => r.name === "화장실"),
+      surface: "wallFinish",
+    })
+    expect(visibleHandles()).toBe(0)
+    expect(door.hinge.rotation.y).toBe(angle)
+  })
 })

@@ -15,16 +15,14 @@ export function createFinishPicker(
   const faces = model.rooms.flatMap((label, index) =>
     roomWallFaces(model, label).map((face) => ({ ...face, index }))
   )
-  const structure: THREE.Mesh[] = []
-  room.traverseVisible((object) => {
-    if (object instanceof THREE.Mesh) structure.push(object)
-  })
   return (ray: THREE.Raycaster): FinishTarget | null => {
     // Furniture and window or door meshes occlude the target. Labels and drafting lines do not.
-    const meshes = [...structure]
-    furniture.traverseVisible((object) => {
+    const meshes: THREE.Mesh[] = []
+    const collect = (object: THREE.Object3D) => {
       if (object instanceof THREE.Mesh) meshes.push(object)
-    })
+    }
+    room.traverseVisible(collect)
+    furniture.traverseVisible(collect)
     const hit = ray.intersectObjects(meshes, false)[0]
     if (!hit?.face) return null
     const x = hit.point.x + model.bounds.width / 2

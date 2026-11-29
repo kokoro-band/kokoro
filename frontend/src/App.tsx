@@ -19,7 +19,6 @@ import {
   ProjectManagerDialog,
   type ProjectManagerMode,
 } from "@/features/studio/components/ProjectManagerDialog"
-import { isServerMode } from "@/features/studio/project-api"
 import { NewProjectDialog } from "@/features/studio/components/NewProjectDialog"
 import { ProjectStartup } from "@/features/studio/components/ProjectStartup"
 import { ReplaceProjectDialog } from "@/features/studio/components/ReplaceProjectDialog"

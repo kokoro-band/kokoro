@@ -309,7 +309,7 @@ export function SceneEditor({
             </>
           )}
         </nav>
-        {isMobile && modePicker}
+        {(isMobile || mode === "vr") && modePicker}
         <div className="viewport-toolbar-actions">
           {mode !== "vr" && doors.length > 0 && (
             <MenuRoot
@@ -483,10 +483,14 @@ export function SceneEditor({
             xrEntryContainer={xrEntryRef}
           />
         </Suspense>
-        {!isMobile && <div className="viewport-mode-picker">{modePicker}</div>}
+        {!isMobile && mode !== "vr" && (
+          <div className="viewport-overlay viewport-mode-picker">
+            {modePicker}
+          </div>
+        )}
         {mode !== "vr" && (
           <div
-            className="viewport-camera-tools"
+            className="viewport-overlay viewport-camera-tools"
             role="group"
             aria-label="화면 조정"
           >

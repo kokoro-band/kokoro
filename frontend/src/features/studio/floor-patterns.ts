@@ -1,27 +1,34 @@
 import * as THREE from "three"
 import { finishId } from "./room-finishes"
-import type { RoomLabel } from "./types"
+import type { RoomModel, ViewMode } from "./types"
 
 // Width and depth of one seamless Blender image, in meters.
 const patternSize: Record<string, [number, number]> = {
   oak: [2.4, 1.2],
   walnut: [2.4, 1.2],
   stone: [1.2, 1.2],
+  "door-oak": [0.9, 2.1],
 }
 
 export function floorTextureUrl(id: string) {
   return `${import.meta.env.BASE_URL}models/finishes/${id}-floor.webp`
 }
 
-export function loadFloorMaps(
-  rooms: RoomLabel[],
+export function loadRoomMaps(
+  room: Pick<RoomModel, "rooms" | "openings"> | undefined,
+  mode: ViewMode,
   maxAnisotropy: number,
   manager?: THREE.LoadingManager
 ) {
   const ids = new Set([
     "oak",
-    ...rooms.map((room) => finishId(room, "floorFinish")),
+    ...(room?.rooms ?? []).map((label) => finishId(label, "floorFinish")),
   ])
+  if (
+    mode !== "2d" &&
+    room?.openings.some((opening) => opening.type === "door")
+  )
+    ids.add("door-oak")
   const maps = new Map<string, THREE.Texture>()
   const loader = new THREE.TextureLoader(manager)
   const white = document.createElement("canvas")
@@ -35,11 +42,16 @@ export function loadFloorMaps(
     if (!size) continue
     // A white texel preserves the catalog color while loading or if the file is unavailable.
     const texture: THREE.Texture<HTMLImageElement | HTMLCanvasElement> =
-      loader.load(floorTextureUrl(id), (loaded) => {
-        // WebGL cannot resize the 1x1 allocation in place. Upload the decoded image to new storage.
-        loaded.dispose()
-        loaded.needsUpdate = true
-      })
+      loader.load(
+        id === "door-oak"
+          ? `${import.meta.env.BASE_URL}models/finishes/oak-door.webp`
+          : floorTextureUrl(id),
+        (loaded) => {
+          // WebGL cannot resize the 1x1 allocation in place. Upload the decoded image to new storage.
+          loaded.dispose()
+          loaded.needsUpdate = true
+        }
+      )
     texture.image = white
     texture.colorSpace = THREE.SRGBColorSpace
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping

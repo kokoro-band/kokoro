@@ -30,7 +30,7 @@ const colors = {
   interiorWall: "#EFE5D6",
   glass: "#B6CAC9",
   frame: "#F7F0E4",
-  door: "#AA805B",
+  door: "#BC9974",
   label: "#40392F",
 }
 
@@ -252,7 +252,8 @@ function buildWall(
   offsetZ: number,
   doorRest: number,
   doors: DoorState[],
-  lever: THREE.Mesh | undefined
+  lever: THREE.Mesh | undefined,
+  doorMap?: THREE.Texture
 ) {
   const group = new THREE.Group()
   group.name = wall.id
@@ -299,6 +300,7 @@ function buildWall(
   })
   const doorMaterial = new THREE.MeshStandardMaterial({
     color: colors.door,
+    map: doorMap ?? null,
     roughness: 0.7,
   })
   const frameDepth = wall.thickness + 0.02
@@ -381,10 +383,23 @@ function buildWall(
         manualOpen: null,
       })
       const leafWidth = width - frameSize * 2
-      const leaf = new THREE.Mesh(
-        new THREE.BoxGeometry(leafWidth, openingHeight - frameSize, 0.04),
-        doorMaterial
-      )
+      const leafHeight = openingHeight - frameSize
+      const geometry = new THREE.BoxGeometry(leafWidth, leafHeight, 0.04)
+      // Meter UVs keep the same upright grain when an overview cuts the leaf short.
+      const positions = geometry.getAttribute("position")
+      const normals = geometry.getAttribute("normal")
+      const uv = geometry.getAttribute("uv")
+      for (let i = 0; i < uv.count; i++) {
+        const x = positions.getX(i) + leafWidth / 2
+        const y = positions.getY(i) + leafHeight / 2
+        const z = positions.getZ(i) + 0.02
+        uv.setXY(
+          i,
+          Math.abs(normals.getX(i)) > 0.5 ? z : x,
+          Math.abs(normals.getY(i)) > 0.5 ? z : y
+        )
+      }
+      const leaf = new THREE.Mesh(geometry, doorMaterial)
       leaf.position.set(
         leafWidth / 2,
         opening.bottom + (openingHeight - frameSize) / 2,
@@ -909,7 +924,8 @@ export function buildRoomGroup(
         offsetZ,
         doorRest,
         doors,
-        lever
+        lever,
+        floorMaps?.get("door-oak")
       )
     )
   }

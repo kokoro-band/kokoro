@@ -38,6 +38,10 @@ test("VR entry controls and starting rooms remain reachable in a short viewport 
   await entry.getByRole("button", { name: /^안방 들어가기/ }).click()
   await expect(entry.getByText("안방에서 시작해요.")).toBeVisible()
   if (desktop) {
+    await page.getByRole("button", { name: "전체 화면 끝내기" }).click()
+    await expect(
+      page.getByRole("button", { name: "전체 화면으로 보기" })
+    ).toBeVisible()
     await page.setViewportSize({ width: 1440, height: 900 })
     await page
       .getByRole("radio", { name: "3D", exact: true })

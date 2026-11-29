@@ -203,7 +203,7 @@ public class ProjectService {
         roomModelValidator.validate(room);
         RenovationProject updated = new RenovationProject(project.id(), project.ownerId(), project.name(),
                 project.roomType(), project.dimensions(), room, project.floorPlan(), project.furniture(), Instant.now(), project.revision() + 1);
-        projectRepository.replace(updated);
+        projectRepository.replaceRoom(updated);
         return updated;
     }
 

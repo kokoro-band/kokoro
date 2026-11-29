@@ -74,3 +74,74 @@ it("preserves legacy defaults and refuses unregistered local room finishes", () 
   expect(() => parseStoredProject({ ...saved, room })).toThrow()
   expect(finishSelection(model, 0, "wallFinish", "invalid")).toBe(model)
 })
+
+it("reopens the original catalog price and preserves it through a neighboring edit and plan rebuild", () => {
+  const imported = { ...model.rooms[0], finish: { floor: "walnut-plank" } }
+  const native = { ...model.rooms[1], floorFinish: "walnut" }
+  const project = {
+    ...sampleProject,
+    room: { ...model, rooms: [imported, native] },
+  }
+  const loaded = parseStoredProject(project).room!
+  expect(roomQuote(loaded, loaded.rooms[0])).toMatchObject({
+    floor: { name: "강마루 월넛", price: 92000 },
+    floorCost: 552000,
+    wallCost: 0,
+  })
+  expect(roomQuote(loaded, loaded.rooms[1]).floor.price).toBe(41000)
+  const saved = finishSelection(loaded, 1, "wallFinish", "sage")
+  expect(buildRoomModel(draftFromModel(saved)).rooms[0]).toEqual(imported)
+  expect(
+    parseStoredProject({ ...project, room: saved }).room!.rooms[0]
+  ).toEqual(imported)
+  const changed = finishSelection(saved, 0, "floorFinish", "oak")
+  expect(roomQuote(changed, changed.rooms[0])).toMatchObject({
+    floorCost: 192000,
+    wallCost: 0,
+  })
+  expect(changed.rooms[1]).toEqual(saved.rooms[1])
+})
+
+it("refuses wrong-slot and conflicting saved materials without replacing them", () => {
+  for (const fields of [
+    { finish: { wall: "walnut-plank" } },
+    { finish: { floor: "unknown" } },
+    { finish: { floor: "walnut-plank" }, floorFinish: "oak" },
+  ]) {
+    const room = { ...model, rooms: [{ ...model.rooms[0], ...fields }] }
+    expect(() => parseStoredProject({ ...sampleProject, room })).toThrow()
+  }
+})
+
+it("keeps unselected source rooms out of an old quote when another room is edited", () => {
+  const room = {
+    ...model,
+    rooms: [
+      { ...model.rooms[0], finish: { floor: "walnut-plank" } },
+      model.rooms[1],
+    ],
+  }
+  const restored = parseStoredProject({ ...sampleProject, room }).room!
+  const after = finishSelection(restored, 0, "wallFinish", "sage")
+  expect(roomQuote(after, after.rooms[1]).total).toBe(0)
+})
+
+it("retains the original two-decimal quantities and labeled perimeter even without structural wall segments", () => {
+  const room = {
+    ...model.rooms[0],
+    polygon: [
+      [0, 0],
+      [2.013, 0],
+      [2.013, 3],
+      [0, 3],
+    ] as typeof model.outline,
+    finish: { floor: "walnut-plank", wall: "sage-paint" },
+  }
+  expect(
+    roomQuote({ ...model, rooms: [room], walls: [], openings: [] }, room)
+  ).toMatchObject({
+    floorCost: 555680,
+    wallCost: 661760,
+    wall: { price: 22000 },
+  })
+})

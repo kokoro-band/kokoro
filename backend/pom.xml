@@ -114,6 +114,7 @@
                     <include>furniture-source-assets.json</include>
                     <include>room-finishes.json</include>
                     <include>starter-home.json</include>
+                    <include>finish-catalog.json</include>
                 </includes>
             </resource>
         </resources>

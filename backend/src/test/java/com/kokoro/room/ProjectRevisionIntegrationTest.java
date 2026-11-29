@@ -27,6 +27,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.nio.file.Path;
 import java.sql.DriverManager;
@@ -71,6 +72,42 @@ class ProjectRevisionIntegrationTest {
         assertRevision(json(layout(id, Map.of("furniture", furniture("a")))), 2);
         JsonNode listed = json(mvc.perform(get("/api/projects")).andExpect(status().isOk()).andReturn());
         for (JsonNode project : listed) if (project.path("id").asText().equals(id)) assertRevision(project, 2);
+    }
+
+    @Test
+    void editsPreserveOriginalRoomFinishAndStoredUpperFloors() throws Exception {
+        String id = create();
+        layout(id, Map.of("furniture", furniture("original-chair")));
+        jdbc.execute("ALTER TABLE furniture_items ADD COLUMN IF NOT EXISTS locked boolean, ADD COLUMN IF NOT EXISTS variant_id varchar(100)");
+        jdbc.update("UPDATE furniture_items SET locked = true, variant_id = 'original-color' WHERE project_id = ?", id);
+        String label = """
+                [{"name":"거실","polygon":[[0,0],[4,0],[4,4]],"finish":{"floor":"walnut-plank"}}]
+                """;
+        ObjectNode upperRoom = (ObjectNode) room();
+        upperRoom.set("rooms", mapper.readTree(label.replace("walnut-plank", "white-marble")));
+        String upper = mapper.writeValueAsString(List.of(
+                Map.of("id", "floor-1", "name", "1층", "elevation", 0, "height", 2.4),
+                Map.of("id", "floor-2", "name", "2층", "elevation", 2.4, "height", 2.4,
+                        "room", upperRoom, "furniture", furniture("upstairs-chair"))));
+        jdbc.execute("ALTER TABLE projects ADD COLUMN IF NOT EXISTS floors jsonb");
+        jdbc.update("UPDATE projects SET room = jsonb_set(?::jsonb, '{rooms}', ?::jsonb), floors = ?::jsonb WHERE id = ?",
+                room().toString(), label, upper, id);
+        var opened = (ObjectNode) read(id).path("room");
+        assertEquals("walnut-plank", opened.at("/rooms/0/finish/floor").asText());
+        ((ObjectNode) opened.at("/rooms/0")).put("wallFinish", "sage");
+        mvc.perform(put("/api/projects/{id}/room", id).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("room", opened, "expectedRevision", 1))))
+                .andExpect(status().isOk());
+        assertEquals(opened, read(id).path("room"));
+        assertEquals(Map.of("locked", true, "variant_id", "original-color"), jdbc.queryForMap(
+                "SELECT locked, variant_id FROM furniture_items WHERE project_id = ? AND id = 'original-chair'", id));
+        assertEquals(mapper.readTree(upper), mapper.readTree(jdbc.queryForObject(
+                "SELECT floors::text FROM projects WHERE id = ?", String.class, id)));
+        ((ObjectNode) opened.at("/rooms/0/finish")).put("wall", "walnut-plank");
+        mvc.perform(put("/api/projects/{id}/room", id).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("room", opened, "expectedRevision", 2))))
+                .andExpect(status().isBadRequest());
+        assertEquals("walnut-plank", read(id).at("/room/rooms/0/finish/floor").asText());
     }
 
     @Test

@@ -1,0 +1,220 @@
+{
+  "version": 1,
+  "unit": "m2",
+  "priceKind": "example",
+  "currency": "KRW",
+  "items": [
+    {
+      "id": "oak-plank",
+      "name": "강마루 오크",
+      "kind": "floor",
+      "description": "밝은 오크 결의 강화 마루",
+      "color": "#C9A27A",
+      "roughness": 0.62,
+      "metalness": 0,
+      "pattern": {
+        "type": "planks",
+        "scale": 1.2
+      },
+      "price": 78000
+    },
+    {
+      "id": "walnut-plank",
+      "name": "강마루 월넛",
+      "kind": "floor",
+      "description": "짙은 월넛 결의 강화 마루",
+      "color": "#6F4D36",
+      "roughness": 0.58,
+      "metalness": 0,
+      "pattern": {
+        "type": "planks",
+        "scale": 1.2
+      },
+      "price": 92000
+    },
+    {
+      "id": "gray-porcelain",
+      "name": "포세린 타일 그레이",
+      "kind": "floor",
+      "description": "600각 무광 포세린 타일",
+      "color": "#B8B7B2",
+      "roughness": 0.45,
+      "metalness": 0,
+      "pattern": {
+        "type": "tiles",
+        "scale": 0.6
+      },
+      "price": 65000
+    },
+    {
+      "id": "white-marble",
+      "name": "대리석 화이트",
+      "kind": "floor",
+      "description": "결이 옅은 화이트 대리석",
+      "color": "#ECE9E3",
+      "roughness": 0.22,
+      "metalness": 0,
+      "pattern": {
+        "type": "noise",
+        "scale": 0.8
+      },
+      "price": 180000
+    },
+    {
+      "id": "beige-decotile",
+      "name": "데코타일 베이지",
+      "kind": "floor",
+      "description": "시공이 빠른 베이지 데코타일",
+      "color": "#D8C6A6",
+      "roughness": 0.7,
+      "metalness": 0,
+      "pattern": {
+        "type": "tiles",
+        "scale": 0.45
+      },
+      "price": 38000
+    },
+    {
+      "id": "charcoal-carpet",
+      "name": "카펫 차콜",
+      "kind": "floor",
+      "description": "부드러운 차콜 타일 카펫",
+      "color": "#4B4B4F",
+      "roughness": 0.98,
+      "metalness": 0,
+      "pattern": {
+        "type": "noise",
+        "scale": 0.5
+      },
+      "price": 45000
+    },
+    {
+      "id": "oak-herringbone",
+      "name": "헤링본 오크",
+      "kind": "floor",
+      "description": "오크 원목 헤링본 마루",
+      "color": "#BD9163",
+      "roughness": 0.6,
+      "metalness": 0,
+      "pattern": {
+        "type": "herringbone",
+        "scale": 0.6
+      },
+      "price": 115000
+    },
+    {
+      "id": "polished-concrete",
+      "name": "콘크리트 폴리싱",
+      "kind": "floor",
+      "description": "은은한 광택의 폴리싱 콘크리트",
+      "color": "#A6A5A0",
+      "roughness": 0.35,
+      "metalness": 0.05,
+      "pattern": {
+        "type": "noise",
+        "scale": 1.5
+      },
+      "price": 85000
+    },
+    {
+      "id": "white-paint",
+      "name": "화이트 페인트",
+      "kind": "wall",
+      "description": "무광 화이트 수성 페인트",
+      "color": "#F5F4EF",
+      "roughness": 0.9,
+      "metalness": 0,
+      "price": 18000
+    },
+    {
+      "id": "warmgray-paint",
+      "name": "웜그레이 페인트",
+      "kind": "wall",
+      "description": "따뜻한 회색 수성 페인트",
+      "color": "#D5CFC5",
+      "roughness": 0.9,
+      "metalness": 0,
+      "price": 20000
+    },
+    {
+      "id": "sage-paint",
+      "name": "세이지 페인트",
+      "kind": "wall",
+      "description": "차분한 세이지 그린 페인트",
+      "color": "#B6C1AC",
+      "roughness": 0.9,
+      "metalness": 0,
+      "price": 22000
+    },
+    {
+      "id": "ivory-silk-wallpaper",
+      "name": "실크 벽지 아이보리",
+      "kind": "wall",
+      "description": "은은한 광택의 아이보리 실크 벽지",
+      "color": "#F0E9DA",
+      "roughness": 0.75,
+      "metalness": 0,
+      "pattern": {
+        "type": "noise",
+        "scale": 0.5
+      },
+      "price": 16000
+    },
+    {
+      "id": "linen-wallpaper",
+      "name": "린넨 벽지",
+      "kind": "wall",
+      "description": "린넨 질감의 패브릭 벽지",
+      "color": "#E5DDCD",
+      "roughness": 0.95,
+      "metalness": 0,
+      "pattern": {
+        "type": "noise",
+        "scale": 0.3
+      },
+      "price": 24000
+    },
+    {
+      "id": "subway-tile",
+      "name": "서브웨이 타일",
+      "kind": "wall",
+      "description": "유광 화이트 서브웨이 타일",
+      "color": "#F3F2EE",
+      "roughness": 0.25,
+      "metalness": 0,
+      "pattern": {
+        "type": "tiles",
+        "scale": 0.3
+      },
+      "price": 72000
+    },
+    {
+      "id": "wood-panel",
+      "name": "우드 패널",
+      "kind": "wall",
+      "description": "세로 결 오크 우드 패널",
+      "color": "#A88058",
+      "roughness": 0.65,
+      "metalness": 0,
+      "pattern": {
+        "type": "planks",
+        "scale": 1.0
+      },
+      "price": 98000
+    },
+    {
+      "id": "exposed-concrete",
+      "name": "노출 콘크리트",
+      "kind": "wall",
+      "description": "거푸집 자국이 남은 노출 콘크리트",
+      "color": "#A8A8A4",
+      "roughness": 0.92,
+      "metalness": 0,
+      "pattern": {
+        "type": "noise",
+        "scale": 1.2
+      },
+      "price": 110000
+    }
+  ]
+}

@@ -1,4 +1,4 @@
 import starter from "../../../../docs/contracts/starter-home.json"
-import { parseRoomModel } from "./project-validation"
+import { parseStoredRoom } from "./project-validation"
 
-export const sampleRoom = parseRoomModel(starter.room)
+export const sampleRoom = parseStoredRoom(starter.room)

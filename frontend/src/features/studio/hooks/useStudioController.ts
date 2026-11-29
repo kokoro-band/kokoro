@@ -1,3 +1,4 @@
+import { importRecentFinishes } from "../local-finish-import"
 import { finishSelection, type Surface } from "../room-finishes"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useCallback, useEffect, useRef, useState } from "react"
@@ -1007,7 +1008,7 @@ export function useStudioController() {
     setFuture((history) => history.slice(1))
   }
 
-  function setFinish(index: number | null, surface: Surface, id: string) {
+  function editFinishes(edit: (room: RoomModel) => RoomModel) {
     const current = projectRef.current.room
     if (
       !current ||
@@ -1016,11 +1017,30 @@ export function useStudioController() {
       recoveryOperationRef.current
     )
       return
-    const next = finishSelection(current, index, surface, id)
+    const next = edit(current)
     if (next === current) return
     setPast((history) => [...history.slice(-29), { room: current }])
     setFuture([])
     return applyRoom(next, true)
+  }
+
+  function setFinish(index: number | null, surface: Surface, id: string) {
+    return editFinishes((room) => finishSelection(room, index, surface, id))
+  }
+
+  function importLocalFinishes() {
+    try {
+      return editFinishes(importRecentFinishes)
+    } catch (error) {
+      setNotice(
+        error instanceof Error &&
+          !(error instanceof SyntaxError) &&
+          !(error instanceof DOMException)
+          ? error.message
+          : "최근 도면을 읽을 수 없어요.",
+        "critical"
+      )
+    }
   }
 
   async function handleSave() {
@@ -1946,6 +1966,7 @@ export function useStudioController() {
     setLeftTab,
     setCategory,
     setFinish,
+    importLocalFinishes: isServerMode ? undefined : importLocalFinishes,
     addFurniture,
     dropFurniture,
     duplicateSelected,

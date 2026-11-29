@@ -952,3 +952,57 @@ it("방 마감을 즉시 적용하고 가구와 섞인 실행 취소와 다시 �
   expect(ui.saved().room?.rooms[0]).toHaveProperty("floorFinish", "walnut")
   expect(ui.summary().textContent).toContain("월넛 마루")
 })
+
+it("최근 도면에서 마감만 가져오고 다층 원본과 현재 가구는 그대로 보존한다", async () => {
+  const ui = await setup()
+  await act(async () => ui.controller.current!.addFurniture("chair-shell"))
+  const current = ui.saved()
+  expect(current.furniture).toHaveLength(1)
+  const key = "kokoro-project-v2:original"
+  localStorage.setItem("kokoro-active-local-project-v1", "original")
+  const source = {
+    id: "original",
+    name: "우리집 마감",
+    room: {
+      ...current.room,
+      rooms: current.room!.rooms.map((r) => ({
+        ...r,
+        finish: { floor: "walnut-plank" },
+      })),
+    },
+    furniture: [],
+    floors: [{ id: "floor-1" }],
+  }
+  const multi = JSON.stringify({
+    ...source,
+    floors: [...source.floors, { id: "floor-2" }],
+  })
+  localStorage.setItem(key, multi)
+  await ui.click("집 전체로 돌아가기")
+  await ui.click("마감재")
+  await ui.click("최근 도면의 마감 가져오기")
+  expect(ui.controller.current!.notice?.text).toContain("여러 층")
+  expect(localStorage.getItem(key)).toBe(multi)
+  expect(ui.saved()).toEqual(current)
+  const other = structuredClone(source)
+  other.room.rooms[0].name = "다른 방"
+  localStorage.setItem(key, JSON.stringify(other))
+  await ui.click("최근 도면의 마감 가져오기")
+  expect(ui.controller.current!.notice?.text).toContain("방 이름과 모양")
+  expect(ui.saved()).toEqual(current)
+  localStorage.setItem(key, JSON.stringify(source))
+  await ui.click("최근 도면의 마감 가져오기")
+  expect(ui.saved().room!.rooms[0]).toMatchObject({
+    finish: { floor: "walnut-plank" },
+  })
+  expect(ui.saved().furniture).toEqual(current.furniture)
+  expect(ui.summary().textContent).toContain("강마루 월넛")
+  await act(async () => ui.controller.current!.undo())
+  expect(ui.saved().room).toEqual(current.room)
+  await act(async () => ui.controller.current!.redo())
+  expect(ui.saved().room!.rooms[0]).toHaveProperty(
+    "finish.floor",
+    "walnut-plank"
+  )
+  expect(localStorage.getItem(key)).toBe(JSON.stringify(source))
+})

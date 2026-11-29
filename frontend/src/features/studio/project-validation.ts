@@ -1,4 +1,8 @@
-import { finishCatalog } from "./room-finishes"
+import {
+  restoreSourceDefaults,
+  sourceCatalog,
+  studioCatalog,
+} from "./room-finishes"
 import {
   customFurnitureId,
   furnitureCategories,
@@ -118,7 +122,7 @@ function polygon(
   check(Math.abs(area) > 1e-8)
   return points
 }
-export function parseRoomModel(value: unknown): RoomModel {
+export function parseStoredRoom(value: unknown): RoomModel {
   const source = record(value)
   check(source.version === 2 && source.unit === "m")
   const rawBounds = record(source.bounds)
@@ -170,19 +174,35 @@ export function parseRoomModel(value: unknown): RoomModel {
     const points = list(label.polygon, 512, 3)
     totalPoints += points.length
     check(totalPoints <= 4096)
+    const nested = label.finish == null ? undefined : record(label.finish)
+    check(
+      !nested ||
+        ((!nested.floor || !label.floorFinish) &&
+          (!nested.wall || !label.wallFinish))
+    )
     return {
       name: text(label.name, 80),
+      ...(nested && {
+        finish: {
+          ...(nested.floor != null && {
+            floor: choice(nested.floor, Object.keys(sourceCatalog.floorFinish)),
+          }),
+          ...(nested.wall != null && {
+            wall: choice(nested.wall, Object.keys(sourceCatalog.wallFinish)),
+          }),
+        },
+      }),
       polygon: polygon(points, bounds),
       ...(label.floorFinish != null && {
         floorFinish: choice(
           label.floorFinish,
-          Object.keys(finishCatalog.floorFinish)
+          Object.keys(studioCatalog.floorFinish)
         ),
       }),
       ...(label.wallFinish != null && {
         wallFinish: choice(
           label.wallFinish,
-          Object.keys(finishCatalog.wallFinish)
+          Object.keys(studioCatalog.wallFinish)
         ),
       }),
     }
@@ -198,7 +218,7 @@ export function parseRoomModel(value: unknown): RoomModel {
       preset: text(raw.preset, 80),
     }
   }
-  return {
+  return restoreSourceDefaults({
     version: 2,
     unit: "m",
     wallHeight,
@@ -209,7 +229,7 @@ export function parseRoomModel(value: unknown): RoomModel {
     rooms,
     ...(source.spawn != null ? { spawn: point(source.spawn, bounds) } : {}),
     ...(origin ? { source: origin } : {}),
-  }
+  })
 }
 
 // Keep legacy reads below permissive. New writes must fit the API and DB schema.
@@ -284,7 +304,7 @@ export function parseStoredProject(value: unknown): Project {
       depth: number(dimensions.depth, 0.5, 200),
       height: number(dimensions.height, 0.5, 20),
     },
-    ...(project.room != null ? { room: parseRoomModel(project.room) } : {}),
+    ...(project.room != null ? { room: parseStoredRoom(project.room) } : {}),
     furniture,
     floorPlan: {
       fileName: text(plan.fileName, 255, true),

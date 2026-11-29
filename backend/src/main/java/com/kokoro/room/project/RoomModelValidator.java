@@ -126,6 +126,13 @@ public class RoomModelValidator {
                         add(errors, path + ".floorFinish", "등록된 바닥재를 골라 주세요.");
                     if (label.wallFinish() != null && !FINISHES.path("wallFinish").has(label.wallFinish()))
                         add(errors, path + ".wallFinish", "등록된 벽 마감재를 골라 주세요.");
+                    if (label.finish() != null) {
+                        RoomFinish finish = label.finish();
+                        if (!FinishCatalog.supports(finish.floor(), "floor") || (finish.floor() != null && label.floorFinish() != null))
+                            add(errors, path + ".finish.floor", "방 바닥에 적용할 마감재 하나를 골라 주세요.");
+                        if (!FinishCatalog.supports(finish.wall(), "wall") || (finish.wall() != null && label.wallFinish() != null))
+                            add(errors, path + ".finish.wall", "방 벽에 적용할 마감재 하나를 골라 주세요.");
+                    }
                     if (polygon(label.polygon(), bounds, path + ".polygon", errors) && outlineValid) {
                         Area outside = new Area(shape(label.polygon()));
                         outside.subtract(new Area(shape(room.outline())));

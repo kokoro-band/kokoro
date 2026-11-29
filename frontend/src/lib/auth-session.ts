@@ -5,6 +5,7 @@ const STORAGE_KEY = "kokoro-demo-session-v1"
 /** Demo builds ask for a login before the studio opens. */
 export const authRequired = import.meta.env.VITE_AUTH_MODE === "demo"
 
+let listening = false
 let loaded = false
 let session: AuthSession | null = null
 const listeners = new Set<() => void>()
@@ -22,12 +23,45 @@ function parse(value: unknown): AuthSession | null {
   return { token, username, expiresAt }
 }
 
+function readStorage(): AuthSession | null {
+  const raw = localStorage.getItem(STORAGE_KEY)
+  try {
+    return raw ? parse(JSON.parse(raw)) : null
+  } catch {
+    return null
+  }
+}
+
+function onStorage(event: StorageEvent) {
+  if (event.key !== STORAGE_KEY && event.key !== null) return
+  let next: AuthSession | null
+  try {
+    if (event.storageArea !== localStorage) return
+    // Newer changes may already be stored by the time a background tab handles this event.
+    next = readStorage()
+  } catch {
+    return
+  }
+  if (
+    next?.token === session?.token &&
+    next?.username === session?.username &&
+    next?.expiresAt === session?.expiresAt
+  )
+    return
+  loaded = true
+  session = next
+  listeners.forEach((listener) => listener())
+}
+
 function load() {
+  if (!listening && typeof window !== "undefined") {
+    window.addEventListener("storage", onStorage)
+    listening = true
+  }
   if (loaded) return
   loaded = true
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    session = raw ? parse(JSON.parse(raw)) : null
+    session = readStorage()
   } catch {
     session = null
   }
@@ -62,6 +96,7 @@ export function logout() {
 }
 
 export function subscribeSession(listener: () => void) {
+  load()
   listeners.add(listener)
   return () => {
     listeners.delete(listener)

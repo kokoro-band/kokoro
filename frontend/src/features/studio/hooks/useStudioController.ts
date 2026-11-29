@@ -1,7 +1,11 @@
 import { finishSelection, type Surface } from "../room-finishes"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useCallback, useEffect, useRef, useState } from "react"
-import { authRequired } from "@/lib/auth-session"
+import {
+  authRequired,
+  currentSession,
+  subscribeSession,
+} from "@/lib/auth-session"
 import { ApiError } from "@/lib/http-client"
 import { commandLayoutKey, CommandReviewExpiredError } from "../command-review"
 import { parseStoredProject } from "../project-validation"
@@ -368,6 +372,27 @@ export function useStudioController() {
     [currentQueue]
   )
 
+  useEffect(
+    function stopPreviousAccountWork() {
+      if (!authRequired) return
+      const owner = currentSession()?.username
+      let closed = false
+      const closeOnSwitch = () => {
+        if (closed || currentSession()?.username === owner) return
+        closed = true
+        navigationRef.current += 1
+        void closeQueue()
+        queryClient.clear()
+      }
+      const unsubscribe = subscribeSession(closeOnSwitch)
+      return () => {
+        unsubscribe()
+        closeOnSwitch()
+      }
+    },
+    [closeQueue, queryClient]
+  )
+
   /**
    * Reopen a project only after its previous requests finish. The local demo has one shared storage slot, so it waits for every project.
    */
@@ -547,6 +572,7 @@ export function useStudioController() {
       void closeQueue()
       // Reopen the same project only after its outgoing request finishes, so the load includes that change.
       await closingFor(projectId)
+      if (navigationRef.current !== navigation) return
       try {
         const loaded = await queryClient.fetchQuery(
           projectQueryOptions(projectId)

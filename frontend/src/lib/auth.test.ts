@@ -12,6 +12,7 @@ import {
   logout,
   passwordError,
   signup,
+  subscribeSession,
   usernameError,
 } from "./auth"
 import { ApiError, httpClient } from "./http-client"
@@ -80,6 +81,43 @@ describe("demo login session", () => {
     logout()
 
     expect(currentSession()).toBeNull()
+  })
+
+  it("uses the latest stored session when events arrive late and ignores other storage", async () => {
+    respond(200, { token: "t-1", username: "alice", expiresAt: future })
+    const first = await login("alice", "pw")
+    const listener = vi.fn()
+    const unsubscribe = subscribeSession(listener)
+    const key = "kokoro-demo-session-v1"
+    const notify = (key: string | null, storageArea = localStorage) =>
+      window.dispatchEvent(
+        new StorageEvent("storage", { key, storageArea, newValue: null })
+      )
+    try {
+      expect(currentSession()).toBe(first)
+      localStorage.setItem(
+        key,
+        JSON.stringify({ ...first, token: "t-2", username: "bob" })
+      )
+      notify(key, sessionStorage)
+      notify("project-draft")
+      expect(currentSession()).toBe(first)
+      expect(listener).not.toHaveBeenCalled()
+
+      notify(key)
+      const second = currentSession()
+      expect(second?.username).toBe("bob")
+      notify(key)
+      expect(currentSession()).toBe(second)
+      expect(listener).toHaveBeenCalledTimes(1)
+
+      localStorage.clear()
+      notify(null)
+      expect(currentSession()).toBeNull()
+      expect(listener).toHaveBeenCalledTimes(2)
+    } finally {
+      unsubscribe()
+    }
   })
 
   it("keeps working in memory when browser storage is blocked", async () => {

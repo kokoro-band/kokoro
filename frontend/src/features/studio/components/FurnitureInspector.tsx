@@ -158,27 +158,30 @@ export function FurnitureInspector({
         </div>
       )}
 
-      <ActionButton variant="neutralWeak" size="small" onClick={onToggleLock}>
-        {selected.locked ? (
-          <LockKeyholeOpen size={16} aria-hidden />
-        ) : (
-          <LockKeyhole size={16} aria-hidden />
-        )}
-        {selected.locked ? "위치 잠금 해제" : "위치 잠금"}
-      </ActionButton>
-      {selected.locked ? (
-        <Type variant="description" as="p">
-          위치가 잠겨 있어요. 옮기거나 돌리거나 빼려면 잠금을 풀어 주세요.
-        </Type>
-      ) : (
-        <>
-          <section
-            className="inspector-section"
-            aria-labelledby="position-title"
+      <section className="inspector-section" aria-labelledby="position-title">
+        <div className="inspector-section-heading">
+          <Type variant="heading" as="h3" id="position-title">
+            위치
+          </Type>
+          <ActionButton
+            variant="neutralWeak"
+            size="small"
+            onClick={onToggleLock}
           >
-            <Type variant="heading" as="h3" id="position-title">
-              위치
-            </Type>
+            {selected.locked ? (
+              <LockKeyholeOpen size={16} aria-hidden />
+            ) : (
+              <LockKeyhole size={16} aria-hidden />
+            )}
+            {selected.locked ? "위치 잠금 해제" : "위치 잠금"}
+          </ActionButton>
+        </div>
+        {selected.locked ? (
+          <Type variant="description" as="p">
+            위치가 잠겨 있어요. 옮기거나 돌리거나 빼려면 잠금을 풀어 주세요.
+          </Type>
+        ) : (
+          <>
             <div className="field-pair">
               <MeterField
                 label="가로"
@@ -198,41 +201,39 @@ export function FurnitureInspector({
                 ? "집 바깥 경계에 닿아 들어갈 수 있는 위치에 맞췄어요."
                 : "평면도 왼쪽 위 모서리에서 잰 거리예요."}
             </Type>
-          </section>
-
-          <section
-            className="inspector-section"
-            aria-labelledby="rotation-title"
-          >
-            <div className="inspector-section-heading">
-              <Type variant="heading" as="h3" id="rotation-title">
-                방향
-              </Type>
-              <Type variant="label" numeric>
-                {selected.rotation}°
-              </Type>
-            </div>
-            <Slider
-              min={0}
-              max={345}
-              step={15}
-              values={[selected.rotation]}
-              markers={[
-                { value: 0, label: "0°" },
-                { value: 90, label: "90°" },
-                { value: 180, label: "180°" },
-                { value: 270, label: "270°" },
-              ]}
-              getAriaLabel={() => "가구 방향"}
-              getAriaValuetext={(value) => `${value}도`}
-              hideValueIndicator
-              onValuesChange={([rotation]) => onPreview({ rotation })}
-              onValuesCommit={onCommitPreview}
-              // 키보드로 바꾼 값은 손을 뗄 때 한 번에 기록합니다.
-              onKeyUp={onCommitPreview}
-            />
-          </section>
-        </>
+          </>
+        )}
+      </section>
+      {!selected.locked && (
+        <section className="inspector-section" aria-labelledby="rotation-title">
+          <div className="inspector-section-heading">
+            <Type variant="heading" as="h3" id="rotation-title">
+              방향
+            </Type>
+            <Type variant="label" numeric>
+              {selected.rotation}°
+            </Type>
+          </div>
+          <Slider
+            min={0}
+            max={345}
+            step={15}
+            values={[selected.rotation]}
+            markers={[
+              { value: 0, label: "0°" },
+              { value: 90, label: "90°" },
+              { value: 180, label: "180°" },
+              { value: 270, label: "270°" },
+            ]}
+            getAriaLabel={() => "가구 방향"}
+            getAriaValuetext={(value) => `${value}도`}
+            hideValueIndicator
+            onValuesChange={([rotation]) => onPreview({ rotation })}
+            onValuesCommit={onCommitPreview}
+            // 키보드로 바꾼 값은 손을 뗄 때 한 번에 기록합니다.
+            onKeyUp={onCommitPreview}
+          />
+        </section>
       )}
       <footer className="inspector-footer">
         <div className="field-pair">

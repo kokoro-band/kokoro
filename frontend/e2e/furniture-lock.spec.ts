@@ -37,9 +37,9 @@ suite(
       await page.getByRole("button", { name: "셸 체어 자세히" }).click()
     } else {
       await page.getByRole("button", { name: "셸 체어 편집" }).click()
-      await expect(
-        page.getByRole("button", { name: "선택 가구 90도 회전" })
-      ).toBeDisabled()
+      const rotate = page.getByRole("button", { name: "선택 가구 90도 회전" })
+      await expect(rotate).toBeDisabled()
+      await expect(rotate).toHaveCSS("cursor", "default")
       await page.keyboard.press("r")
       await page.keyboard.press("ArrowRight")
       await page.keyboard.press("Delete")

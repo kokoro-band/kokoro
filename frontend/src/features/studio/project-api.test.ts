@@ -73,7 +73,7 @@ describe("project API paths", () => {
       const starter = readSavedProjectWithRecovery().project
       expect(starter.name).toBe("성수동 단독주택")
       expect(starter.room!.rooms).toHaveLength(10)
-      expect(starter.furniture).toHaveLength(10)
+      expect(starter.furniture).toHaveLength(12)
       const bath = starter.room!.rooms.find((room) => room.name === "화장실")!
       const entry = starter.room!.rooms.find((room) => room.name === "현관")!
       expect(roomQuote(starter.room!, bath).floor.name).toBe("샌드 타일")
@@ -81,10 +81,21 @@ describe("project API paths", () => {
       const living = starter.room!.rooms.find((room) => room.name === "거실")!
       expect(roomQuote(starter.room!, living).floor.name).toBe("내추럴 오크")
       entry.floorFinish = "walnut"
-      starter.furniture.pop()
+      // An existing owner may have saved the ten-piece house and moved their dining table.
+      starter.furniture = starter.furniture.filter(
+        (item) => !["sink-01", "toilet-01"].includes(item.id)
+      )
+      const dining = starter.furniture.find((item) => item.id === "dining-01")!
+      dining.z = 0.92
       await saveProject(starter)
       const reopened = readSavedProjectWithRecovery().project
-      expect(reopened.furniture).toHaveLength(9)
+      expect(reopened.furniture).toHaveLength(10)
+      expect(
+        reopened.furniture.find((item) => item.id === "dining-01")!.z
+      ).toBe(0.92)
+      expect(reopened.furniture.some((item) => item.id === "sink-01")).toBe(
+        false
+      )
       expect(
         reopened.room!.rooms.find((room) => room.name === "현관")!.floorFinish
       ).toBe("walnut")

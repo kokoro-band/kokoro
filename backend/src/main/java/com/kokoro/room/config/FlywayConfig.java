@@ -22,15 +22,17 @@ public class FlywayConfig {
         var originalVersion = MigrationVersion.fromVersion("16");
         if (current != null && originalVersion.equals(current.getVersion())) {
             var incomplete = Arrays.stream(info.all())
-                    .filter(migration -> migration.getVersion() == null || migration.getVersion().compareTo(originalVersion) <= 0)
+                    .filter(migration -> migration.getVersion() == null
+                            ? migration.getState() != MigrationState.PENDING || migration.getInstalledRank() != null
+                            : migration.getVersion().compareTo(originalVersion) <= 0)
                     .filter(migration -> migration.getState() != MigrationState.SUCCESS)
                     .toList();
             if (incomplete.size() == 1 && incomplete.get(0).getState() == MigrationState.IGNORED
                     && MigrationVersion.fromVersion("12").equals(incomplete.get(0).getVersion())) {
                 // The original floors release reached V16 before the signup migration.
-                // Validate its complete history and fill this single gap before normal startup.
+                // Only V12 can run out of order. New releases and repeatables run in their usual order.
                 Flyway.configure().configuration(standard.getConfiguration())
-                        .target(originalVersion).outOfOrder(true).load().migrate();
+                        .outOfOrder(true).load().migrate();
             }
         }
         return standard;

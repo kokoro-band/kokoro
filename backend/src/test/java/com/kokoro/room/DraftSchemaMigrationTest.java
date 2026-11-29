@@ -9,6 +9,8 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -65,6 +67,36 @@ class DraftSchemaMigrationTest {
         assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM app_users", Integer.class));
         assertEquals(layout, jdbc.queryForMap("SELECT owner_id,room::text,floors::text FROM projects WHERE id='home'"));
         assertEquals(furniture, jdbc.queryForMap("SELECT * FROM furniture_items WHERE project_id='home'"));
+    }
+
+    @Test
+    void installsSignupAlongsideANewRepeatableWithoutRewritingPreviousMigrations() throws Exception {
+        var data = database("draft_schema_repeatable");
+        installOriginal(data, Set.of("12"), false);
+        var jdbc = new JdbcTemplate(data);
+        var originalHistory = "SELECT version, checksum, installed_rank FROM flyway_schema_history WHERE installed_rank <= (SELECT installed_rank FROM flyway_schema_history WHERE version = '16') ORDER BY installed_rank";
+        var before = jdbc.queryForList(originalHistory);
+        // Only this test sees a newly released repeatable in the application's migration path.
+        var extraClasspath = sourceScripts.resolve("release");
+        var migrations = Files.createDirectories(extraClasspath.resolve("db/migration"));
+        Files.writeString(migrations.resolve("V100000__new_project_marker_table.sql"),
+                "CREATE TABLE new_project_marker (project_id varchar(64) PRIMARY KEY)");
+        Files.writeString(migrations.resolve("R__new_project_marker.sql"),
+                "INSERT INTO new_project_marker VALUES ('seed') ON CONFLICT DO NOTHING");
+        var thread = Thread.currentThread();
+        var originalLoader = thread.getContextClassLoader();
+        try (var loader = new URLClassLoader(new URL[]{extraClasspath.toUri().toURL()}, originalLoader)) {
+            thread.setContextClassLoader(loader);
+            var config = new FlywayConfig();
+            config.flyway(data).migrate();
+            config.flyway(data).validate();
+            assertEquals(0, config.flyway(data).migrate().migrationsExecuted);
+            assertEquals(before, jdbc.queryForList(originalHistory));
+            assertNotNull(jdbc.queryForObject("SELECT to_regclass('app_users')::text", String.class));
+            assertEquals("seed", jdbc.queryForObject("SELECT project_id FROM new_project_marker", String.class));
+        } finally {
+            thread.setContextClassLoader(originalLoader);
+        }
     }
 
     @Test

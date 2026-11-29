@@ -18,7 +18,7 @@ const datasetPath = new URL(
   import.meta.url
 )
 const resultPath = new URL(
-  "../../../../docs/ai/qwen3-4b-results.json",
+  "../../../../docs/ai/qwen3-4b-reject-results.json",
   import.meta.url
 )
 
@@ -43,6 +43,7 @@ type Measured = {
   raw: Intent[]
   matched: boolean
   wrongProposal: boolean
+  overRejected: boolean
   jsonValid: boolean
   ms: number
 }
@@ -78,10 +79,15 @@ async function measureRow(
 ): Promise<Measured> {
   const started = performance.now()
   let intents: Intent[] = []
+  let declined = false
   let error: string | null = null
   try {
-    intents = (await requestLocalLayoutIntent(row.input, { catalog, fetch }))
-      .intents as Intent[]
+    const answer = await requestLocalLayoutIntent(row.input, {
+      catalog,
+      fetch,
+    })
+    declined = answer.reject !== undefined
+    intents = (answer.intents ?? []) as Intent[]
   } catch (caught) {
     if (!(caught instanceof LocalAiError)) throw caught
     error = caught.kind
@@ -89,8 +95,9 @@ async function measureRow(
   const ms = Math.round(performance.now() - started)
   // Every model proposal still needs the user's confirmation in the app; CLEAR is also marked by the server.
   const requiresConfirmation = intents.some((intent) => intent.type === "CLEAR")
+  // A row that must be refused counts only when the model declined on purpose; an error is not a refusal.
   const matched = row.expectedRejection
-    ? intents.length === 0
+    ? declined
     : intents.length === row.expectedIntents.length &&
       requiresConfirmation === row.expectedRequiresConfirmation &&
       row.expectedIntents.every(
@@ -112,11 +119,17 @@ async function measureRow(
             catalogId: e.target ? `${e.target}-x` : undefined,
           }))
         ),
-    actual: error ? `오류(${error})` : describeIntents(intents),
+    actual: error
+      ? `오류(${error})`
+      : declined
+        ? "[거절]"
+        : describeIntents(intents),
     raw: intents,
     matched: error === null && matched,
     // A proposal for a row that should be refused. It is shown for confirmation, not applied.
     wrongProposal: row.expectedRejection && intents.length > 0,
+    // Declined a request that should have been carried out.
+    overRejected: !row.expectedRejection && declined,
     jsonValid: error === null,
     ms,
   }
@@ -187,6 +200,41 @@ describe("evaluation rows", () => {
       wrongProposal: true,
     })
   })
+
+  it("counts an explicit rejection and flags it on an executable row", async () => {
+    const fetch = async () =>
+      Response.json({
+        message: {
+          content: JSON.stringify({
+            version: 1,
+            reject: { reason: "어떤 가구인가요?" },
+          }),
+        },
+      })
+    expect(await measureRow(rejection, fetch)).toMatchObject({
+      actual: "[거절]",
+      matched: true,
+      jsonValid: true,
+      overRejected: false,
+    })
+    expect(
+      await measureRow(
+        {
+          ...rejection,
+          input: "가구를 전부 지워줘",
+          expectedIntents: [{ type: "CLEAR", target: null }],
+          expectedRequiresConfirmation: true,
+          expectedRejection: false,
+        },
+        fetch
+      )
+    ).toMatchObject({
+      actual: "[거절]",
+      matched: false,
+      jsonValid: true,
+      overRejected: true,
+    })
+  })
 })
 
 describe.runIf(process.env.KOKORO_LIVE_AI_EVAL === "1")(
@@ -220,6 +268,7 @@ describe.runIf(process.env.KOKORO_LIVE_AI_EVAL === "1")(
                   subset.length
               ) / 10,
             wrongProposal: subset.filter((row) => row.wrongProposal).length,
+            overRejected: subset.filter((row) => row.overRejected).length,
             medianMs: percentile(times, 50),
             p95Ms: percentile(times, 95),
             maxMs: Math.max(...times),

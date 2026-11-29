@@ -116,14 +116,17 @@ export function RenderStudio({
     function recheckServerGallery() {
       if (!isServerMode || tab !== "gallery") return
       const recheck = () => {
-        setGallery({ shots: [], covers: new Set() })
         void refresh()
       }
+      const resetSession = () => {
+        setGallery({ shots: [], covers: new Set() })
+        recheck()
+      }
       // Another tab can change the session while this gallery is open.
-      window.addEventListener("storage", recheck)
+      window.addEventListener("storage", resetSession)
       window.addEventListener("focus", recheck)
       return () => {
-        window.removeEventListener("storage", recheck)
+        window.removeEventListener("storage", resetSession)
         window.removeEventListener("focus", recheck)
       }
     },
@@ -440,23 +443,29 @@ export function RenderStudio({
             {error && <p role="alert">{error}</p>}
           </form>
         </div>
-      ) : galleryBusy && !gallery.shots.length ? (
-        <p className="shot-empty">갤러리를 여는 중…</p>
-      ) : galleryError ? (
-        <div className="shot-empty">
-          <p role="alert">{galleryError}</p>
-          <button className="shot-button" onClick={() => void refresh()}>
-            다시 시도
-          </button>
-        </div>
       ) : (
-        <ShotGallery
-          shots={gallery.shots}
-          covers={gallery.covers}
-          projectId={project.id}
-          projectName={project.name}
-          refresh={refresh}
-        />
+        <>
+          {galleryBusy && <p className="shot-empty">갤러리를 여는 중…</p>}
+          {galleryError && (
+            <div className="shot-empty">
+              <p role="alert">{galleryError}</p>
+              <button className="shot-button" onClick={() => void refresh()}>
+                다시 시도
+              </button>
+            </div>
+          )}
+          {!galleryError && (!galleryBusy || gallery.shots.length > 0) && (
+            <div hidden={galleryBusy}>
+              <ShotGallery
+                shots={gallery.shots}
+                covers={gallery.covers}
+                projectId={project.id}
+                projectName={project.name}
+                refresh={refresh}
+              />
+            </div>
+          )}
+        </>
       )}
       {status && (
         <div className="shot-notice" role="status">

@@ -405,3 +405,52 @@
 .shot-panorama canvas[hidden] {
   display: none;
 }
+
+.shot-gallery-head,
+.shot-gallery-head .shot-buttons {
+  flex-wrap: wrap;
+}
+.shot-portfolio > .shot-text-button {
+  margin: -6px 0 8px;
+}
+.shot-portfolio > p {
+  margin: 6px 0 18px;
+  color: var(--shot-muted);
+  font-size: 0.9rem;
+}
+.shot-portfolio .shot-tile[aria-pressed="true"] .shot-tile-photo {
+  box-shadow: inset 0 0 0 3px var(--shot-accent);
+}
+.shot-portfolio .shot-tile[aria-pressed="true"] img {
+  position: relative;
+  z-index: -1;
+}
+.shot-portfolio .shot-tile-photo {
+  isolation: isolate;
+}
+.portfolio-order {
+  position: absolute;
+  inset: 8px auto auto 8px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  color: white;
+  background: var(--shot-accent);
+  border: 1px solid white;
+  border-radius: 50%;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.portfolio-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid var(--shot-line);
+  margin: 20px 0 8px;
+  padding-top: 16px;
+}
+.portfolio-actions > span {
+  margin-right: auto;
+}

@@ -9,6 +9,11 @@ import { AppBar, type StudioView } from "@/features/studio/components/AppBar"
 import { ArrangeView } from "@/features/studio/components/ArrangeView"
 import { CommandReviewDialog } from "@/features/studio/components/CommandReviewDialog"
 import { FloorPlanDialog } from "@/features/studio/components/FloorPlanDialog"
+import {
+  ProjectManagerDialog,
+  type ProjectManagerMode,
+} from "@/features/studio/components/ProjectManagerDialog"
+import { isServerMode } from "@/features/studio/project-api"
 import { NewProjectDialog } from "@/features/studio/components/NewProjectDialog"
 import { ProjectStartup } from "@/features/studio/components/ProjectStartup"
 import { ReplaceProjectDialog } from "@/features/studio/components/ReplaceProjectDialog"
@@ -92,6 +97,7 @@ function Studio() {
   )
   const [roomIndex, setRoomIndex] = useState<number | null>(null)
   const [structureDirty, setStructureDirty] = useState(false)
+  const [manager, setManager] = useState<ProjectManagerMode | null>(null)
   const [newProjectOpen, setNewProjectOpen] = useState(false)
   const [replacing, setReplacing] = useState<"sample" | "create" | null>(null)
   const [floorPlanOpen, setFloorPlanOpen] = useState(false)
@@ -158,6 +164,7 @@ function Studio() {
         onRestoreSaved={() => studio.restoreSavedProject()}
         onCreateProject={() => requestTarget("create")}
         onOpenSample={() => requestTarget("sample")}
+        onManageProjects={isServerMode ? setManager : undefined}
         onOpenFloorPlan={() => setFloorPlanOpen(true)}
         onExport={studio.exportProject}
         onOpenShortcuts={() => setGuideOpen(true)}
@@ -167,6 +174,7 @@ function Studio() {
           <ProjectStartup
             state={studio.projectLoad}
             onRetry={studio.retryProjectLoad}
+            onProjects={isServerMode ? () => setManager("list") : undefined}
             onCreate={() => setNewProjectOpen(true)}
           />
         ) : (
@@ -245,6 +253,41 @@ function Studio() {
           if (target) openTarget(target)
         }}
       />
+      {isServerMode && manager && (
+        <ProjectManagerDialog
+          mode={manager}
+          project={ready ? studio.project : null}
+          conflict={Boolean(studio.conflict)}
+          onClose={() => setManager(null)}
+          onRename={studio.renameManagedProject}
+          onOpen={async (id) => {
+            if (
+              structureDirty &&
+              !studio.dirty &&
+              !window.confirm("저장하지 않은 구조가 있어요. 프로젝트를 열까요?")
+            )
+              return false
+            const opened = await studio.openManagedProject(id)
+            if (opened)
+              resetNavigation(
+                opened.room?.rooms?.length ? "arrange" : "structure"
+              )
+            return Boolean(opened)
+          }}
+          onCopy={async (name) => {
+            if (structureDirty)
+              throw new Error(
+                "편집한 구조를 먼저 적용한 뒤 사본을 만들어 주세요."
+              )
+            const opened = await studio.copyManagedProject(name)
+            if (opened)
+              resetNavigation(
+                opened.room?.rooms?.length ? "arrange" : "structure"
+              )
+            return Boolean(opened)
+          }}
+        />
+      )}
       <NewProjectDialog
         open={newProjectOpen}
         onOpenChange={setNewProjectOpen}

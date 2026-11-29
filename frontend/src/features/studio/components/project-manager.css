@@ -1,0 +1,57 @@
+.managed-projects {
+  max-height: min(49vh, 26rem);
+  overflow: auto;
+}
+.managed-project {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.8rem 0.5rem;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.managed-project:hover:enabled,
+.managed-project:focus-visible {
+  background: var(--seed-color-bg-layer-basement);
+}
+.managed-project > span:first-child {
+  min-width: 0;
+}
+.managed-project strong,
+.managed-project small {
+  display: block;
+}
+.managed-project strong {
+  overflow-wrap: anywhere;
+}
+.managed-project small,
+.managed-project > span:nth-child(2) {
+  color: var(--seed-color-fg-neutral-subtle);
+  font-size: 0.77rem;
+  white-space: nowrap;
+}
+.managed-project:disabled {
+  cursor: default;
+}
+.project-manager-error {
+  color: var(--seed-color-fg-critical);
+}
+.project-manager-conflict,
+.project-manager-error {
+  margin-top: 0.7rem;
+}
+.startup-projects {
+  margin-top: 0.75rem;
+  padding: 0.6rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

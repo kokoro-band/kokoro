@@ -90,7 +90,7 @@ export type Notice = {
   id: number
   text: string
   tone: "default" | "positive" | "critical"
-  action?: "retrySave" | "restoreSaved"
+  action?: "retrySave" | "restoreSaved" | { retry: () => void }
 }
 
 type SaveError = "network" | "rejected" | "conflict"
@@ -567,7 +567,8 @@ export function useStudioController() {
   const loadServerProject = useCallback(
     async function loadServerProject(
       projectId: string,
-      onMissing?: () => Promise<void>
+      onMissing?: () => Promise<void>,
+      onOpened?: () => void
     ) {
       const navigation = (navigationRef.current += 1)
       activeProjectIdRef.current = projectId
@@ -584,6 +585,7 @@ export function useStudioController() {
         rememberActiveProject(loaded.id)
         openProject(loaded)
         setProjectLoad({ status: "ready", message: "" })
+        onOpened?.()
       } catch (error) {
         if (navigationRef.current !== navigation) return
         if (onMissing && error instanceof ApiError && error.status === 404)
@@ -1562,6 +1564,18 @@ export function useStudioController() {
   async function openManagedProject(id: string) {
     if (!isServerMode || isConfirmationPending(commandReviewRef.current))
       return false
+    const navigation = (navigationRef.current += 1)
+    await closingFor(id)
+    const saved = await queryClient.fetchQuery({
+      ...projectQueryOptions(id),
+      staleTime: 0,
+      retry: false,
+    })
+    if (
+      navigation !== navigationRef.current ||
+      isConfirmationPending(commandReviewRef.current)
+    )
+      return false
     if (id === projectRef.current.id && conflictRef.current) {
       const queue = currentQueue()
       const hasDraft =
@@ -1576,14 +1590,6 @@ export function useStudioController() {
       )
         return false
     } else if (!confirmLeave()) return false
-    const navigation = navigationRef.current
-    await closingFor(id)
-    const saved = await queryClient.fetchQuery({
-      ...projectQueryOptions(id),
-      staleTime: 0,
-      retry: false,
-    })
-    if (navigation !== navigationRef.current) return false
     enterManagedProject(saved)
     return saved
   }
@@ -1678,11 +1684,41 @@ export function useStudioController() {
     }
   }
 
-  function openSampleProject() {
-    if (isConfirmationPending(commandReviewRef.current)) return
+  function openSampleProject(onOpened?: () => void) {
+    if (
+      isConfirmationPending(commandReviewRef.current) ||
+      (isServerMode && authRequired)
+    )
+      return
+    if (
+      isServerMode &&
+      projectLoad.status === "ready" &&
+      projectRef.current.id !== sampleProject.id
+    ) {
+      const opening = openManagedProject(sampleProject.id)
+      const navigation = navigationRef.current
+      void opening
+        .then((opened) => {
+          if (opened) onOpened?.()
+        })
+        .catch((error: unknown) => {
+          if (navigationRef.current !== navigation) return
+          if (error instanceof ApiError && error.status === 404) {
+            setNotice("예제 집을 찾을 수 없어요.", "default")
+            return
+          }
+          setNotice("예제 집을 불러오지 못했어요.", "critical", {
+            retry: () => {
+              if (navigationRef.current === navigation)
+                openSampleProject(onOpened)
+            },
+          })
+        })
+      return
+    }
     if (!confirmLeave()) return
     if (isServerMode) {
-      void loadServerProject(sampleProject.id)
+      void loadServerProject(sampleProject.id, undefined, onOpened)
       return
     }
     navigationRef.current += 1
@@ -1691,6 +1727,7 @@ export function useStudioController() {
     openProject(sample)
     void persistLocalProject(sample)
     setNotice("예제 집을 열었어요.")
+    onOpened?.()
   }
 
   async function applyRoom(room: RoomModel, finishEdit = false) {

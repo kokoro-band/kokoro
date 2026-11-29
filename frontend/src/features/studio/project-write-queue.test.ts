@@ -72,6 +72,50 @@ describe("ProjectWriteQueue", () => {
     expect(command).not.toHaveBeenCalled()
     expect(queue.saved).toBe(base)
   })
+  it("writes an explicit unlock at the old pose before a fast move or deletion", async () => {
+    const locked = { ...sofa, locked: true }
+    const free = { ...locked, locked: false }
+    const writes: Furniture[][] = []
+    const queue = new ProjectWriteQueue(
+      { ...base, furniture: [locked] },
+      {
+        saveLayout: async (saved, furniture) => {
+          writes.push(furniture)
+          return { ...saved, furniture }
+        },
+      }
+    )
+    const unlock = queue.saveLayout([free])
+    const move = queue.saveLayout([{ ...free, rotation: 15 }])
+    const remove = queue.saveLayout([])
+    await Promise.all([unlock, move, remove])
+    expect(writes).toEqual([[free], []])
+  })
+
+  it("retries an interrupted unlock before deleting only the explicitly unlocked item", async () => {
+    const locked = { ...sofa, locked: true }
+    const other = { ...locked, id: "other" }
+    const free = { ...locked, locked: false }
+    const writes: Furniture[][] = []
+    const queue = new ProjectWriteQueue(
+      { ...base, furniture: [locked, other] },
+      {
+        saveLayout: async (saved, furniture) => {
+          writes.push(furniture)
+          if (writes.length === 1) throw new Error("offline")
+          return { ...saved, furniture }
+        },
+      }
+    )
+    const unlock = queue.saveLayout([free, other])
+    const remove = queue.saveLayout([other])
+    await expect(unlock).rejects.toThrow("offline")
+    await expect(remove).rejects.toThrow()
+    await queue.saveLayout([other])
+    expect(writes).toEqual([[free, other], [free, other], [other]])
+    expect(queue.saved.furniture).toEqual([other])
+  })
+
   it("sends one write at a time in request order", async () => {
     const server = fakeServer()
     const queue = new ProjectWriteQueue(base, {

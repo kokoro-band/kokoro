@@ -361,6 +361,7 @@ export function arrayFurniture(
       x: source.x + axis[0] * step * index,
       z: source.z + axis[1] * step * index,
     }
+    delete copy.locked
     // Each consecutive pair is separated along this axis by its projected width plus the gap.
     if (!scene.valid(copy))
       return "이 방에 모두 놓을 수 없어요. 방향이나 개수 또는 여백을 바꿔 주세요."

@@ -1,4 +1,5 @@
 import * as THREE from "three"
+import { makeDoorLever } from "./door-lever"
 
 import { createFinishMaterials } from "./finish-materials"
 import {
@@ -250,7 +251,8 @@ function buildWall(
   offsetX: number,
   offsetZ: number,
   doorRest: number,
-  doors: DoorState[]
+  doors: DoorState[],
+  lever: THREE.Mesh | undefined
 ) {
   const group = new THREE.Group()
   group.name = wall.id
@@ -336,10 +338,17 @@ function buildWall(
     )
 
     if (opening.type === "window") {
+      const sillHeight = Math.min(frameSize, openingHeight)
       addFramePart(
-        [width, frameSize, frameDepth],
-        [width / 2, opening.bottom + frameSize / 2, 0]
+        [width + 0.06, sillHeight, frameDepth + 0.09],
+        [width / 2, opening.bottom + sillHeight / 2, 0]
       )
+      if (width >= 1.2 && openingHeight > frameSize * 2) {
+        addFramePart(
+          [0.035, openingHeight - frameSize * 2, 0.06],
+          [width / 2, opening.bottom + openingHeight / 2, 0]
+        )
+      }
       const glass = new THREE.Mesh(
         new THREE.BoxGeometry(
           width - frameSize * 2,
@@ -376,9 +385,26 @@ function buildWall(
         new THREE.BoxGeometry(leafWidth, openingHeight - frameSize, 0.04),
         doorMaterial
       )
-      leaf.position.set(leafWidth / 2, (openingHeight - frameSize) / 2, 0)
+      leaf.position.set(
+        leafWidth / 2,
+        opening.bottom + (openingHeight - frameSize) / 2,
+        0
+      )
       leaf.castShadow = true
       hinge.add(leaf)
+      // In the overview a shortened exterior wall can end below the spindle.
+      if (lever && leafWidth >= 0.22 && openingHeight - frameSize >= 1.03) {
+        for (const side of [-1, 1]) {
+          const handle = lever.clone()
+          handle.position.set(
+            leafWidth - 0.085,
+            opening.bottom + 1,
+            side * 0.02
+          )
+          handle.scale.z = side
+          hinge.add(handle)
+        }
+      }
     }
   }
 
@@ -855,6 +881,10 @@ export function buildRoomGroup(
   )
 
   const doorRest = 0
+  const lever =
+    mode !== "2d" && model.openings.some((opening) => opening.type === "door")
+      ? makeDoorLever()
+      : undefined
   const doors: DoorState[] = []
   for (const wall of model.walls) {
     const openings = model.openings.filter(
@@ -878,7 +908,8 @@ export function buildRoomGroup(
         offsetX,
         offsetZ,
         doorRest,
-        doors
+        doors,
+        lever
       )
     )
   }

@@ -299,5 +299,4 @@
 .inspector-product-info > summary {
   cursor: pointer;
   padding-block: var(--seed-dimension-x2);
-  font-size: var(--seed-font-size-t4);
 }

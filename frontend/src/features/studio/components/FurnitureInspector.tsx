@@ -120,7 +120,9 @@ export function FurnitureInspector({
 
       {item?.commerce && (
         <details className="inspector-product-info">
-          <summary>상품 정보</summary>
+          <summary>
+            <Type variant="label">상품 정보</Type>
+          </summary>
           <ProductSources product={item.commerce} />
         </details>
       )}

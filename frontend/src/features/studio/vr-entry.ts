@@ -1,3 +1,5 @@
+import { noWalkingSpace } from "../editing/camera-math"
+
 // WebXR runtimes may offer an immersive session from the headset's own menu.
 type HeadsetSystem = XRSystem & {
   offerSession?: XRSystem["requestSession"]
@@ -18,7 +20,8 @@ if (
 
 export function mountVrEntry(
   container: HTMLElement,
-  renderer: { setSession(session: XRSession): Promise<void> }
+  renderer: { setSession(session: XRSession): Promise<void> },
+  prepareSpawn: () => boolean = () => true
 ) {
   const xr: HeadsetSystem | undefined = navigator.xr
   const status = document.createElement("p")
@@ -43,6 +46,13 @@ export function mountVrEntry(
     if (action) button.textContent = action
   }
 
+  function canEnter() {
+    if (prepareSpawn()) return true
+    busy = false
+    show(noWalkingSpace, "다시 확인")
+    return false
+  }
+
   function offer() {
     xr?.offerSession?.("immersive-vr", sessionOptions)
       .then(attachSession)
@@ -53,7 +63,7 @@ export function mountVrEntry(
     session?.removeEventListener("end", ended)
     session = null
     busy = false
-    if (active) {
+    if (active && canEnter()) {
       show("", "VR로 들어가기")
       offer()
     }
@@ -61,7 +71,7 @@ export function mountVrEntry(
 
   async function attachSession(next: XRSession) {
     if (session === next) return
-    if (!active || session) {
+    if (!active || session || !canEnter()) {
       await next.end()
       return
     }
@@ -88,7 +98,7 @@ export function mountVrEntry(
     try {
       if (session) {
         await session.end()
-      } else {
+      } else if (canEnter()) {
         show("헤드셋에서 VR 시작을 확인해 주세요.", "연결 중")
         await attachSession(
           await xr.requestSession("immersive-vr", sessionOptions)
@@ -119,6 +129,7 @@ export function mountVrEntry(
       const supported = await xr.isSessionSupported("immersive-vr")
       if (!active || version !== checkVersion || busy || session) return
       if (supported) {
+        if (!canEnter()) return
         show("", "VR로 들어가기")
         if (sessionGranted) {
           sessionGranted = false

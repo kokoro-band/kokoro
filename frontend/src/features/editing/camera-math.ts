@@ -3,6 +3,9 @@ import type { Furniture, Point2 } from "../studio/types"
 
 export type DesktopCamera = "orbit" | "walk" | "top"
 
+export const noWalkingSpace =
+  "걸을 공간이 없어요. 가구를 옮기거나 다른 방을 선택해 주세요."
+
 export function walkingSurface(
   floor: (x: number, z: number) => boolean,
   bounds: { width: number; depth: number },
@@ -10,15 +13,19 @@ export function walkingSurface(
   radius: number
 ) {
   let previous: Furniture[] | undefined
-  let boxes: Box[] = []
-  return (x: number, z: number) => {
+  let boxes: { id: string; box: Box }[] = []
+  return (x: number, z: number, heldId?: string | null) => {
     if (!floor(x, z)) return false
     const items = furniture()
     if (items !== previous) {
       previous = items
-      boxes = items.map(footprint).filter((box) => box !== null)
+      boxes = items.flatMap((item) => {
+        const box = footprint(item)
+        return box ? [{ id: item.id, box }] : []
+      })
     }
-    return boxes.every((box) => {
+    return boxes.every(({ id, box }) => {
+      if (id === heldId) return true
       const dx = x + bounds.width / 2 - box.center[0]
       const dz = z + bounds.depth / 2 - box.center[1]
       const edgeX = Math.max(

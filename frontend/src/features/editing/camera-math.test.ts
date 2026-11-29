@@ -69,6 +69,8 @@ it("blocks a rotated piece with the visitor's clearance and follows furniture ch
     walkerRadius
   )
   expect(allowed(0, 0.9)).toBe(false)
+  expect(allowed(0, 0.9, sofa.id)).toBe(true)
+  expect(allowed(0, 0.9, "other")).toBe(false)
   expect(allowed(0.7, 0)).toBe(true)
   const start = walkSpawn([0, 0], (x, z) => x < 0 && allowed(x, z), 3, 4)
   expect(start).not.toBeNull()

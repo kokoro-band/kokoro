@@ -8,7 +8,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function setup(supported = true, hasXr = true) {
+function setup(supported = true, hasXr = true, prepareSpawn = () => true) {
   const session = Object.assign(new EventTarget(), {
     end: vi.fn(async () => {
       session.dispatchEvent(new Event("end"))
@@ -22,7 +22,7 @@ function setup(supported = true, hasXr = true) {
   vi.stubGlobal("isSecureContext", true)
   const host = document.createElement("div")
   const renderer = { setSession: vi.fn(async () => {}) }
-  const stop = mountVrEntry(host, renderer)
+  const stop = mountVrEntry(host, renderer, prepareSpawn)
   cleanups.push(stop)
   return {
     host,
@@ -36,6 +36,42 @@ function setup(supported = true, hasXr = true) {
 }
 
 describe("VR entry", () => {
+  it("explains a furnished room without a starting space and retries without requesting a blocked session", async () => {
+    let free = false
+    const { xr, button, status, renderer } = setup(true, true, () => free)
+    await vi.waitFor(() =>
+      expect(status.textContent).toContain("걸을 공간이 없어요")
+    )
+    button.click()
+    expect(xr.requestSession).not.toHaveBeenCalled()
+    free = true
+    button.click()
+    await vi.waitFor(() => expect(renderer.setSession).toHaveBeenCalledOnce())
+    expect(button.textContent).toBe("VR에서 나가기")
+  })
+
+  it("ends a headset permission request if the starting space fills before entry", async () => {
+    let free = true
+    const { xr, button, status, session, renderer } = setup(
+      true,
+      true,
+      () => free
+    )
+    await vi.waitFor(() => expect(button.hidden).toBe(false))
+    let finish!: (value: typeof session) => void
+    xr.requestSession.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve
+        })
+    )
+    button.click()
+    free = false
+    finish(session)
+    await vi.waitFor(() => expect(session.end).toHaveBeenCalledOnce())
+    expect(renderer.setSession).not.toHaveBeenCalled()
+    expect(status.textContent).toContain("걸을 공간이 없어요")
+  })
   it("allows one request per click sequence, ends a session and resets the action", async () => {
     const { button, xr, renderer, session } = setup()
     await vi.waitFor(() => expect(button.textContent).toBe("VR로 들어가기"))

@@ -249,6 +249,23 @@ describe("VR movement and input lifecycle", () => {
     expect(app.rig.position.z).toBeCloseTo(3)
   })
 
+  it("places the tracked eyes on the safe starting point even when the user stands away from the tracking origin", () => {
+    const app = setup()
+    app.session(true)
+    const left = new THREE.PerspectiveCamera(),
+      right = new THREE.PerspectiveCamera()
+    left.position.set(0.37, 1.6, -0.6)
+    right.position.set(0.43, 1.6, -0.6)
+    app.eyes.push(left, right)
+    app.update()
+    expect(app.rig.position.x + 0.4).toBeCloseTo(2)
+    expect(app.rig.position.z - 0.6).toBeCloseTo(3)
+    left.position.x += 0.2
+    right.position.x += 0.2
+    app.update()
+    expect(app.rig.position.x + 0.6).toBeCloseTo(2.2)
+  })
+
   it("turns once per stick press and keeps the head at the same world position", () => {
     const app = setup()
     const axes = [0, 0, 0.8, 0]

@@ -14,6 +14,7 @@ import org.springframework.test.context.DynamicPropertySource;
 
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -71,6 +72,15 @@ class ProjectApiTest {
                 .andExpect(jsonPath("$.room.rooms[?(@.name == '현관')].floorFinish").value(contains("walnut")))
                 .andExpect(jsonPath("$.room.rooms[?(@.name == '화장실')].floorFinish").value(contains("stone")))
                 .andExpect(jsonPath("$.furniture", hasSize(10)));
+    }
+
+    @Test
+    @Transactional
+    void restartingDoesNotRestoreAnExampleDeletedByItsOwner(@Autowired StarterHomeInitializer starter) throws Exception {
+        mockMvc.perform(delete("/api/projects/living-room-01")).andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/projects/living-room-01")).andExpect(status().isNotFound());
+        starter.ensureExample();
+        mockMvc.perform(get("/api/projects/living-room-01")).andExpect(status().isNotFound());
     }
 
     @Test

@@ -1,9 +1,11 @@
 package com.kokoro.room.project;
 
 import com.kokoro.room.security.CurrentUser;
-import jakarta.annotation.PostConstruct;
-import org.springframework.dao.DuplicateKeyException;
+import org.springframework.boot.context.event.ApplicationStartedEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
@@ -14,27 +16,33 @@ import static com.kokoro.room.project.ProjectModels.*;
 
 @Component
 public class StarterHomeInitializer {
+    private final JdbcTemplate jdbc;
     private final ProjectRepository projects;
     private final FurnitureRegistry catalog;
     private final CurrentUser user;
     private final ObjectMapper mapper;
 
-    public StarterHomeInitializer(ProjectRepository projects, FurnitureRegistry catalog, CurrentUser user,
-                                  ObjectMapper mapper) {
+    public StarterHomeInitializer(JdbcTemplate jdbc, ProjectRepository projects, FurnitureRegistry catalog,
+                                  CurrentUser user, ObjectMapper mapper) {
+        this.jdbc = jdbc;
         this.projects = projects;
         this.catalog = catalog;
         this.user = user;
         this.mapper = mapper;
     }
 
-    @PostConstruct
+    @EventListener(ApplicationStartedEvent.class)
+    @Transactional
     public void ensureExample() throws IOException {
         StarterHome starter;
         try (var input = StarterHomeInitializer.class.getResourceAsStream("/contracts/starter-home.json")) {
             if (input == null) throw new IllegalStateException("예제 집 파일을 찾지 못했습니다.");
             starter = mapper.readValue(input, StarterHome.class);
         }
-        if (projects.findById(starter.id()).isPresent()) return;
+        // Claim the seed in the same transaction as its rows, also across concurrent starts.
+        int claimed = jdbc.update("INSERT INTO sample_project_seeds (project_id) VALUES (?) ON CONFLICT DO NOTHING",
+                starter.id());
+        if (claimed == 0 || projects.findById(starter.id()).isPresent()) return;
 
         RoomModel room = starter.room();
         var dimensions = new Dimensions(room.bounds().width(), room.bounds().depth(), room.wallHeight());
@@ -49,12 +57,7 @@ public class StarterHomeInitializer {
                 null, null, null, null, false);
         var sample = new RenovationProject(starter.id(), user.id(), starter.name(), starter.roomType(),
                 dimensions, room, plan, furniture, now, 0);
-        try {
-            projects.insert(sample);
-        } catch (DuplicateKeyException conflict) {
-            // Another server can finish inserting the same example during startup.
-            if (projects.findById(starter.id()).isEmpty()) throw conflict;
-        }
+        projects.insert(sample);
     }
 
     private record StarterHome(String id, String name, String roomType, RoomModel room, List<Placement> furniture) {}

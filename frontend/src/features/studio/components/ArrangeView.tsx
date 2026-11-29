@@ -391,6 +391,7 @@ export function ArrangeView({
       </Type>
       {!isMobile && (
         <FurnitureShortcuts
+          key={roomIndex ?? "house"}
           items={studio.project.furniture}
           rooms={rooms}
           roomIndex={roomIndex}

@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act } from "react"
 import { createRoot } from "react-dom/client"
-import { afterEach, expect, it, vi } from "vite-plus/test"
+import { afterAll, afterEach, expect, it, vi } from "vite-plus/test"
 import App from "./App"
 import { sampleProject } from "./features/studio/data"
 import { request } from "./lib/http-client"
@@ -17,11 +17,12 @@ vi.mock("./features/studio/components/SceneEditor", () => ({
   SceneEditor: () => null,
 }))
 const cleanups: (() => void)[] = []
+afterAll(() => vi.unstubAllEnvs())
 afterEach(() => {
   cleanups.splice(0).forEach((clean) => clean())
   localStorage.clear()
   vi.unstubAllGlobals()
-  vi.clearAllMocks()
+  vi.resetAllMocks()
 })
 
 it("lists the saved alternatives and keeps the original editor when loading a project fails", async () => {

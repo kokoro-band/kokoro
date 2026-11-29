@@ -42,3 +42,23 @@ suite(
     await expect(page.getByRole("main")).toContainText("₩64,900")
   }
 )
+
+suite(
+  "@narrow restores the POÄNG armchair and its manufacturer price in the estimate",
+  async ({ page, projectIds }, info) => {
+    const room = await createRoom(page, (id) => projectIds.push(id))
+    await openFurniture(page, info.project.name === "narrow")
+    await page.getByRole("searchbox", { name: "가구 검색" }).fill("19240788")
+    const name = "포엥 암체어 라이트베이지"
+    const writing = savedResponse(page, `/projects/${room.id}/layout`)
+    await page
+      .getByRole("button", { name: `${name} 거실에 놓기`, exact: true })
+      .click()
+    const saved = await projectResponse(await writing)
+    expect(saved.furniture.map((item) => item.catalogId)).toEqual([
+      "ikea-19240788",
+    ])
+    await summary(page, saved, [name])
+    await expect(page.getByRole("main")).toContainText("₩99,900")
+  }
+)

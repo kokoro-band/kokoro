@@ -1,5 +1,7 @@
 import * as THREE from "three"
 
+import poangProfile from "./poang-profile.json"
+
 import type { CatalogItem, Furniture } from "./types"
 
 export function addBox(
@@ -48,6 +50,28 @@ export function makeFallbackModel(item: Furniture, catalogItem?: CatalogItem) {
       for (const x of [-width / 2 + 0.12, width / 2 - 0.12]) {
         for (const z of [-depth / 2 + 0.1, depth / 2 - 0.1])
           addBox(group, [0.06, 0.46, 0.06], [x, 0.23, z], "#8D633E")
+      }
+    }
+  } else if (item.catalogId === "ikea-19240788") {
+    for (const part of poangProfile) {
+      const shape = new THREE.Shape(
+        part.profile.map(([depth, height]) => new THREE.Vector2(depth, height))
+      )
+      for (const center of part.centers) {
+        const mesh = new THREE.Mesh(
+          new THREE.ExtrudeGeometry(shape, {
+            depth: part.width,
+            bevelEnabled: false,
+          }),
+          new THREE.MeshStandardMaterial({
+            color: part.material === "cloth" ? item.color : "#D7BA89",
+            roughness: 0.8,
+          })
+        )
+        mesh.rotation.y = -Math.PI / 2
+        mesh.position.x = center + part.width / 2
+        mesh.castShadow = mesh.receiveShadow = true
+        group.add(mesh)
       }
     }
   } else if (item.category === "의자") {

@@ -89,6 +89,9 @@ describe("replacing the only local project", () => {
   it("warns before the example replaces saved work and lets the user cancel", async () => {
     const ui = await setup(mine)
     await ui.click("우리 집 프로젝트 메뉴")
+    expect(ui.find("내 프로젝트")).toBeUndefined()
+    expect(ui.find("이름 변경")).toBeUndefined()
+    expect(ui.find("사본 만들기")).toBeUndefined()
     await ui.click("예제 집 열기")
     expect(ui.dialogText()).toContain("프로젝트를 하나만 저장해요")
     expect(ui.dialogText()).toContain("우리 집")

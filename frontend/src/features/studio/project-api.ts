@@ -139,6 +139,35 @@ export function getProject(projectId: string) {
   )
 }
 
+export async function renameServerProject(
+  project: Project,
+  name: string
+): Promise<Project> {
+  const revision = requireProjectRevision(project)
+  const result = await request<Project>({
+    url: projectPath(project.id),
+    method: "PATCH",
+    data: { name, expectedRevision: revision },
+  })
+  return validateServerProject(result, project.id, revision + 1)
+}
+
+export async function copyServerProject(
+  project: Project,
+  name: string
+): Promise<Project> {
+  const result = validateServerProject(
+    await request<Project>({
+      url: `${projectPath(project.id)}/duplicate`,
+      method: "POST",
+      data: name ? { name } : {},
+    })
+  )
+  if (result.id === project.id)
+    throw new Error("새 사본의 프로젝트를 확인하지 못했어요.")
+  return result
+}
+
 function requireProjectRevision(project: Project): number {
   const revision = project?.revision
   if (

@@ -13,12 +13,14 @@ export function ProjectStartup({
   onRetry,
   onCreate,
   onLogout,
+  onProjects,
 }: {
   state: ProjectLoadState
   onRetry: () => void
   onCreate: () => void
   /** Only passed when the studio sits behind a login. */
   onLogout?: () => void
+  onProjects?: () => void
 }) {
   if (state.status === "loading") {
     return (
@@ -80,6 +82,11 @@ export function ProjectStartup({
           onClick: onCreate,
         }}
       />
+      {onProjects && (
+        <button type="button" className="startup-projects" onClick={onProjects}>
+          내 프로젝트 열기
+        </button>
+      )}
     </div>
   )
 }

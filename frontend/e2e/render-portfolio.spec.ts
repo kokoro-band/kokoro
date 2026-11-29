@@ -13,6 +13,7 @@ async function openProjectGallery(page: Page, projectIds: string[]) {
   const id = await dialog
     .getByRole("combobox", { name: "프로젝트" })
     .inputValue()
+  const projectName = await dialog.locator(".shot-head span").innerText()
   const names = ["거실 <창가> & 식탁", "현관 복도", "넣지 않을 컷"]
   const originals = await page.evaluate(
     async ({ id, names }) => {
@@ -71,7 +72,7 @@ async function openProjectGallery(page: Page, projectIds: string[]) {
   await dialog.getByRole("button", { name: names[1], exact: true }).click()
   await dialog.getByRole("button", { name: names[0], exact: true }).click()
   await prepare.click()
-  return { dialog, names, originals }
+  return { dialog, names, originals, projectName }
 }
 
 test("the selected original PNGs and captions open in order from one offline portfolio @narrow", async ({
@@ -85,7 +86,7 @@ test("the selected original PNGs and captions open in order from one offline por
       configurable: true,
     })
   )
-  const { dialog, names, originals } = await openProjectGallery(
+  const { dialog, names, originals, projectName } = await openProjectGallery(
     page,
     projectIds
   )
@@ -95,13 +96,13 @@ test("the selected original PNGs and captions open in order from one offline por
   const event = page.waitForEvent("download")
   await dialog.getByRole("link", { name: "포트폴리오 다운로드" }).click()
   const download = await event
-  expect(download.suggestedFilename()).toMatch(/\.html$/)
-  const path = test.info().outputPath("portfolio.html")
+  expect(download.suggestedFilename()).toBe("kokoro-portfolio.html")
+  const path = test.info().outputPath(download.suggestedFilename())
   await download.saveAs(path)
   const html = await readFile(path, "utf8")
   expect(html).not.toContain(names[2])
-  const offline = await context.newPage()
-  await context.setOffline(true)
+  const recipient = await context.browser()!.newContext({ offline: true })
+  const offline = await recipient.newPage()
   await offline.goto(pathToFileURL(path).href)
   await expect(offline.locator("figcaption")).toHaveText([names[1], names[0]])
   await expect(offline.locator("img")).toHaveCount(2)
@@ -116,6 +117,10 @@ test("the selected original PNGs and captions open in order from one offline por
     { src: originals[0], width: 100 },
   ])
   await expect(offline.locator("script, iframe, link")).toHaveCount(0)
+  await expect(offline.getByRole("heading", { level: 1 })).toHaveText(
+    projectName
+  )
+  await recipient.close()
 })
 
 test("file sharing uses the chosen PNGs on a click and preserves download after system dismissal", async ({
@@ -159,8 +164,8 @@ test("file sharing uses the chosen PNGs on a click and preserves download after 
   ) as { names: [string, string, number][]; active: boolean }
   expect(call.active).toBe(true)
   expect(call.names.map(([name, type]) => [name, type])).toEqual([
-    ["01-현관 복도.png", "image/png"],
-    ["02-거실 창가 & 식탁.png", "image/png"],
+    ["01-kokoro-render-portfolio-1.png", "image/png"],
+    ["02-kokoro-render-portfolio-0.png", "image/png"],
   ])
   expect(call.names.every(([, , size]) => size > 0)).toBe(true)
   await page.evaluate(() => window.dispatchEvent(new Event("focus")))

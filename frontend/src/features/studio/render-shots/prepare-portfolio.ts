@@ -1,13 +1,6 @@
 import { loadPortfolioShots } from "./gallery-storage"
 
-function filename(name: string) {
-  return (
-    name
-      .replace(/[<>:"/\\|?*]/g, "")
-      .trim()
-      .slice(0, 110) || "렌더샷"
-  )
-}
+import { shotFilename } from "./types"
 
 function readDataUrl(blob: Blob, signal: AbortSignal) {
   return new Promise<string>((resolve, reject) => {
@@ -65,7 +58,7 @@ export async function preparePortfolio(
     html.body.append(figure)
     const prefix = String(index + 1).padStart(2, "0")
     files.push(
-      new File([image], prefix + "-" + filename(shot.name) + ".png", {
+      new File([image], prefix + "-" + shotFilename(shot.id), {
         type: "image/png",
       })
     )
@@ -73,7 +66,7 @@ export async function preparePortfolio(
   signal.throwIfAborted()
   const documentFile = new File(
     ["<!doctype html>\n", html.documentElement.outerHTML],
-    filename(name) + "-포트폴리오.html",
+    "kokoro-portfolio.html",
     { type: "text/html;charset=utf-8" }
   )
   return { documentFile, files }

@@ -154,6 +154,7 @@ export function RoomNavigator({
           model={project.room}
           index={room ? roomIndex : null}
           onSelect={onSetFinish}
+          draggable={allowCatalogDrag}
         />
       ) : activeTab === "rooms" ? (
         <div className="panel-body">

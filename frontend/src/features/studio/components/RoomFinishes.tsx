@@ -1,4 +1,5 @@
 import { useMemo } from "react"
+import { startFinishDrag } from "../finish-drag"
 import { floorTextureUrl } from "../floor-patterns"
 import { formatPrice } from "../format"
 import {
@@ -14,9 +15,11 @@ export function FinishPalette({
   model,
   index,
   onSelect,
+  draggable,
 }: {
   model: RoomModel
   index: number | null
+  draggable: boolean
   onSelect: (index: number | null, surface: Surface, id: string) => void
 }) {
   const targets = index === null ? model.rooms : [model.rooms[index]]
@@ -27,6 +30,12 @@ export function FinishPalette({
           ? "집 전체에 적용"
           : `${model.rooms[index].name}에 적용`}
       </h3>
+      {draggable && (
+        <p className="finish-drag-help">
+          바닥재는 방 바닥에 끌어 놓으세요. 3D에서 안쪽 벽면에 놓으면 그 방의 벽
+          전체에 적용돼요.
+        </p>
+      )}
       {(["floorFinish", "wallFinish"] as const).map((surface) => (
         <fieldset key={surface}>
           <legend>{surface === "floorFinish" ? "바닥재" : "벽 마감재"}</legend>
@@ -37,6 +46,13 @@ export function FinishPalette({
             return (
               <button
                 type="button"
+                draggable={draggable}
+                onDragStart={
+                  draggable
+                    ? (event) =>
+                        startFinishDrag(event.dataTransfer, surface, id)
+                    : undefined
+                }
                 key={id}
                 aria-label={finish.name}
                 aria-pressed={selected}

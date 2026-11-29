@@ -38,6 +38,11 @@ export function ProjectStartup({
     )
   }
 
+  const projectsButton = onProjects && (
+    <button type="button" className="startup-projects" onClick={onProjects}>
+      내 프로젝트 열기
+    </button>
+  )
   if (state.status === "empty") {
     return (
       <div className="view-empty">
@@ -62,6 +67,7 @@ export function ProjectStartup({
               }
             : {})}
         />
+        {projectsButton}
       </div>
     )
   }
@@ -82,11 +88,7 @@ export function ProjectStartup({
           onClick: onCreate,
         }}
       />
-      {onProjects && (
-        <button type="button" className="startup-projects" onClick={onProjects}>
-          내 프로젝트 열기
-        </button>
-      )}
+      {projectsButton}
     </div>
   )
 }

@@ -157,6 +157,19 @@ describe("demo project entry", () => {
     expect(currentSession()).toBeNull()
   })
 
+  it("opens a freshly updated list from a previously empty account", async () => {
+    await mount("fresh-02")
+    await answer([])
+    await click("내 프로젝트 열기")
+    expect(requestedUrls()).toEqual(["/projects", "/projects"])
+    await answer([project("other-tab-project", "다른 탭에서 만든 집")])
+    await vi.waitFor(() =>
+      expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+        "다른 탭에서 만든 집"
+      )
+    )
+  })
+
   it("replaces the active workspace on another tab's account switch and logs in again after a shared logout", async () => {
     await mount("maker-01")
     await answer([project("home-a", "첫 번째 집")])

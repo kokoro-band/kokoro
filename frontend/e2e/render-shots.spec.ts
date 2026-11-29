@@ -1,16 +1,13 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect } from "@playwright/test"
+import { suite as test } from "./helpers"
+import { openRenderStudio } from "./render-studio"
 import { readFile } from "node:fs/promises"
-
-async function studio(page: Page) {
-  await page.goto("/")
-  await page.getByRole("button", { name: "렌더 스튜디오 열기" }).click()
-  return page.getByRole("dialog", { name: "렌더 스튜디오" })
-}
 
 test("render shots persist as PNGs and can be selected as a project cover or removed", async ({
   page,
+  projectIds,
 }) => {
-  const dialog = await studio(page)
+  const dialog = await openRenderStudio(page, projectIds)
   await dialog.getByLabel("카메라", { exact: true }).selectOption("top")
   await dialog.getByLabel("화면 비율").selectOption("1:1")
   await dialog.getByRole("button", { name: "촬영하기", exact: true }).click()
@@ -33,6 +30,7 @@ test("render shots persist as PNGs and can be selected as a project cover or rem
 
 test("WebGL failure gives a recoverable Korean message and no gallery entry", async ({
   page,
+  projectIds,
 }) => {
   await page.addInitScript(() => {
     const original = Object.getOwnPropertyDescriptor(
@@ -48,7 +46,7 @@ test("WebGL failure gives a recoverable Korean message and no gallery entry", as
       return Reflect.apply(original, this, [type, ...args])
     } as typeof original
   })
-  const dialog = await studio(page)
+  const dialog = await openRenderStudio(page, projectIds)
   await dialog.getByLabel("카메라", { exact: true }).selectOption("iso")
   await dialog.getByRole("button", { name: "촬영하기", exact: true }).click()
   await expect(dialog.getByRole("alert")).toContainText("WebGL")
@@ -58,8 +56,9 @@ test("WebGL failure gives a recoverable Korean message and no gallery entry", as
 
 test("cancelling while the PNG encoder is pending immediately restores the controls and keeps the gallery empty", async ({
   page,
+  projectIds,
 }) => {
-  const dialog = await studio(page)
+  const dialog = await openRenderStudio(page, projectIds)
   await page.evaluate(() => {
     const original = Object.getOwnPropertyDescriptor(
       HTMLCanvasElement.prototype,
@@ -86,8 +85,9 @@ test("cancelling while the PNG encoder is pending immediately restores the contr
 
 test("a rejected image write leaves no partial shot and the user can retry", async ({
   page,
+  projectIds,
 }) => {
-  const dialog = await studio(page)
+  const dialog = await openRenderStudio(page, projectIds)
   await page.evaluate(() => {
     const original = Object.getOwnPropertyDescriptor(
       IDBObjectStore.prototype,
@@ -114,8 +114,9 @@ test("a rejected image write leaves no partial shot and the user can retry", asy
 
 test("room panoramas download as 2:1 PNGs and turn with the keyboard", async ({
   page,
+  projectIds,
 }) => {
-  const dialog = await studio(page)
+  const dialog = await openRenderStudio(page, projectIds)
   await dialog.getByLabel("카메라", { exact: true }).selectOption("panorama")
   await expect(dialog.getByLabel("화면 비율")).toHaveValue("2:1")
   await dialog.getByRole("button", { name: "촬영하기", exact: true }).click()

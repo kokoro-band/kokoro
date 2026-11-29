@@ -143,6 +143,91 @@ def legs(material, x, y, height, thick, spread=1.15):
             )
 
 
+def seat_throw(w, d):
+    cloth = mat("Clay cotton throw", "#B97758", 0.97)
+    stripe = mat("Unbleached cotton border", "#E5CCAA", 0.98)
+    # The cloth turns over the front of the cushion, then hangs over the apron.
+    profile = [
+        (0.10, 0.474),
+        (-0.045, 0.476),
+        (-0.19, 0.475),
+        (-d * 0.34, 0.471),
+        (-d * 0.391, 0.462),
+        (-d * 0.415, 0.435),
+        (-d * 0.426, 0.392),
+        (-d * 0.478, 0.353),
+        (-d * 0.494, 0.312),
+        (-d * 0.495, 0.259),
+        (-d * 0.495, 0.249),
+        (-d * 0.495, 0.234),
+        (-d * 0.494, 0.224),
+        (-d * 0.490, 0.207),
+    ]
+    columns = 21
+    points = []
+    for j, (y, z) in enumerate(profile):
+        fall = j / (len(profile) - 1)
+        for i in range(columns):
+            u = i / (columns - 1)
+            fold = sin(u * 4.6 * pi + fall * 1.8) * 0.008 + sin(u * 8 * pi) * 0.003
+            points.append(
+                (
+                    w * 0.20 + (u - 0.5) * (0.42 + 0.028 * fall) + 0.025 * fall,
+                    y + fold * fall,
+                    z + (0.012 + fold) * (1 - fall) + 0.014 * (1 - u) * fall,
+                )
+            )
+    faces = [
+        (k, k + columns, k + columns + 1, k + 1)
+        for k in range(len(points) - columns)
+        if k % columns < columns - 1
+    ]
+    throw = mesh("Folded cotton throw", points, faces, cloth)
+    throw.data.materials.append(stripe)
+    for face in throw.data.polygons:
+        face.use_smooth = True
+        if face.index // (columns - 1) in (9, 11):
+            face.material_index = 1
+    throw.modifiers.new("Fabric edge", "SOLIDIFY").thickness = 0.004
+
+
+def lumbar_pillow(w):
+    textile = mat("Oat boucle pillow", "#D9C6A8", 0.98)
+    # Two convex panels meet at a narrow edge. Their corners pinch inward
+    # slightly, as they would on a filled cushion.
+    points, faces = [], []
+    n = 13
+    for side in (-1, 1):
+        for row in range(n):
+            v = 2 * row / (n - 1) - 1
+            for col in range(n):
+                u = 2 * col / (n - 1) - 1
+                fullness = ((1 - u * u) * (1 - v * v)) ** 0.6
+                points.append(
+                    (
+                        0.255 * u * (1 - 0.08 * v * v),
+                        side * (0.012 + 0.096 * fullness),
+                        0.168 * v * (1 - 0.09 * u * u),
+                    )
+                )
+    for row in range(n - 1):
+        for col in range(n - 1):
+            k = row * n + col
+            cell = (k, k + 1, k + n + 1, k + n)
+            faces.extend((cell, tuple(n * n + i for i in reversed(cell))))
+    rim = list(range(n))
+    rim.extend(r * n + n - 1 for r in range(1, n))
+    rim.extend(range(n * n - 2, n * (n - 1) - 1, -1))
+    rim.extend(r * n for r in range(n - 2, 0, -1))
+    for i, j in zip(rim, rim[1:] + rim[:1]):
+        faces.append((j, i, i + n * n, j + n * n))
+    pillow = mesh("Rounded lumbar pillow", points, faces, textile)
+    for poly in pillow.data.polygons:
+        poly.use_smooth = True
+    pillow.location = (-w * 0.225, 0.045, 0.605)
+    pillow.rotation_euler = (-0.33, -0.10, 0.09)
+
+
 def sofa(item, modular):
     w, d = item["width"], item["depth"]
     fabric = mat("Moss wool" if modular else "Oat linen", item["color"], 0.92)
@@ -203,6 +288,10 @@ def sofa(item, modular):
             3,
         )
         back.rotation_euler.x = -0.13 if modular else -0.17
+    if modular:
+        lumbar_pillow(w)
+    else:
+        seat_throw(w, d)
 
 
 def oak_table(item):
@@ -340,26 +429,34 @@ def olive(item):
         start = Vector((0.012, 0, 0.57 + index * 0.052))
         end = Vector(tip)
         rod("Olive branch", start, end, 0.011, 0.0038, bark, 8)
-        for j in range(9):
-            anchor = start.lerp(end, 0.26 + j * 0.081)
-            heading = index * 2.33 + j * 2.4
-            direction = Vector(
-                (cos(heading), sin(heading), rng.uniform(-0.35, 0.68))
-            ).normalized()
-            blade = rng.uniform(0.07, 0.128)
-            side = Vector((-direction.y, direction.x, 0.19)).normalized() * rng.uniform(
-                0.014, 0.022
+        for twig in range(8):
+            root = start.lerp(end, 0.18 + twig * 0.11)
+            angle = index * 2.33 + twig * 2.40
+            tip = root + Vector(
+                (0.10 * cos(angle), 0.10 * sin(angle), rng.uniform(0.065, 0.105))
             )
-            mid = anchor + direction * blade * 0.48
-            batches[(index + j) % 2].extend(
-                [
-                    anchor,
-                    mid + side,
-                    anchor + direction * blade,
-                    mid - side,
-                    mid + Vector((0, 0, 0.009)),
-                ]
-            )
+            rod("Olive shoot", root, tip, 0.0045, 0.0014, bark, 6)
+            for pair in range(4):
+                anchor = root.lerp(tip, 0.25 + pair * 0.24)
+                for handedness in (-1, 1):
+                    heading = angle + handedness * (0.85 + pair * 0.16)
+                    direction = Vector(
+                        (cos(heading), sin(heading), rng.uniform(-0.42, 0.60))
+                    ).normalized()
+                    blade = rng.uniform(0.073, 0.115)
+                    side = Vector(
+                        (-direction.y, direction.x, 0.15)
+                    ).normalized() * rng.uniform(0.012, 0.017)
+                    mid = anchor + direction * blade * 0.48
+                    batches[(index + twig + pair) % 2].extend(
+                        [
+                            anchor,
+                            mid - side,
+                            anchor + direction * blade,
+                            mid + side,
+                            mid + Vector((0, 0, 0.006)),
+                        ]
+                    )
     for points, leaf_mat in zip(batches, leaves):
         faces = [(i, i + 1, i + 4) for i in range(0, len(points), 5)]
         faces += [(i + 1, i + 2, i + 4) for i in range(0, len(points), 5)]
@@ -418,23 +515,45 @@ def arc(item):
     tube = mesh("Continuous bronze arc", verts, faces, frame)
     for face in tube.data.polygons:
         face.use_smooth = True
+    shade_y = -0.244
+    panels = 64
+    profile = [(1.245, 0.153), (1.25, 0.159), (1.428, 0.104), (1.435, 0.100)]
+    verts = []
+    for z, radius in profile:
+        for i in range(panels):
+            r = radius * (0.944 if i % 2 else 1)
+            angle = i * 2 * pi / panels
+            verts.append((r * cos(angle), shade_y + r * sin(angle), z))
+    faces = [
+        (
+            j * panels + i,
+            j * panels + (i + 1) % panels,
+            (j + 1) * panels + (i + 1) % panels,
+            (j + 1) * panels + i,
+        )
+        for j in range(len(profile) - 1)
+        for i in range(panels)
+    ]
+    pleats = mesh("Pleated linen shade", verts, faces, fabric)
+    pleats.modifiers.new("Shade lining", "SOLIDIFY").thickness = 0.0012
     ring(
-        "Soft tapered lampshade",
-        (0, -0.244, 0),
-        [
-            (1.243, 0.154),
-            (1.252, 0.16),
-            (1.422, 0.107),
-            (1.435, 0.102),
-            (1.431, 0.094),
-            (1.257, 0.15),
-            (1.243, 0.154),
-        ],
-        fabric,
-        32,
-        False,
+        "Socket cap",
+        (0, shade_y, 0),
+        [(1.423, 0.020), (1.439, 0.020), (1.447, 0.014), (1.489, 0.014)],
+        frame,
+        20,
     )
-    ring("Diffuser", (0, -0.244, 0), [(1.252, 0.147), (1.259, 0.148)], inner, 32)
+    for i in range(3):
+        angle = i * 2 * pi / 3
+        rod(
+            "Shade spoke",
+            (0, shade_y, 1.437),
+            (0.099 * cos(angle), shade_y + 0.099 * sin(angle), 1.43),
+            0.003,
+            0.0025,
+            frame,
+        )
+    ring("Diffuser", (0, shade_y, 0), [(1.251, 0.148), (1.257, 0.15)], inner, 48)
 
 
 def clear():
@@ -467,6 +586,7 @@ def finish_model(item, height):
         filepath=str(output / f"{item['id']}.glb"),
         export_format="GLB",
         use_selection=True,
+        use_active_scene=True,
         export_yup=True,
         export_cameras=False,
         export_lights=False,
@@ -490,7 +610,7 @@ def area(name, position, energy, size, color, target):
     aim(obj, target)
 
 
-def render_thumb(item, height):
+def render_thumb(item, height, model):
     extent = max(item["width"], item["depth"], height)
     focus = (0, 0, height * 0.5)
     camera = bpy.data.objects.new(
@@ -500,7 +620,17 @@ def render_thumb(item, height):
     camera.location = (extent * 2.3, -extent * 3.9, height * 0.5 + extent * 2.25)
     aim(camera, focus)
     camera.data.type = "ORTHO"
-    camera.data.ortho_scale = extent * 1.34
+    # Keep the same margin around a tall lamp, a low sofa and a deep armchair.
+    rotation = camera.rotation_euler.to_quaternion()
+    to_camera = rotation.inverted()
+    camera_space = [
+        to_camera @ (model.matrix_world @ v.co - Vector(focus))
+        for v in model.data.vertices
+    ]
+    x_min, x_max = min(p.x for p in camera_space), max(p.x for p in camera_space)
+    y_min, y_max = min(p.y for p in camera_space), max(p.y for p in camera_space)
+    camera.location += rotation @ Vector(((x_min + x_max) / 2, (y_min + y_max) / 2, 0))
+    camera.data.ortho_scale = max(x_max - x_min, y_max - y_min) / 0.83
     scene.camera = camera
     area(
         "Key",
@@ -1176,8 +1306,8 @@ def generate(catalog, output_dir, ids):
             item = items[item_id]
             build, height = builders[item_id]
             build(item)
-            finish_model(item, height)
-            render_thumb(item, height)
+            model = finish_model(item, height)
+            render_thumb(item, height, model)
             clear()
     finally:
         clear()

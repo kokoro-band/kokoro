@@ -54,16 +54,86 @@ it("publishes the complete furniture collection", () => {
   )
 })
 
+it.each([
+  ["sofa-cloud", "Clay cotton throw"],
+  ["sofa-moss", "Oat boucle pillow"],
+])("shows a second textile on %s above the seat", async (id, fabric) => {
+  const bytes = readFileSync(
+    new URL(`../../../public/models/${id}.glb`, import.meta.url)
+  )
+  const { scene } = await new GLTFLoader().parseAsync(
+    Uint8Array.from(bytes).buffer,
+    ""
+  )
+  const textile = new THREE.Box3()
+  scene.traverse((object) => {
+    if (object instanceof THREE.Mesh && object.material.name === fabric) {
+      textile.expandByObject(object)
+    }
+  })
+  const size = textile.getSize(new THREE.Vector3())
+  expect(size.x).toBeGreaterThan(0.25)
+  expect(size.y).toBeGreaterThan(0.14)
+  expect(size.z).toBeGreaterThan(0.08)
+  expect(textile.max.y).toBeGreaterThan(0.4)
+})
+
+it("shows the olive canopy from above instead of mostly exposed pot and branches", async () => {
+  const bytes = readFileSync(
+    new URL("../../../public/models/plant-olive.glb", import.meta.url)
+  )
+  const { scene } = await new GLTFLoader().parseAsync(
+    Uint8Array.from(bytes).buffer,
+    ""
+  )
+  let foliageSamples = 0
+  for (let ix = 0; ix < 10; ix++) {
+    for (let iz = 0; iz < 10; iz++) {
+      const ray = new THREE.Raycaster(
+        new THREE.Vector3((ix - 4.5) * 0.05, 1.3, (iz - 4.5) * 0.05),
+        new THREE.Vector3(0, -1, 0)
+      )
+      const [hit] = ray.intersectObject(scene)
+      if (
+        hit &&
+        hit.point.y > 0.5 &&
+        /leaf/i.test(
+          (hit.object as THREE.Mesh<THREE.BufferGeometry, THREE.Material>)
+            .material.name
+        )
+      )
+        foliageSamples++
+    }
+  }
+  expect(foliageSamples).toBeGreaterThanOrEqual(50)
+})
+
+it("connects the lamp shade to the end of the arc", async () => {
+  const bytes = readFileSync(
+    new URL("../../../public/models/lamp-arc.glb", import.meta.url)
+  )
+  const { scene } = await new GLTFLoader().parseAsync(
+    Uint8Array.from(bytes).buffer,
+    ""
+  )
+  const ray = new THREE.Raycaster(
+    new THREE.Vector3(0.4, 1.56, 0.134),
+    new THREE.Vector3(-1, 0, 0)
+  )
+  expect(ray.intersectObject(scene).length).toBeGreaterThan(0)
+})
+
 it.each(catalog)(
   "publishes a normalized $id model and matching thumbnail",
   async (item) => {
     const model = readFileSync(
       new URL(`../../../public${item.modelUrl}`, import.meta.url)
     )
-    const { scene } = await new GLTFLoader().parseAsync(
+    const { scene, scenes } = await new GLTFLoader().parseAsync(
       Uint8Array.from(model).buffer,
       ""
     )
+    expect(scenes).toHaveLength(1)
     const bounds = new THREE.Box3().setFromObject(scene)
     const size = bounds.getSize(new THREE.Vector3())
     const center = bounds.getCenter(new THREE.Vector3())

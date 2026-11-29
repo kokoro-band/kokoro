@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 import { ArrangeView } from "./ArrangeView"
 import { useStudioController } from "../hooks/useStudioController"
 import { catalog, sampleProject } from "../data"
-import { roomForFurniture } from "../house-navigation"
+import { roomArea, roomForFurniture } from "../house-navigation"
 import { placementIssues } from "../placement-issues"
 import type { Project } from "../types"
 
@@ -102,6 +102,28 @@ async function setup() {
 }
 
 describe("catalogue and furniture list in the whole-house view", () => {
+  it("compares rooms by floor area and enters the room shown in each preview", async () => {
+    const ui = await setup()
+    const sorted = sampleProject
+      .room!.rooms.map((room, index) => ({ room, index, area: roomArea(room) }))
+      .sort((a, b) => b.area - a.area)
+    const choices = [
+      ...ui
+        .navigator()
+        .querySelectorAll<HTMLButtonElement>(".room-list button"),
+    ]
+    expect(choices).toHaveLength(sorted.length)
+    for (const [i, choice] of choices.entries()) {
+      const { room, area } = sorted[i]
+      expect(choice.textContent).toContain(room.name)
+      expect(choice.textContent).toContain(`${area.toFixed(1)} m²`)
+      expect(choice.querySelector("polygon")?.getAttribute("points")).toBe(
+        room.polygon.join(" ")
+      )
+    }
+    await act(async () => choices[0].click())
+    expect(ui.roomIndex()).toBe(sorted[0].index)
+  })
   it("still starts on the room list and enters a room from it", async () => {
     const ui = await setup()
     expect(ui.navigator().textContent).toContain("꾸밀 방을 고르세요")

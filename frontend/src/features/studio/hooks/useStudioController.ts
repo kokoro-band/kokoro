@@ -826,8 +826,8 @@ export function useStudioController() {
     position?: [number, number],
     focus?: RoomLabel | null
   ) {
-    if (isConfirmationPending(commandReviewRef.current)) return
-    if (conflictRef.current?.status === "applying") return
+    if (isConfirmationPending(commandReviewRef.current)) return false
+    if (conflictRef.current?.status === "applying") return false
     const step = project.furniture.length
     const x = position
       ? round(position[0])
@@ -851,11 +851,12 @@ export function useStudioController() {
           : "이 가구를 벽과 겹치지 않게 놓을 공간이 없어요.",
         "critical"
       )
-      return
+      return false
     }
     commitFurniture([...projectRef.current.furniture, placed])
     setSelectedId(item.id)
     setNotice(`${withObjectParticle(item.name)} 놓았어요.`)
+    return true
   }
 
   function undo() {

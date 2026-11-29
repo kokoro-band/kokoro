@@ -17,6 +17,7 @@ import {
   type DoorState,
 } from "./room-geometry"
 import { fitPlanCamera, planFurnitureSymbol } from "./plan-view"
+import { overviewDistance } from "./overview-camera"
 import { viewForward } from "./keyboard-nudge"
 import type { Furniture, Point2, RoomLabel, RoomModel, ViewMode } from "./types"
 import { mountVrEntry } from "./vr-entry"
@@ -42,10 +43,10 @@ const sceneColors = {
 } as const
 
 const studioColors = {
-  background: "#EAE3D8",
-  ambientSky: "#FFF8EA",
-  ambientGround: "#C9BAAB",
-  sunlight: "#FFF2DD",
+  background: "#ECF0F1",
+  ambientSky: "#FFFCF5",
+  ambientGround: "#CFCCC6",
+  sunlight: "#FFF5E9",
 } as const
 
 type SceneRuntime = {
@@ -247,17 +248,8 @@ export function RoomScene({
       )
       const centerX = focusCenter ? focusCenter[0] - bounds.width / 2 : 0
       const centerZ = focusCenter ? focusCenter[1] - bounds.depth / 2 : 0
-      const wideOverview =
-        overview &&
-        host.clientWidth >= 880 &&
-        host.clientWidth >= host.clientHeight
-      const viewportFit = wideOverview
-        ? 0.85
-        : host.clientWidth <= 480
-          ? 1.18
-          : host.clientWidth <= 820
-            ? 1.08
-            : 1
+      const viewportFit =
+        host.clientWidth <= 480 ? 1.18 : host.clientWidth <= 820 ? 1.08 : 1
 
       const scene = new THREE.Scene()
       const camera =
@@ -666,6 +658,7 @@ export function RoomScene({
         })
       }
 
+      let fittedPosition: THREE.Vector3 | undefined
       const observer = new ResizeObserver(function resizeRoomRenderer() {
         const width = host.clientWidth
         const height = host.clientHeight
@@ -675,6 +668,37 @@ export function RoomScene({
           fitPlanCamera(camera, focusWidth, focusDepth, aspect)
         else {
           camera.aspect = aspect
+          // Keep fitting on rotation until the user pans, orbits or zooms the view.
+          if (
+            overview &&
+            room &&
+            width &&
+            height &&
+            (!fittedPosition ||
+              camera.position.distanceToSquared(fittedPosition) < 1e-8)
+          ) {
+            const offset = camera.position.clone().sub(controls.target)
+            const distance = overviewDistance(
+              camera,
+              controls.target,
+              room.outline,
+              bounds,
+              room.wallHeight
+            )
+            controls.maxDistance = Math.max(
+              controls.maxDistance,
+              distance * 1.5
+            )
+            camera.far = Math.max(
+              camera.far,
+              distance + Math.hypot(bounds.width, bounds.depth, room.wallHeight)
+            )
+            camera.position
+              .copy(controls.target)
+              .add(offset.setLength(distance))
+            controls.update()
+            fittedPosition = camera.position.clone()
+          }
           camera.updateProjectionMatrix()
         }
       })

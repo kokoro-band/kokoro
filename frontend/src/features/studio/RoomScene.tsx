@@ -2,12 +2,16 @@ import { useEffect, useRef, type RefObject } from "react"
 import * as THREE from "three"
 import { OrbitControls } from "three/addons/controls/OrbitControls.js"
 
-import { catalog } from "./data"
 import { bindCatalogDrop } from "./scene-catalog-drop"
 import type { CatalogPlacement } from "./catalog-drag"
+import {
+  makeFurnitureModel,
+  placeFurnitureModel,
+  disposeGroup,
+} from "./scene-models"
+import type { ReadCamera } from "./render-shots/types"
 import { roomAtPoint, roomCenter } from "./house-navigation"
 import { upgradeFurnitureModel } from "./furniture-models"
-import { makeFallbackModel } from "./furniture-fallback"
 import {
   animateDoors,
   setManualDoorStates,
@@ -18,7 +22,7 @@ import {
   roomSpawnPoint,
   type DoorState,
 } from "./room-geometry"
-import { fitPlanCamera, planFurnitureSymbol } from "./plan-view"
+import { fitPlanCamera } from "./plan-view"
 import { overviewDistance } from "./overview-camera"
 import { mountPlanDimensions } from "./plan-dimensions"
 import { viewForward } from "./keyboard-nudge"
@@ -75,6 +79,8 @@ type Props = {
   catalogPlacement?: CatalogPlacement
   showDimensions?: boolean
   onCameraTools?: (tools: ViewportCameraTools | null) => void
+  paused?: boolean
+  cameraRef?: RefObject<ReadCamera | null>
   furniture: Furniture[]
   selectedId: string | null
   mode: ViewMode
@@ -113,52 +119,9 @@ function setDoorHighlight(
   for (const [doorId, helper] of highlights) helper.visible = doorId === id
 }
 
-function makeFurnitureModel(item: Furniture, bounds: Bounds, mode: ViewMode) {
-  const group = new THREE.Group()
-  const catalogItem = catalog.find((entry) => entry.id === item.catalogId)
-  const fallback =
-    mode === "2d"
-      ? planFurnitureSymbol(item, catalogItem)
-      : makeFallbackModel(item, catalogItem)
-  if (catalogItem) {
-    const box = new THREE.Box3().setFromObject(fallback)
-    const center = box.getCenter(new THREE.Vector3())
-    fallback.position.set(-center.x, 0, -center.z)
-  }
-  group.add(fallback)
-  group.userData.furnitureId = item.id
-  placeFurnitureModel(group, item, bounds)
-  return { group, catalogItem }
-}
-
-function placeFurnitureModel(
-  group: THREE.Group,
-  item: Furniture,
-  bounds: Bounds
-) {
-  group.position.set(item.x - bounds.width / 2, 0, item.z - bounds.depth / 2)
-  // Stored positive angles use the same X/Z axes as the placement validator.
-  group.rotation.y = -THREE.MathUtils.degToRad(item.rotation)
-}
-
-function disposeGroup(group: THREE.Group) {
-  group.traverse((object) => {
-    if (object.userData.sharedAsset) return
-    if (object instanceof THREE.Sprite) {
-      object.material.map?.dispose()
-      object.material.dispose()
-    }
-    if (object instanceof THREE.Mesh || object instanceof THREE.Line) {
-      object.geometry.dispose()
-      const materials = Array.isArray(object.material)
-        ? object.material
-        : [object.material]
-      materials.forEach((material) => material.dispose())
-    }
-  })
-}
-
 export function RoomScene({
+  paused = false,
+  cameraRef,
   furniture,
   selectedId,
   mode,
@@ -185,6 +148,13 @@ export function RoomScene({
   showDimensions = true,
   onCameraTools,
 }: Props) {
+  const pausedRef = useRef(paused)
+  useEffect(
+    function pauseEditorBehindRenderStudio() {
+      pausedRef.current = paused
+    },
+    [paused]
+  )
   const hostRef = useRef<HTMLDivElement>(null)
   const runtimeRef = useRef<SceneRuntime | null>(null)
   const dimensionsVisibleRef = useRef(showDimensions)
@@ -748,6 +718,18 @@ export function RoomScene({
         controls.update()
       }
       let fittedPosition: THREE.Vector3 | undefined
+      if (
+        cameraRef &&
+        mode === "3d" &&
+        camera instanceof THREE.PerspectiveCamera
+      ) {
+        cameraRef.current = () => ({
+          position: camera.position.toArray(),
+          quaternion: camera.quaternion.toArray(),
+          fov: camera.fov,
+          doorAngles: new Map(doors.map((door) => [door.id, door.angle])),
+        })
+      }
       const observer = new ResizeObserver(function resizeRoomRenderer() {
         const width = host.clientWidth
         const height = host.clientHeight
@@ -805,6 +787,7 @@ export function RoomScene({
       const doorClock = new THREE.Clock()
       const headPosition = new THREE.Vector3()
       renderer.setAnimationLoop(function renderRoomFrame() {
+        if (pausedRef.current && !renderer.xr.isPresenting) return
         const deltaSeconds = Math.min(doorClock.getDelta(), 0.1)
         if (renderer.xr.isPresenting) {
           locomotion?.update()
@@ -827,6 +810,7 @@ export function RoomScene({
         doorAnglesRef.current = new Map(
           doors.map((door) => [door.id, door.angle])
         )
+        if (cameraRef) cameraRef.current = null
         observer.disconnect()
         renderer.setAnimationLoop(null)
         interaction?.dispose()
@@ -853,6 +837,7 @@ export function RoomScene({
       }
     },
     [
+      cameraRef,
       mode,
       room,
       projectWidth,

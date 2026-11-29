@@ -79,6 +79,8 @@ export interface HelpBubbleAnchorProps extends Omit<SeedHelpBubble.RootProps, "c
 
   contentProps?: SeedHelpBubble.ContentProps;
 
+  positionerProps?: Pick<SeedHelpBubble.PositionerProps, "role" | "aria-hidden">;
+
   zIndexOffset?: number;
 }
 
@@ -89,6 +91,7 @@ export const HelpBubbleAnchor = forwardRef<HTMLDivElement, HelpBubbleAnchorProps
       title,
       description,
       contentProps,
+      positionerProps,
       zIndexOffset,
       children,
       ...otherProps
@@ -101,6 +104,7 @@ export const HelpBubbleAnchor = forwardRef<HTMLDivElement, HelpBubbleAnchorProps
           {children}
         </SeedHelpBubble.Anchor>
         <SeedHelpBubble.Positioner
+          {...positionerProps}
           style={{ "--z-index-offset": zIndexOffset } as React.CSSProperties}
         >
           <SeedHelpBubble.Content {...contentProps}>

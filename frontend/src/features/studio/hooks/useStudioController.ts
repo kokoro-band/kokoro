@@ -1,3 +1,4 @@
+import { finishSelection, type Surface } from "../room-finishes"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { ApiError } from "@/lib/http-client"
@@ -197,8 +198,9 @@ export function useStudioController() {
     "chat" | "save" | "upload" | "create" | null
   >(null)
   const [uploadAttempt, setUploadAttempt] = useState<UploadAttempt | null>(null)
-  const [past, setPast] = useState<Furniture[][]>([])
-  const [future, setFuture] = useState<Furniture[][]>([])
+  type Edit = Furniture[] | { room: RoomModel }
+  const [past, setPast] = useState<Edit[]>([])
+  const [future, setFuture] = useState<Edit[]>([])
   const [dirty, setDirty] = useState(false)
   const [editorEpoch, setEditorEpoch] = useState(0)
   const [saving, setSaving] = useState(false)
@@ -807,26 +809,60 @@ export function useStudioController() {
     return true
   }
 
+  function replayEdit(edit: Edit) {
+    const current = projectRef.current
+    if (Array.isArray(edit)) {
+      setDraft({ ...current, furniture: edit })
+      void persistLayout(edit)
+      return current.furniture
+    }
+    if (!current.room) return
+    void applyRoom(edit.room, true)
+    return { room: current.room }
+  }
+
   function undo() {
-    if (isConfirmationPending(commandReviewRef.current)) return
-    if (conflictRef.current?.status === "applying") return
+    if (
+      isConfirmationPending(commandReviewRef.current) ||
+      conflictRef.current?.status === "applying"
+    )
+      return
     const previous = past.at(-1)
     if (!previous) return
-    setFuture((history) => [project.furniture, ...history])
+    const inverse = replayEdit(previous)
+    if (!inverse) return
+    setFuture((history) => [inverse, ...history])
     setPast((history) => history.slice(0, -1))
-    setDraft({ ...projectRef.current, furniture: previous })
-    void persistLayout(previous)
   }
 
   function redo() {
-    if (isConfirmationPending(commandReviewRef.current)) return
-    if (conflictRef.current?.status === "applying") return
+    if (
+      isConfirmationPending(commandReviewRef.current) ||
+      conflictRef.current?.status === "applying"
+    )
+      return
     const next = future[0]
     if (!next) return
-    setPast((history) => [...history, project.furniture])
+    const inverse = replayEdit(next)
+    if (!inverse) return
+    setPast((history) => [...history, inverse])
     setFuture((history) => history.slice(1))
-    setDraft({ ...projectRef.current, furniture: next })
-    void persistLayout(next)
+  }
+
+  function setFinish(index: number | null, surface: Surface, id: string) {
+    const current = projectRef.current.room
+    if (
+      !current ||
+      isConfirmationPending(commandReviewRef.current) ||
+      conflictRef.current ||
+      recoveryOperationRef.current
+    )
+      return
+    const next = finishSelection(current, index, surface, id)
+    if (next === current) return
+    setPast((history) => [...history.slice(-29), { room: current }])
+    setFuture([])
+    return applyRoom(next, true)
   }
 
   async function handleSave() {
@@ -838,6 +874,13 @@ export function useStudioController() {
     const queue = currentQueue()
     setBusy("save")
     try {
+      const pendingRoom = pendingRoomRef.current
+      if (
+        pendingRoom &&
+        pendingRoom === projectRef.current.room &&
+        !(await applyRoom(pendingRoom, true))
+      )
+        return
       if (pendingLocalProjectRef.current === queue) {
         if (!(await persistLocalProject(projectRef.current))) return
       } else {
@@ -1385,7 +1428,7 @@ export function useStudioController() {
     setNotice("예제 집을 열었어요.")
   }
 
-  async function applyRoom(room: RoomModel) {
+  async function applyRoom(room: RoomModel, finishEdit = false) {
     if (isConfirmationPending(commandReviewRef.current)) return false
     if (conflictRef.current || recoveryOperationRef.current) {
       if (conflictRef.current?.status !== "applying")
@@ -1395,6 +1438,7 @@ export function useStudioController() {
       return false
     }
     pendingRoomRef.current = room
+    if (finishEdit) setDraft({ ...projectRef.current, room })
     setNotice("")
     const queue = currentQueue()
     try {
@@ -1405,7 +1449,7 @@ export function useStudioController() {
           { project: saved, room }
         )
         markLocalProjectStored(queue)
-        if (isCurrent(queue)) {
+        if (isCurrent(queue) && pendingRoomRef.current === room) {
           setDraft({
             ...projectRef.current,
             room: updated.room,
@@ -1415,14 +1459,30 @@ export function useStudioController() {
         return { project: updated, result: updated }
       })
       if (!isCurrent(queue)) return false
+      if (pendingRoomRef.current !== room) return true
       pendingRoomRef.current = null
+      if (!finishEdit) {
+        setPast((history) => history.filter(Array.isArray))
+        setFuture((history) => history.filter(Array.isArray))
+      }
       syncSaveState()
-      setNotice("구조를 저장했어요.", "positive")
+      setNotice(
+        finishEdit ? "마감재를 저장했어요." : "구조를 저장했어요.",
+        "positive"
+      )
       return true
     } catch (error) {
       if (!isCurrent(queue)) return false
       if (saveFailureKind(error) === "conflict") {
         reportConflict(error)
+        return false
+      }
+      if (finishEdit && pendingRoomRef.current === room) {
+        syncSaveState()
+        setNotice(
+          "마감재를 저장하지 못했어요. 저장 버튼을 눌러 다시 시도해 주세요.",
+          "critical"
+        )
         return false
       }
       setNotice(
@@ -1640,6 +1700,7 @@ export function useStudioController() {
     restoreSavedProject: restoreSaved,
     setLeftTab,
     setCategory,
+    setFinish,
     addFurniture,
     retryUpload,
     setMode,

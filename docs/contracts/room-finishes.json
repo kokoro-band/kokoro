@@ -1,0 +1,12 @@
+{
+  "floorFinish": {
+    "oak": { "name": "내추럴 오크", "color": "#dac8aa", "price": 32000 },
+    "walnut": { "name": "월넛 마루", "color": "#956a4d", "price": 41000 },
+    "stone": { "name": "샌드 타일", "color": "#c5bfaf", "price": 37000 }
+  },
+  "wallFinish": {
+    "linen": { "name": "리넨 화이트", "color": "#efe5d6", "price": 9000 },
+    "sage": { "name": "세이지 페인트", "color": "#91a68d", "price": 14000 },
+    "clay": { "name": "클레이 베이지", "color": "#bf9584", "price": 12000 }
+  }
+}

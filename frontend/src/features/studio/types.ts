@@ -53,7 +53,12 @@ export type Opening = {
   top: number
 }
 
-export type RoomLabel = {
+export type RoomFinishes = {
+  floorFinish?: string
+  wallFinish?: string
+}
+
+export type RoomLabel = RoomFinishes & {
   name: string
   polygon: Point2[]
 }

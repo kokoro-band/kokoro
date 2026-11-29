@@ -352,6 +352,7 @@ export function ArrangeView({
       onRoomChange={changeRoom}
       onTabChange={studio.setLeftTab}
       onCategoryChange={studio.setCategory}
+      onSetFinish={studio.setFinish}
       onAddFurniture={addFurniture}
       onSelectFurniture={selectFurniture}
       issues={issues}

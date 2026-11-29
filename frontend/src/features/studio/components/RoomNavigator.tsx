@@ -1,3 +1,5 @@
+import { FinishPalette } from "./RoomFinishes"
+import type { Surface } from "../room-finishes"
 import { useState } from "react"
 import { IconChevronLeftLine } from "@karrotmarket/react-monochrome-icon"
 import { ActionButton, Icon } from "@seed-design/react"
@@ -36,6 +38,7 @@ export function RoomNavigator({
   onRoomChange,
   onTabChange,
   onCategoryChange,
+  onSetFinish,
   onAddFurniture,
   onSelectFurniture,
   issues,
@@ -48,12 +51,14 @@ export function RoomNavigator({
   selectedId: string | null
   onRoomChange: (index: number | null) => void
   onTabChange: (tab: "furniture" | "placed") => void
+  onSetFinish?: (index: number | null, surface: Surface, id: string) => void
   onCategoryChange: (category: Category) => void
   onAddFurniture: (catalogId: string) => void
   onSelectFurniture: (id: string) => void
   issues: PlacementIssue[]
   onSelectIssue: (id: string) => void
 }) {
+  const [finishesOpen, setFinishesOpen] = useState(false)
   const [query, setQuery] = useState("")
   const [sort, setSort] = useState<CatalogSort>("default")
   // 집 전체에서는 방 목록이 먼저 보이고, 방에 들어가지 않고도 가구를 놓거나 고릅니다.
@@ -120,20 +125,32 @@ export function RoomNavigator({
       )}
       <TabsRoot
         className="panel-tabs"
-        value={activeTab}
-        onValueChange={(value) => changeTab(value as typeof houseTab)}
+        value={finishesOpen ? "finishes" : activeTab}
+        onValueChange={(value) => {
+          setFinishesOpen(value === "finishes")
+          if (value !== "finishes") changeTab(value as typeof houseTab)
+        }}
         triggerLayout="fill"
         size="small"
       >
         <TabsList aria-label={room ? "가구 보기" : "방과 가구 보기"}>
           {!room && <TabsTrigger value="rooms">방 {rooms.length}</TabsTrigger>}
           <TabsTrigger value="furniture">가구 추가</TabsTrigger>
+          {onSetFinish && rooms.length > 0 && (
+            <TabsTrigger value="finishes">마감재</TabsTrigger>
+          )}
           <TabsTrigger value="placed">
             배치한 가구 {roomFurniture.length}
           </TabsTrigger>
         </TabsList>
       </TabsRoot>
-      {activeTab === "rooms" ? (
+      {finishesOpen && project.room && onSetFinish ? (
+        <FinishPalette
+          model={project.room}
+          index={room ? roomIndex : null}
+          onSelect={onSetFinish}
+        />
+      ) : activeTab === "rooms" ? (
         <div className="panel-body">
           {issueList}
           <Type variant="description" as="p" className="panel-intro">

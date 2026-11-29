@@ -139,6 +139,25 @@ class FurnitureCommandTest {
     }
 
     @Test
+    void lockedFurnitureStaysPutInCommandsAndClearOnlyRemovesUnlockedItems() throws Exception {
+        String id = createProject();
+        putTwoChairs(id);
+        jdbc.update("UPDATE furniture_items SET locked=true, variant_id='original-wood' WHERE project_id=? AND id='chair-a'", id);
+        mockMvc.perform(post("/api/projects/{id}/layout/commands", id).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\":\"의자를 90도 회전해줘\",\"furnitureId\":\"chair-a\"}"))
+                .andExpect(status().isBadRequest());
+        String response = mockMvc.perform(post("/api/projects/{id}/layout/commands", id).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\":\"가구를 모두 비워줘\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String proposal = response.split("\"proposalId\":\"")[1].split("\"")[0];
+        mockMvc.perform(post("/api/projects/{id}/layout/commands/confirm", id)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"proposalId\":\"" + proposal + "\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.project.furniture.length()").value(1))
+                .andExpect(jsonPath("$.project.furniture[0].locked").value(true))
+                .andExpect(jsonPath("$.project.furniture[0].variantId").value("original-wood"));
+    }
+
+    @Test
     void expiredProposalIsRejected() throws Exception {
         String id = createProject();
         putTwoChairs(id);

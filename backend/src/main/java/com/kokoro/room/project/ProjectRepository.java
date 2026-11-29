@@ -26,7 +26,9 @@ public interface ProjectRepository {
 
     void insert(RenovationProject project);
 
-    void replace(RenovationProject project);
+    void replaceLayout(RenovationProject project);
+
+    void replaceRoom(RenovationProject project);
 
     void rename(String id, String name, Instant updatedAt);
 

@@ -79,25 +79,6 @@ public class ProjectService {
         this.floorPlanFileCleanup = floorPlanFileCleanup;
         this.furnitureRegistry = furnitureRegistry;
         this.relativePlacementPlanner = relativePlacementPlanner;
-        if (projectRepository.findById("living-room-01").isEmpty()) {
-            RenovationProject sample = new RenovationProject(
-                    "living-room-01",
-                    currentUser.id(),
-                    "성수동 거실",
-                    "거실",
-                    new Dimensions(5.8, 4.2, 2.4),
-                    null,
-                    new FloorPlan("sample-floor-plan.pdf", 842_000, ConversionStatus.READY, 100, Instant.now(), null, null, null, null, false),
-                    new ArrayList<>(List.of(
-                            furniture("sofa-01", "sofa-cloud", "클라우드 소파", "소파", 1.6, 2.9, 0, "#D8C8B8"),
-                            furniture("table-01", "table-oak", "오크 테이블", "테이블", 3.2, 2.2, 0, "#B98958"),
-                            furniture("chair-01", "chair-shell", "셸 체어", "의자", 4.2, 1.3, 25, "#4A665A"),
-                            furniture("plant-01", "plant-olive", "올리브 화분", "장식", 4.9, 3.2, 0, "#69805E")
-                    )),
-                    Instant.now(), 0
-            );
-            projectRepository.insert(sample);
-        }
     }
 
     public List<RenovationProject> findAll() {

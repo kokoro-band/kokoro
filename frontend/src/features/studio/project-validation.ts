@@ -118,7 +118,7 @@ function polygon(
   check(Math.abs(area) > 1e-8)
   return points
 }
-function room(value: unknown): RoomModel {
+export function parseRoomModel(value: unknown): RoomModel {
   const source = record(value)
   check(source.version === 2 && source.unit === "m")
   const rawBounds = record(source.bounds)
@@ -284,7 +284,7 @@ export function parseStoredProject(value: unknown): Project {
       depth: number(dimensions.depth, 0.5, 200),
       height: number(dimensions.height, 0.5, 20),
     },
-    ...(project.room != null ? { room: room(project.room) } : {}),
+    ...(project.room != null ? { room: parseRoomModel(project.room) } : {}),
     furniture,
     floorPlan: {
       fileName: text(plan.fileName, 255, true),

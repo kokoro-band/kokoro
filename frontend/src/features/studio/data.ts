@@ -1,3 +1,4 @@
+import starter from "../../../../docs/contracts/starter-home.json"
 import { sampleRoom } from "./sample-room"
 import { customFurnitureId, type Furniture, type Project } from "./types"
 import { parseFurnitureCatalog } from "./furniture-catalog"
@@ -28,9 +29,9 @@ function sampleFurniture(
 }
 
 export const sampleProject: Project = {
-  id: "living-room-01",
-  name: "성수동 단독주택",
-  roomType: "주택",
+  id: starter.id,
+  name: starter.name,
+  roomType: starter.roomType,
   dimensions: {
     width: sampleRoom.bounds.width,
     depth: sampleRoom.bounds.depth,
@@ -44,18 +45,9 @@ export const sampleProject: Project = {
     progress: 100,
     uploadedAt: new Date().toISOString(),
   },
-  furniture: [
-    sampleFurniture("sofa-01", "sofa-cloud", 4.5, 5.6),
-    sampleFurniture("table-01", "table-oak", 4.8, 4.2),
-    sampleFurniture("chair-01", "chair-shell", 4.5, 3.0, 25),
-    sampleFurniture("plant-01", "plant-olive", 6.0, 5.9),
-    sampleFurniture("bed-01", "bed-linen", 1.18, 4.22),
-    sampleFurniture("dining-01", "table-dining", 4.86, 0.92),
-    sampleFurniture("bench-01", "chair-bench", 4.86, 1.7),
-    sampleFurniture("shelf-01", "storage-open", 9.12, 0.32),
-    sampleFurniture("vanity-01", "storage-vanity", 7.56, 0.74, 90),
-    sampleFurniture("linen-01", "storage-linen", 1.84, 1.3, 180),
-  ],
+  furniture: starter.furniture.map(({ id, catalogId, x, z, rotation }) =>
+    sampleFurniture(id, catalogId, x, z, rotation)
+  ),
   updatedAt: new Date().toISOString(),
 }
 

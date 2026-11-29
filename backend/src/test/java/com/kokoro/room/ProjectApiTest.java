@@ -1,5 +1,6 @@
 package com.kokoro.room;
 
+import com.kokoro.room.project.StarterHomeInitializer;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -7,9 +8,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -38,7 +41,50 @@ class ProjectApiTest {
 
         mockMvc.perform(get("/api/projects/living-room-01"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.name").value("성수동 거실"));
+                .andExpect(jsonPath("$.name").value("성수동 단독주택"))
+                .andExpect(jsonPath("$.room.rooms", hasSize(10)))
+                .andExpect(jsonPath("$.furniture", hasSize(10)))
+                .andExpect(jsonPath("$.room.rooms[?(@.name == '화장실')].floorFinish").value(contains("stone")))
+                .andExpect(jsonPath("$.room.rooms[?(@.name == '현관')].floorFinish").value(contains("stone")))
+                .andExpect(jsonPath("$.furniture[?(@.catalogId == 'bed-linen')].x").value(contains(1.18)));
+    }
+
+    @Test
+    @Transactional
+    void savesChangesToTheFurnishedExampleAndCanReopenIt() throws Exception {
+        var loaded = mockMvc.perform(get("/api/projects/living-room-01"))
+                .andExpect(status().isOk()).andReturn();
+        var project = mapper.readTree(loaded.getResponse().getContentAsByteArray());
+        var room = project.path("room");
+        for (var label : room.path("rooms")) {
+            if ("현관".equals(label.path("name").asString())) {
+                ((tools.jackson.databind.node.ObjectNode) label).put("floorFinish", "walnut");
+            }
+        }
+        var update = mapper.createObjectNode();
+        update.set("room", room);
+        update.put("expectedRevision", project.path("revision").longValue());
+        mockMvc.perform(put("/api/projects/living-room-01/room").contentType(MediaType.APPLICATION_JSON)
+                        .content(update.toString()))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/projects/living-room-01"))
+                .andExpect(jsonPath("$.room.rooms[?(@.name == '현관')].floorFinish").value(contains("walnut")))
+                .andExpect(jsonPath("$.room.rooms[?(@.name == '화장실')].floorFinish").value(contains("stone")))
+                .andExpect(jsonPath("$.furniture", hasSize(10)));
+    }
+
+    @Test
+    @Transactional
+    void restartingPreservesAnEditedOrOlderExample(@Autowired StarterHomeInitializer starter) throws Exception {
+        jdbc.update("UPDATE projects SET name = ?, room = NULL WHERE id = ?", "내가 저장한 예전 거실", "living-room-01");
+        jdbc.update("DELETE FROM furniture_items WHERE project_id = ? AND id = ?", "living-room-01", "sofa-01");
+        starter.ensureExample();
+        mockMvc.perform(get("/api/projects/living-room-01"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("내가 저장한 예전 거실"))
+                .andExpect(jsonPath("$.room").isEmpty())
+                .andExpect(jsonPath("$.furniture", hasSize(9)))
+                .andExpect(jsonPath("$.furniture[?(@.id == 'sofa-01')]").isEmpty());
     }
 
     @Test

@@ -52,6 +52,8 @@ const modelHeights: Record<string, number> = {
   "ikea-10449909": 0.45,
   "ikea-70353022": 0.5,
   "ikea-90534003": 0.53,
+  "bath-compact-toilet": 0.78,
+  "kitchen-sink-unit": 1.14,
 }
 
 it("publishes the complete furniture collection", () => {
@@ -288,6 +290,49 @@ it.each(["published", "fallback"])(
     expect(center).toBeGreaterThan(0.47)
     expect(tray.top(0.217, 0.02).point.y).toBeGreaterThan(center + 0.012)
     expect(tray.front(0.08, 0.24)).toHaveLength(0)
+  }
+)
+
+it.each(["published", "fallback"])(
+  "keeps a recessed bowl, raised lid, tank and sink tap in %s",
+  async (variant) => {
+    async function surface(id: string) {
+      const item = catalog.find((entry) => entry.id === id)
+      expect(item, id).toBeDefined()
+      const model =
+        variant === "fallback"
+          ? fallback(item!)
+          : (
+              await new GLTFLoader().parseAsync(
+                Uint8Array.from(
+                  readFileSync(
+                    new URL(`../../../public/models/${id}.glb`, import.meta.url)
+                  )
+                ).buffer,
+                ""
+              )
+            ).scene
+      model.updateMatrixWorld(true)
+      const box = new THREE.Box3().setFromObject(model)
+      expect(box.min.y).toBeCloseTo(0, 3)
+      expect(box.max.y).toBeCloseTo(modelHeights[id], 3)
+      return (x: number, z: number) =>
+        new THREE.Raycaster(
+          new THREE.Vector3(x, 2, z),
+          new THREE.Vector3(0, -1, 0)
+        ).intersectObject(model)[0]?.point.y ?? 0
+    }
+    const toilet = await surface("bath-compact-toilet")
+    expect(toilet(0, 0.1)).toBeLessThan(0.3) // open bowl
+    expect(toilet(0.153, 0.11)).toBeGreaterThan(0.405) // seat above the ceramic rim
+    expect(toilet(0.172, 0.1)).toBeLessThan(toilet(0.153, 0.11))
+    expect(toilet(0, -0.108)).toBeGreaterThan(0.55) // raised lid
+    expect(toilet(0, -0.255)).toBeGreaterThan(0.73) // cistern
+    const sink = await surface("kitchen-sink-unit")
+    expect(sink(-0.17, 0.08)).toBeLessThan(0.745)
+    expect(sink(-0.17, 0.08)).toBeGreaterThan(0.69)
+    expect(sink(0.26, 0.08)).toBeCloseTo(0.86, 2)
+    expect(sink(-0.1, -0.145)).toBeGreaterThan(1.08)
   }
 )
 

@@ -1,10 +1,14 @@
 import * as THREE from "three"
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
 
+import fixtures from "./fixture-parts.json"
 import partsById from "./retail-table-parts.json"
 
-interface TablePart {
+interface FurniturePart {
   label: string
+  path?: number[][]
+  stretch?: number[]
+  tilt?: number
   box?: number[]
   profile?: number[][]
   bar?: number[][]
@@ -16,29 +20,44 @@ interface TablePart {
   metal?: number
 }
 
-const recipes = new Map<string, TablePart[]>(Object.entries(partsById))
+const recipes = new Map<string, FurniturePart[]>(
+  Object.entries({ ...partsById, ...fixtures })
+)
 
-function partGeometry(part: TablePart) {
+function partGeometry(part: FurniturePart) {
   if (part.box) {
     const [width, height, depth] = part.box
     return new THREE.BoxGeometry(width, height, depth)
   }
   if (part.profile) {
-    return new THREE.LatheGeometry(
+    const profile = new THREE.LatheGeometry(
       part.profile.map(([radius, height]) => new THREE.Vector2(radius, height)),
       64
     )
+    if (part.stretch) {
+      const [x, y, z] = part.stretch
+      profile.scale(x, y, z)
+    }
+    if (part.tilt) profile.rotateX(THREE.MathUtils.degToRad(part.tilt))
+    return profile
   }
-  const [start, end] = part.bar!.map((point) =>
+  if (part.path) {
+    const segments = part.path
+      .slice(1)
+      .map((end, index) => barGeometry([part.path![index], end], part.radius!))
+    const joined = mergeGeometries(segments)
+    for (const segment of segments) segment.dispose()
+    return joined
+  }
+  return barGeometry(part.bar!, part.radius!)
+}
+
+function barGeometry(points: number[][], radius: number) {
+  const [start, end] = points.map((point) =>
     new THREE.Vector3().fromArray(point)
   )
   const axis = end.clone().sub(start)
-  const geometry = new THREE.CylinderGeometry(
-    part.radius,
-    part.radius,
-    axis.length(),
-    12
-  )
+  const geometry = new THREE.CylinderGeometry(radius, radius, axis.length(), 12)
   geometry.applyQuaternion(
     new THREE.Quaternion().setFromUnitVectors(
       new THREE.Vector3(0, 1, 0),
@@ -49,10 +68,10 @@ function partGeometry(part: TablePart) {
   return geometry.translate(center.x, center.y, center.z)
 }
 
-export function makeRetailTable(id: string, color: string) {
+export function makeFurnitureFromParts(id: string, color: string) {
   const parts = recipes.get(id)
   if (!parts) return
-  const table = new THREE.Group()
+  const model = new THREE.Group()
   for (const part of parts) {
     const source = partGeometry(part)
     const copies: THREE.BufferGeometry[] = []
@@ -75,7 +94,7 @@ export function makeRetailTable(id: string, color: string) {
       })
     )
     mesh.castShadow = mesh.receiveShadow = true
-    table.add(mesh)
+    model.add(mesh)
   }
-  return table
+  return model
 }

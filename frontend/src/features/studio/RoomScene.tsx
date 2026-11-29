@@ -658,7 +658,7 @@ export function RoomScene({
         })
       }
 
-      let needsOverviewFit = overview && !!room
+      let fittedPosition: THREE.Vector3 | undefined
       const observer = new ResizeObserver(function resizeRoomRenderer() {
         const width = host.clientWidth
         const height = host.clientHeight
@@ -668,7 +668,15 @@ export function RoomScene({
           fitPlanCamera(camera, focusWidth, focusDepth, aspect)
         else {
           camera.aspect = aspect
-          if (needsOverviewFit && room && width && height) {
+          // Keep fitting on rotation until the user pans, orbits or zooms the view.
+          if (
+            overview &&
+            room &&
+            width &&
+            height &&
+            (!fittedPosition ||
+              camera.position.distanceToSquared(fittedPosition) < 1e-8)
+          ) {
             const offset = camera.position.clone().sub(controls.target)
             const distance = overviewDistance(
               camera,
@@ -689,7 +697,7 @@ export function RoomScene({
               .copy(controls.target)
               .add(offset.setLength(distance))
             controls.update()
-            needsOverviewFit = false
+            fittedPosition = camera.position.clone()
           }
           camera.updateProjectionMatrix()
         }

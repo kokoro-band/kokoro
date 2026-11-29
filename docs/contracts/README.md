@@ -40,6 +40,12 @@ The web tests read every GLB and thumbnail and check model dimensions, floor ali
 - **Server lock order:** Lock the project row first, then floor-plan job or proposal rows (`project -> job/proposal`).
 - **Client 409 handling:** Serialize saves and floor-plan status polls through a queue. Never auto-retry `409`; preserve the draft and let the user inspect latest, discard draft for server state, merge-reapply local changes, or defer.
 
+## Project names and copies
+
+`GET /projects` returns the current owner's projects in descending update order. To rename a project, send `name` and its `expectedRevision` to `PATCH /projects/{id}`. A successful rename increments the revision. A stale revision returns 409.
+
+`POST /projects/{id}/duplicate` saves a separate project with the current room, its finishes and the furniture layout. The request may include a new name. The copy starts at revision zero and does not reference the original floor plan upload or generation job.
+
 ## Uploads, input boundaries, and local storage recovery
 
 Shared fixtures: `fixtures/input-boundaries.json`, `fixtures/furniture-input-boundaries.json`.

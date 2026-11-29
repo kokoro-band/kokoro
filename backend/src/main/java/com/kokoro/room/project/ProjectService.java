@@ -101,7 +101,7 @@ public class ProjectService {
     }
 
     public List<RenovationProject> findAll() {
-        return projectRepository.findAll().stream().filter(this::owned).toList();
+        return projectRepository.findAllByOwner(currentUser.id());
     }
 
     public RenovationProject find(String id) {
@@ -114,20 +114,41 @@ public class ProjectService {
         ProjectInputLimits.name(request.name());
         ProjectInputLimits.roomType(request.roomType());
         ProjectInputLimits.dimensions(request.dimensions());
-        String id = UUID.randomUUID().toString();
-        RenovationProject project = new RenovationProject(
-                id,
-                currentUser.id(),
-                request.name(),
-                request.roomType(),
-                request.dimensions(),
-                null,
-                new FloorPlan("", 0, ConversionStatus.EMPTY, 0, null, null, null, null, null, false),
-                new ArrayList<>(),
-                Instant.now(), 0
-        );
+        RenovationProject project = newProject(request.name(), request.roomType(), request.dimensions(), null, new ArrayList<>());
         projectRepository.insert(project);
         return project;
+    }
+
+    @Transactional
+    public RenovationProject rename(String id, String name, Long expectedRevision) {
+        lock(id, expectedRevision);
+        ProjectInputLimits.name(name);
+        projectRepository.rename(id, name, Instant.now());
+        return find(id);
+    }
+
+    @Transactional
+    public RenovationProject duplicate(String id, String requestedName) {
+        RenovationProject source = lock(id, null);
+        String name = requestedName == null ? defaultCopyName(source.name()) : requestedName;
+        ProjectInputLimits.name(name);
+        RenovationProject copy = newProject(name, source.roomType(), source.dimensions(), source.room(), source.furniture());
+        projectRepository.insertCopy(id, copy);
+        return find(copy.id());
+    }
+
+    private RenovationProject newProject(String name, String roomType, Dimensions dimensions,
+                                         RoomModel room, List<FurnitureItem> furniture) {
+        return new RenovationProject(UUID.randomUUID().toString(), currentUser.id(), name, roomType, dimensions, room,
+                new FloorPlan("", 0, ConversionStatus.EMPTY, 0, null, null, null, null, null, false),
+                furniture, Instant.now(), 0);
+    }
+
+    private static String defaultCopyName(String name) {
+        String suffix = " 사본";
+        int end = Math.min(name.length(), ProjectInputLimits.MAX_NAME_LENGTH - suffix.length());
+        if (end < name.length() && Character.isHighSurrogate(name.charAt(end - 1))) end--;
+        return name.substring(0, end) + suffix;
     }
 
     @Transactional

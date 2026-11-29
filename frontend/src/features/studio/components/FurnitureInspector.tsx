@@ -74,7 +74,11 @@ export function FurnitureInspector({
             </>
           ) : selected.size ? (
             <Type variant="caption" numeric>
-              직접 추가 · {[selected.size.width, selected.size.depth, selected.size.height].map((side) => Math.round(side * 100)).join(" × ")} cm
+              직접 추가 ·{" "}
+              {[selected.size.width, selected.size.depth, selected.size.height]
+                .map((side) => Math.round(side * 100))
+                .join(" × ")}{" "}
+              cm
             </Type>
           ) : (
             <Type variant="caption">{selected.category}</Type>

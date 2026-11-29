@@ -18,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** 사진으로 잰 가구처럼 카탈로그가 아닌 자기 크기를 가진 가구. */
 class CustomSizeFurnitureTest {
-    private final FurniturePlacementValidator validator = new FurniturePlacementValidator();
+    private final FurniturePlacementValidator validator = TestFurnitureValidator.fromPackagedCatalog();
     private final Dimensions room = new Dimensions(6, 5, 2.4);
 
     private static FurnitureItem fridge(double x, double z, FurnitureSize size) {

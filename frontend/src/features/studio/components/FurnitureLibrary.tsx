@@ -156,7 +156,11 @@ export function FurnitureLibrary({
         </div>
         {onAddFromPhoto && (
           <div className="photo-add">
-            <ActionButton variant="neutralWeak" size="medium" onClick={onAddFromPhoto}>
+            <ActionButton
+              variant="neutralWeak"
+              size="medium"
+              onClick={onAddFromPhoto}
+            >
               사진으로 추가
             </ActionButton>
           </div>

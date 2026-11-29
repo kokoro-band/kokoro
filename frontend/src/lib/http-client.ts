@@ -1,6 +1,6 @@
 import axios, { AxiosError, type AxiosRequestConfig } from "axios"
 import { isApiPath, resolveApiBaseUrl } from "./api-url"
-import { currentSession, logout } from "./auth-session"
+import { currentSession, logout, type AuthSession } from "./auth-session"
 
 const defaultMessage = "요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요."
 const networkMessage =
@@ -70,6 +70,8 @@ export const httpClient = axios.create({
   timeout: REQUEST_TIMEOUT_MS,
 })
 
+const requestSessions = new WeakMap<AxiosRequestConfig, AuthSession>()
+
 httpClient.interceptors.request.use((config) => {
   if (
     !configuredBaseURL ||
@@ -83,17 +85,24 @@ httpClient.interceptors.request.use((config) => {
     )
   config.allowAbsoluteUrls = false
   const session = currentSession()
-  if (session) config.headers.set("Authorization", `Bearer ${session.token}`)
+  if (session) {
+    config.headers.set("Authorization", `Bearer ${session.token}`)
+    requestSessions.set(config, session)
+  }
   return config
 })
 
 httpClient.interceptors.response.use(
   (response) => response,
   (error: unknown) => {
-    // A rejected token ends the session; the login screen takes over.
-    if (error instanceof AxiosError && error.response?.status === 401) {
-      const sent = error.config?.url !== "/auth/login"
-      if (sent) logout()
+    if (
+      error instanceof AxiosError &&
+      error.response?.status === 401 &&
+      error.config &&
+      error.config.url !== "/auth/login"
+    ) {
+      const active = currentSession()
+      if (!active || requestSessions.get(error.config) === active) logout()
     }
     return Promise.reject(normalizeApiError(error))
   }

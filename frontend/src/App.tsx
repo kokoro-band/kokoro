@@ -73,23 +73,23 @@ function NoticeSnackbar({
   useEffect(
     function enqueueNoticeSnackbar() {
       if (!notice) return
+      const saveActions = {
+        retrySave: {
+          actionLabel: "다시 저장",
+          onAction: () => retryRef.current(notice.id),
+        },
+        restoreSaved: {
+          actionLabel: "되돌리기",
+          onAction: () => restoreRef.current(notice.id),
+        },
+      }
+      const action =
+        typeof notice.action === "object"
+          ? { actionLabel: "다시 열기", onAction: notice.action.retry }
+          : notice.action && saveActions[notice.action]
       adapter.create({
         render: () => (
-          <Snackbar
-            variant={notice.tone}
-            message={notice.text}
-            {...(notice.action === "retrySave"
-              ? {
-                  actionLabel: "다시 저장",
-                  onAction: () => retryRef.current(notice.id),
-                }
-              : notice.action === "restoreSaved"
-                ? {
-                    actionLabel: "되돌리기",
-                    onAction: () => restoreRef.current(notice.id),
-                  }
-                : {})}
-          />
+          <Snackbar variant={notice.tone} message={notice.text} {...action} />
         ),
       })
       onShown()
@@ -152,8 +152,7 @@ function Studio() {
       setNewProjectOpen(true)
       return
     }
-    studio.openSampleProject()
-    resetNavigation("arrange")
+    studio.openSampleProject(() => resetNavigation("arrange"))
   }
   const requestTarget = (target: "sample" | "create") => {
     if (studio.replacesSavedWork) setReplacing(target)

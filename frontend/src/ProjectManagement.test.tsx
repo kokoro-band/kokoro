@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client"
 import { afterAll, afterEach, expect, it, vi } from "vite-plus/test"
 import App from "./App"
 import { sampleProject } from "./features/studio/data"
-import { request } from "./lib/http-client"
+import { ApiError, request } from "./lib/http-client"
 
 vi.hoisted(() => vi.stubEnv("VITE_API_MODE", "server"))
 vi.mock("./lib/http-client", async (original) => ({
@@ -25,20 +25,8 @@ afterEach(() => {
   vi.resetAllMocks()
 })
 
-it("lists the saved alternatives and keeps the original editor when loading a project fails", async () => {
+async function renderStudio() {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
-  const original = { ...sampleProject, room: undefined, revision: 2 }
-  const alternative = { ...original, id: "alternative", name: "사본 배치안" }
-  let offline = true
-  vi.mocked(request).mockImplementation(async ({ url }) => {
-    if (url === "/projects") return [alternative, original]
-    if (url === "/projects/" + original.id) return original
-    if (url === "/projects/alternative") {
-      if (offline) throw Error("서버에 연결하지 못했어요.")
-      return alternative
-    }
-    throw Error("지원하지 않는 테스트 요청")
-  })
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
@@ -69,6 +57,23 @@ it("lists the saved alternatives and keeps the original editor when loading a pr
     expect(node, name).toBeDefined()
     await act(async () => node!.click())
   }
+  return { byName, click }
+}
+
+it("lists the saved alternatives and keeps the original editor when loading a project fails", async () => {
+  const original = { ...sampleProject, room: undefined, revision: 2 }
+  const alternative = { ...original, id: "alternative", name: "사본 배치안" }
+  let offline = true
+  vi.mocked(request).mockImplementation(async ({ url }) => {
+    if (url === "/projects") return [alternative, original]
+    if (url === "/projects/" + original.id) return original
+    if (url === "/projects/alternative") {
+      if (offline) throw Error("서버에 연결하지 못했어요.")
+      return alternative
+    }
+    throw Error("지원하지 않는 테스트 요청")
+  })
+  const { byName, click } = await renderStudio()
   await vi.waitFor(() =>
     expect(byName(original.name + " 프로젝트 메뉴")).toBeDefined()
   )
@@ -85,5 +90,40 @@ it("lists the saved alternatives and keeps the original editor when loading a pr
   expect(byName(alternative.name + " 프로젝트 메뉴")).toBeDefined()
   expect(localStorage.getItem("kokoro-active-server-project-v1")).toBe(
     alternative.id
+  )
+})
+
+it("keeps the current view when the example is gone and retries a temporary failure from the editor", async () => {
+  const mine = { ...sampleProject, id: "mine", name: "우리 집", revision: 0 }
+  localStorage.setItem("kokoro-active-server-project-v1", mine.id)
+  let failure: number | null = 404
+  vi.mocked(request).mockImplementation(async ({ url }) => {
+    if (url === "/projects/mine") return mine
+    if (url === "/projects/" + sampleProject.id) {
+      if (failure) throw new ApiError("예제 요청 실패", failure, failure >= 500)
+      return { ...sampleProject, revision: 0 }
+    }
+    throw Error("지원하지 않는 테스트 요청")
+  })
+  const { byName, click } = await renderStudio()
+  await vi.waitFor(() => expect(byName("내역")).toBeDefined())
+  await click("내역")
+  await click("우리 집 프로젝트 메뉴")
+  await click("예제 집 열기")
+  expect(document.body.textContent).toContain("가구 내역")
+  expect(document.body.textContent).toContain("예제 집을 찾을 수 없어요.")
+  expect(localStorage.getItem("kokoro-active-server-project-v1")).toBe(mine.id)
+  failure = 503
+  await click("우리 집 프로젝트 메뉴")
+  await click("예제 집 열기")
+  expect(document.body.textContent).toContain("가구 내역")
+  await vi.waitFor(() => expect(byName("다시 열기")).toBeDefined())
+  failure = null
+  await click("다시 열기")
+  await vi.waitFor(() =>
+    expect(byName(sampleProject.name + " 프로젝트 메뉴")).toBeDefined()
+  )
+  expect(localStorage.getItem("kokoro-active-server-project-v1")).toBe(
+    sampleProject.id
   )
 })

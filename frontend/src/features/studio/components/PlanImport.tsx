@@ -19,6 +19,7 @@ import {
   planToDraft,
   toGrayscale,
   type PlanAnalysis,
+  type PlanRect,
   type PlanWarning,
 } from "@/features/studio/floor-plan"
 import {
@@ -34,14 +35,17 @@ import {
 } from "@/features/studio/plan-image"
 
 import {
+  orientDetectedRooms,
+  orientPlanRect,
+  originalOrientation,
   publicPlanName,
   publicPlanSource,
   type PublicFloorPlan,
 } from "../public-floor-plans"
-import { PublicPlanFinder } from "./PublicPlanFinder"
+import { PublicPlanFinder, PublicPlanOrientation } from "./PublicPlanFinder"
 import { MeterField } from "./MeterField"
 
-type Crop = { x: number; y: number; width: number; height: number }
+type Crop = PlanRect
 
 type Source = {
   canvas: HTMLCanvasElement
@@ -174,6 +178,7 @@ export function PlanImport({
   onDrawBlank: () => void
   onClose: () => void
 }) {
+  const [orientation, setOrientation] = useState(originalOrientation)
   const [source, setSource] = useState<Source | null>(null)
   const [crop, setCrop] = useState<Crop | null>(null)
   const [area, setArea] = useState(initialArea)
@@ -211,39 +216,57 @@ export function PlanImport({
       canvas.height = source.height
       const context = canvas.getContext("2d")
       if (!context) return
+      const { horizontal, vertical } = orientation
+      context.setTransform(
+        horizontal ? -1 : 1,
+        0,
+        0,
+        vertical ? -1 : 1,
+        horizontal ? source.width : 0,
+        vertical ? source.height : 0
+      )
       context.drawImage(source.canvas, 0, 0)
+      context.setTransform(1, 0, 0, 1, 0, 0)
       const brand = cssColor("--seed-color-stroke-brand-solid", "#ff6f0f")
       const brandWeak = cssColor("--seed-color-bg-brand-weak", "#fff5f0")
       const scrim = cssColor("--seed-color-bg-overlay", "rgba(0,0,0,0.5)")
       const ink = cssColor("--seed-color-fg-neutral", "#1a1c20")
 
       if (crop) {
+        const visible = orientPlanRect(crop, source, orientation)
         context.fillStyle = scrim
-        context.fillRect(0, 0, source.width, crop.y)
+        context.fillRect(0, 0, source.width, visible.y)
         context.fillRect(
           0,
-          crop.y + crop.height,
+          visible.y + visible.height,
           source.width,
-          source.height - crop.y - crop.height
+          source.height - visible.y - visible.height
         )
-        context.fillRect(0, crop.y, crop.x, crop.height)
+        context.fillRect(0, visible.y, visible.x, visible.height)
         context.fillRect(
-          crop.x + crop.width,
-          crop.y,
-          source.width - crop.x - crop.width,
-          crop.height
+          visible.x + visible.width,
+          visible.y,
+          source.width - visible.x - visible.width,
+          visible.height
         )
         context.strokeStyle = brand
         context.lineWidth = 2
-        context.strokeRect(crop.x, crop.y, crop.width, crop.height)
+        context.strokeRect(visible.x, visible.y, visible.width, visible.height)
       }
 
       if (found) {
         context.lineWidth = 2
         context.font = `700 14px ${getComputedStyle(document.body).fontFamily}`
         found.analysis.regions.forEach((region, index) => {
-          const x = found.crop.x + region.rect.x
-          const y = found.crop.y + region.rect.y
+          const { x, y } = orientPlanRect(
+            {
+              ...region.rect,
+              x: found.crop.x + region.rect.x,
+              y: found.crop.y + region.rect.y,
+            },
+            source,
+            orientation
+          )
           context.globalAlpha = 0.6
           context.fillStyle = brandWeak
           context.fillRect(x, y, region.rect.width, region.rect.height)
@@ -255,7 +278,7 @@ export function PlanImport({
         })
       }
     },
-    [source, crop, found]
+    [source, crop, found, orientation]
   )
 
   function findRooms(target: Source, region: Crop, areaPyeong: number) {
@@ -350,6 +373,7 @@ export function PlanImport({
     setError("")
     setFound(null)
     setCrop(null)
+    setOrientation(originalOrientation)
     setSource(null)
     setWarnings([])
     setStatus("loading")
@@ -382,9 +406,15 @@ export function PlanImport({
   function pointToImage(event: React.PointerEvent<HTMLCanvasElement>) {
     const canvas = event.currentTarget
     const box = canvas.getBoundingClientRect()
+    const x = Math.round(
+      ((event.clientX - box.left) / box.width) * canvas.width
+    )
+    const y = Math.round(
+      ((event.clientY - box.top) / box.height) * canvas.height
+    )
     return {
-      x: Math.round(((event.clientX - box.left) / box.width) * canvas.width),
-      y: Math.round(((event.clientY - box.top) / box.height) * canvas.height),
+      x: orientation.horizontal ? canvas.width - x : x,
+      y: orientation.vertical ? canvas.height - y : y,
     }
   }
 
@@ -541,6 +571,10 @@ export function PlanImport({
                   <Type variant="caption">
                     전용 {source.publicPlan.areaM2}㎡
                   </Type>
+                  <PublicPlanOrientation
+                    orientation={orientation}
+                    onChange={setOrientation}
+                  />
                   <a href={publicPlanSource} target="_blank" rel="noreferrer">
                     LH 평면도 원본
                   </a>
@@ -679,7 +713,11 @@ export function PlanImport({
                   size="medium"
                   disabled={!found}
                   onClick={() =>
-                    found && onImport(found.draft, clampArea(area))
+                    found &&
+                    onImport(
+                      orientDetectedRooms(found.draft, orientation),
+                      clampArea(area)
+                    )
                   }
                 >
                   이 배치로 시작

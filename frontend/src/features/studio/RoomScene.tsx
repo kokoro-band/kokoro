@@ -20,6 +20,7 @@ import {
 } from "./room-geometry"
 import { fitPlanCamera, planFurnitureSymbol } from "./plan-view"
 import { overviewDistance } from "./overview-camera"
+import { mountPlanDimensions } from "./plan-dimensions"
 import { viewForward } from "./keyboard-nudge"
 import type { Furniture, Point2, RoomLabel, RoomModel, ViewMode } from "./types"
 import { mountVrEntry } from "./vr-entry"
@@ -33,6 +34,10 @@ import {
 } from "./scene-interaction"
 
 type Bounds = { width: number; depth: number }
+export type ViewportCameraTools = {
+  zoom: (factor: number) => void
+  fit: () => void
+}
 
 const referenceRoomWidth = 5.8
 
@@ -52,6 +57,7 @@ const studioColors = {
 } as const
 
 type SceneRuntime = {
+  measures?: ReturnType<typeof mountPlanDimensions>
   renderer: THREE.WebGLRenderer
   scene: THREE.Scene
   furnitureGroup: THREE.Group
@@ -67,6 +73,8 @@ type SceneRuntime = {
 
 type Props = {
   catalogPlacement?: CatalogPlacement
+  showDimensions?: boolean
+  onCameraTools?: (tools: ViewportCameraTools | null) => void
   furniture: Furniture[]
   selectedId: string | null
   mode: ViewMode
@@ -174,9 +182,19 @@ export function RoomScene({
   viewForwardRef,
   xrEntryContainer,
   catalogPlacement,
+  showDimensions = true,
+  onCameraTools,
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const runtimeRef = useRef<SceneRuntime | null>(null)
+  const dimensionsVisibleRef = useRef(showDimensions)
+  useEffect(
+    function updatePlanMeasurements() {
+      dimensionsVisibleRef.current = showDimensions
+      runtimeRef.current?.measures?.show(showDimensions)
+    },
+    [showDimensions]
+  )
   const doorAnglesRef = useRef(new Map<string, number>())
   // A VR grab reads the saved pose without restarting the renderer.
   const furnitureRef = useRef(furniture)
@@ -222,7 +240,7 @@ export function RoomScene({
       renderer.shadowMap.enabled = showFinishes
       renderer.shadowMap.type = THREE.PCFShadowMap
       renderer.xr.enabled = mode === "vr"
-      renderer.setClearColor(mode === "2d" ? "#E8ECE8" : lighting.background, 1)
+      renderer.setClearColor(mode === "2d" ? "#F7F8F8" : lighting.background, 1)
       if (showFinishes) renderer.toneMapping = THREE.ACESFilmicToneMapping
       host.appendChild(renderer.domElement)
 
@@ -258,6 +276,25 @@ export function RoomScene({
         host.clientWidth <= 480 ? 1.18 : host.clientWidth <= 820 ? 1.08 : 1
 
       const scene = new THREE.Scene()
+      const drawingGrid = mode === "2d" ? new THREE.Group() : null
+      if (drawingGrid) {
+        // The drawing grid lies below the opaque floor and moves with the plan.
+        const extent =
+          Math.ceil((Math.max(bounds.width, bounds.depth, 12) * 4) / 2) * 2
+        for (const [step, color] of [
+          [0.5, 0xe4e8e8],
+          [1, 0xd5dddd],
+        ] as const) {
+          const grid = new THREE.GridHelper(extent, extent / step, color, color)
+          grid.position.set(
+            -bounds.width / 2,
+            step === 1 ? -0.28 : -0.3,
+            -bounds.depth / 2
+          )
+          drawingGrid.add(grid)
+        }
+        scene.add(drawingGrid)
+      }
       const camera =
         mode === "2d"
           ? new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100 * scale)
@@ -289,6 +326,14 @@ export function RoomScene({
       controls.maxDistance = 16 * scale
       controls.enableRotate = mode !== "2d"
       controls.update()
+      const initialTarget = controls.target.clone()
+      const initialPosition = camera.position.clone()
+      const measures =
+        camera instanceof THREE.OrthographicCamera && room
+          ? mountPlanDimensions(host, camera, room, focusRoom)
+          : undefined
+      measures?.show(dimensionsVisibleRef.current)
+      if (measures) controls.addEventListener("change", measures.update)
       // Arrow keys move furniture the way the view is turned.
       const reportViewForward = () => {
         if (!viewForwardRef) return
@@ -469,6 +514,27 @@ export function RoomScene({
               () => catalogPlacementRef.current
             )
           : undefined
+      function zoomCamera(factor: number) {
+        if (camera instanceof THREE.OrthographicCamera) {
+          camera.zoom = THREE.MathUtils.clamp(
+            camera.zoom / factor,
+            controls.minZoom,
+            controls.maxZoom
+          )
+          camera.updateProjectionMatrix()
+          measures?.update()
+          return
+        }
+        const offset = camera.position.clone().sub(controls.target)
+        offset.setLength(
+          THREE.MathUtils.clamp(
+            offset.length() * factor,
+            controls.minDistance,
+            controls.maxDistance
+          )
+        )
+        camera.position.copy(controls.target).add(offset)
+      }
       const interaction =
         mode === "vr"
           ? null
@@ -507,26 +573,7 @@ export function RoomScene({
                 refreshPlanLabels(furnitureRef.current)
                 onMoveEnd()
               },
-              zoomCamera(factor) {
-                if (camera instanceof THREE.OrthographicCamera) {
-                  camera.zoom = THREE.MathUtils.clamp(
-                    camera.zoom / factor,
-                    controls.minZoom,
-                    controls.maxZoom
-                  )
-                  camera.updateProjectionMatrix()
-                  return
-                }
-                const offset = camera.position.clone().sub(controls.target)
-                offset.setLength(
-                  THREE.MathUtils.clamp(
-                    offset.length() * factor,
-                    controls.minDistance,
-                    controls.maxDistance
-                  )
-                )
-                camera.position.copy(controls.target).add(offset)
-              },
+              zoomCamera,
               setCameraEnabled(enabled) {
                 controls.enabled = enabled
               },
@@ -536,6 +583,7 @@ export function RoomScene({
               },
             })
       const runtime: SceneRuntime = {
+        measures,
         renderer,
         scene,
         furnitureGroup,
@@ -674,6 +722,31 @@ export function RoomScene({
         })
       }
 
+      function fitPerspective(
+        camera: THREE.PerspectiveCamera,
+        outline: Point2[]
+      ) {
+        const offset = camera.position.clone().sub(controls.target)
+        const distance = overviewDistance(
+          camera,
+          controls.target,
+          outline,
+          bounds,
+          room?.wallHeight ?? projectHeight
+        )
+        controls.maxDistance = Math.max(controls.maxDistance, distance * 1.5)
+        camera.far = Math.max(
+          camera.far,
+          distance +
+            Math.hypot(
+              bounds.width,
+              bounds.depth,
+              room?.wallHeight ?? projectHeight
+            )
+        )
+        camera.position.copy(controls.target).add(offset.setLength(distance))
+        controls.update()
+      }
       let fittedPosition: THREE.Vector3 | undefined
       const observer = new ResizeObserver(function resizeRoomRenderer() {
         const width = host.clientWidth
@@ -693,32 +766,42 @@ export function RoomScene({
             (!fittedPosition ||
               camera.position.distanceToSquared(fittedPosition) < 1e-8)
           ) {
-            const offset = camera.position.clone().sub(controls.target)
-            const distance = overviewDistance(
-              camera,
-              controls.target,
-              room.outline,
-              bounds,
-              room.wallHeight
-            )
-            controls.maxDistance = Math.max(
-              controls.maxDistance,
-              distance * 1.5
-            )
-            camera.far = Math.max(
-              camera.far,
-              distance + Math.hypot(bounds.width, bounds.depth, room.wallHeight)
-            )
-            camera.position
-              .copy(controls.target)
-              .add(offset.setLength(distance))
-            controls.update()
+            fitPerspective(camera, room.outline)
             fittedPosition = camera.position.clone()
           }
           camera.updateProjectionMatrix()
         }
+        measures?.update()
       })
       observer.observe(host)
+      if (mode !== "vr") {
+        onCameraTools?.({
+          zoom(factor) {
+            zoomCamera(factor)
+            controls.update()
+            measures?.update()
+          },
+          fit() {
+            controls.target.copy(initialTarget)
+            camera.position.copy(initialPosition)
+            camera.zoom = 1
+            controls.update()
+            if (camera instanceof THREE.PerspectiveCamera) {
+              const outline = focusRoom?.polygon ??
+                room?.outline ?? [
+                  [0, 0],
+                  [bounds.width, 0],
+                  [bounds.width, bounds.depth],
+                  [0, bounds.depth],
+                ]
+              fitPerspective(camera, outline)
+              fittedPosition = camera.position.clone()
+            }
+            camera.updateProjectionMatrix()
+            measures?.update()
+          },
+        })
+      }
       const doorClock = new THREE.Clock()
       const headPosition = new THREE.Vector3()
       renderer.setAnimationLoop(function renderRoomFrame() {
@@ -748,8 +831,14 @@ export function RoomScene({
         renderer.setAnimationLoop(null)
         interaction?.dispose()
         disposeCatalogDrop?.()
+        onCameraTools?.(null)
+        if (measures) controls.removeEventListener("change", measures.update)
+        measures?.dispose()
         locomotion?.dispose()
         controls.dispose()
+        drawingGrid?.children.forEach((grid) => {
+          if (grid instanceof THREE.GridHelper) grid.dispose()
+        })
         disposeGroup(roomGroup)
         floorMap?.dispose()
         disposeGroup(furnitureGroup)
@@ -778,6 +867,7 @@ export function RoomScene({
       onDoorChange,
       viewForwardRef,
       xrEntryContainer,
+      onCameraTools,
     ]
   )
 

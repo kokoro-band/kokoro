@@ -22,7 +22,15 @@ import {
   IconSofaLine,
 } from "@karrotmarket/react-monochrome-icon"
 import { ActionButton, Icon } from "@seed-design/react"
-import { DoorClosed, DoorOpen } from "lucide-react"
+import {
+  DoorClosed,
+  DoorOpen,
+  Maximize,
+  Minus,
+  Plus,
+  Ruler,
+} from "lucide-react"
+import type { ViewportCameraTools } from "../RoomScene"
 import { HelpBubbleAnchor } from "seed-design/ui/help-bubble"
 import type { CatalogPlacement } from "../catalog-drag"
 import { ProgressCircle } from "seed-design/ui/progress-circle"
@@ -139,6 +147,10 @@ export function SceneEditor({
   const xrEntryRef = useRef<HTMLDivElement>(null)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [isMinimapOpen, setIsMinimapOpen] = useState(false)
+  const [cameraTools, setCameraTools] = useState<ViewportCameraTools | null>(
+    null
+  )
+  const [showDimensions, setShowDimensions] = useState(true)
   const [tool, setTool] = useState<CursorTool>("move")
   const [hintTool, setHintTool] = useState<CursorTool | null>(null)
   const hintId = useId()
@@ -245,6 +257,21 @@ export function SceneEditor({
   useShortcut("cursorMove", () => setTool("move"), { enabled: mode !== "vr" })
   useShortcut("cursorPan", () => setTool("pan"), { enabled: mode !== "vr" })
 
+  const modePicker = (
+    <ToolbarChoice
+      items={viewModes.map((item) =>
+        item.value === "vr"
+          ? item
+          : {
+              ...item,
+              title: `2D와 3D 바꾸기 (${shortcutText("toggleDimension")})`,
+            }
+      )}
+      value={mode}
+      onValueChange={onModeChange}
+      aria-label="보기 방식"
+    />
+  )
   return (
     <section ref={panelRef} className="viewport" aria-label="배치 화면">
       <div className="viewport-toolbar viewport-toolbar-arrange">
@@ -285,19 +312,7 @@ export function SceneEditor({
             </>
           )}
         </nav>
-        <ToolbarChoice
-          items={viewModes.map((item) =>
-            item.value === "vr"
-              ? item
-              : {
-                  ...item,
-                  title: `2D와 3D 바꾸기 (${shortcutText("toggleDimension")})`,
-                }
-          )}
-          value={mode}
-          onValueChange={onModeChange}
-          aria-label="보기 방식"
-        />
+        {isMobile && modePicker}
         <div className="viewport-toolbar-actions">
           {mode !== "vr" && doors.length > 0 && (
             <MenuRoot
@@ -450,6 +465,8 @@ export function SceneEditor({
         >
           <RoomScene
             dimensions={project.dimensions}
+            showDimensions={showDimensions}
+            onCameraTools={setCameraTools}
             furniture={visibleFurniture}
             selectedId={selectedId}
             mode={mode}
@@ -470,6 +487,53 @@ export function SceneEditor({
             xrEntryContainer={xrEntryRef}
           />
         </Suspense>
+        {!isMobile && <div className="viewport-mode-picker">{modePicker}</div>}
+        {mode !== "vr" && (
+          <div
+            className="viewport-camera-tools"
+            role="group"
+            aria-label="화면 조정"
+          >
+            <button
+              type="button"
+              aria-label="축소"
+              title="축소"
+              disabled={!cameraTools}
+              onClick={() => cameraTools?.zoom(1.25)}
+            >
+              <Minus size={16} />
+            </button>
+            <button
+              type="button"
+              aria-label="확대"
+              title="확대"
+              disabled={!cameraTools}
+              onClick={() => cameraTools?.zoom(0.8)}
+            >
+              <Plus size={16} />
+            </button>
+            <button
+              type="button"
+              aria-label="화면에 맞추기"
+              title="화면에 맞추기"
+              disabled={!cameraTools}
+              onClick={() => cameraTools?.fit()}
+            >
+              <Maximize size={16} />
+            </button>
+            {mode === "2d" && roomModel && (
+              <button
+                type="button"
+                aria-label="벽 치수"
+                title="벽 치수"
+                aria-pressed={showDimensions}
+                onClick={() => setShowDimensions((value) => !value)}
+              >
+                <Ruler size={16} />
+              </button>
+            )}
+          </div>
+        )}
         {mode === "vr" && (
           <VrEntryCard
             room={project.room}

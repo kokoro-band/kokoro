@@ -158,6 +158,21 @@ async function setup(initialRoom: number | null = null) {
 }
 
 describe("scene tools wired to actual keyboard controls", () => {
+  it("shows camera controls during editing and remembers the plan dimension switch across view changes", async () => {
+    const app = await setup()
+    expect(app.button("확대")).toBeDefined()
+    expect(app.button("축소")).toBeDefined()
+    expect(app.button("화면에 맞추기")).toBeDefined()
+    await app.click("2D")
+    expect(app.button("벽 치수")?.getAttribute("aria-pressed")).toBe("true")
+    await app.click("벽 치수")
+    await app.click("3D")
+    expect(app.button("벽 치수")).toBeUndefined()
+    await app.click("2D")
+    expect(app.button("벽 치수")?.getAttribute("aria-pressed")).toBe("false")
+    await app.click("VR")
+    expect(app.button("확대")).toBeUndefined()
+  })
   it("describes each cursor tool without exposing its closed help as a dialog", async () => {
     const app = await setup()
     for (const [name, instruction] of [

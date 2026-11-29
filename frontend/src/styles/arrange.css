@@ -178,6 +178,19 @@
   outline: 1px solid var(--seed-color-stroke-neutral-weak);
 }
 
+.inspector-shortcuts .shortcut-toggle {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  border: 1px solid var(--line);
+}
+
+.shortcut-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
 .inspector-help {
   border-top: 1px solid var(--line);
 }

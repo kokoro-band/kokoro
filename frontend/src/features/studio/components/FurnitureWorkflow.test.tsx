@@ -604,6 +604,48 @@ describe("moving furniture between rooms", () => {
     expect(ui.saved().furniture).toEqual(pieces)
   })
 
+  it("reveals the fourth chair and selects only that copy without renaming it", async () => {
+    const ui = await setup({ furniture: [chair] })
+    await act(async () => ui.controller.current!.selectFurniture(chair.id))
+    await ui.click("배열 배치")
+    await ui.type("추가할 개수", "3")
+    await ui.click("배열 적용")
+    const pieces = ui.saved().furniture
+    expect(pieces).toHaveLength(4)
+    await ui.click("선택 해제")
+    const shortcuts = ui.container.querySelector('[aria-label="편집할 가구"]')!
+    const labels = () =>
+      Array.from(shortcuts.querySelectorAll("button[aria-label]"), (button) =>
+        button.getAttribute("aria-label")
+      )
+    expect(labels()).toEqual([
+      "셸 체어 1번 편집",
+      "셸 체어 2번 편집",
+      "셸 체어 3번 편집",
+    ])
+    await ui.click("가구 4개 모두 보기")
+    expect(ui.button("셸 체어 4번 편집").textContent).toContain("4번")
+    await ui.click("접기")
+    expect(labels()).toHaveLength(3)
+    await ui.click("가구 4개 모두 보기")
+    await ui.click("셸 체어 4번 편집")
+    expect(ui.controller.current!.selectedId).toBe(pieces[3].id)
+    expect(ui.saved().furniture).toEqual(pieces)
+    expect(pieces.every((item) => item.name === chair.name)).toBe(true)
+  })
+
+  it("keeps unnumbered shortcuts when the only matching name is in another room", async () => {
+    const ui = await setup({
+      ...twoRooms(),
+      furniture: [chair, { ...chair, id: "other-room", x: 6 }],
+    })
+    const shortcuts = ui.container.querySelector('[aria-label="편집할 가구"]')!
+    expect([...shortcuts.querySelectorAll("button")]).toEqual([
+      ui.button("셸 체어 편집"),
+    ])
+    expect(shortcuts.textContent).toBe("셸 체어")
+  })
+
   it("cancels without saving or partially placing copies against a wall or other furniture", async () => {
     const obstacle = { ...chair, id: "second", x: 3.7 }
     const before = [chair, obstacle]

@@ -21,6 +21,8 @@ parseFurnitureCatalog(
 // https://vite.dev/config/
 export default defineConfig({
   base: process.env.VITE_BASE_PATH || "/",
+  // Loading a table fallback during editing must not trigger a dev-server refresh.
+  optimizeDeps: { include: ["three/addons/utils/BufferGeometryUtils.js"] },
   test: {
     exclude: ["**/node_modules/**", "**/.git/**", "e2e/**/*.spec.ts"],
     server: {

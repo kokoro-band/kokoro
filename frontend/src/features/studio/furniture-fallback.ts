@@ -1,5 +1,6 @@
 import * as THREE from "three"
 
+import { makeRetailTable } from "./retail-tables"
 import poangProfile from "./poang-profile.json"
 
 import type { CatalogItem, Furniture } from "./types"
@@ -36,7 +37,10 @@ export function makeFallbackModel(item: Furniture, catalogItem?: CatalogItem) {
         addBox(group, [0.06, 0.22, 0.06], [x, 0.11, z], "#55463B")
     }
   } else if (item.category === "테이블") {
-    if (item.catalogId === "table-white") {
+    const retailTable = makeRetailTable(item.catalogId, item.color)
+    if (retailTable) {
+      group.add(retailTable)
+    } else if (item.catalogId === "table-white") {
       const top = new THREE.Mesh(
         new THREE.CylinderGeometry(width / 2, width / 2, 0.08, 40),
         new THREE.MeshStandardMaterial({ color: item.color })

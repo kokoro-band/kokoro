@@ -57,8 +57,9 @@ python -m venv .venv
 
 ## 테스트
 
-모델 없이 사진 처리와 크기 계산과 서버 응답을 확인합니다.
+사진 처리와 크기 계산과 서버 응답 검사는 CPU에서 실행합니다. 가상 환경을 활성화한 뒤 이 폴더에서 실행하세요.
 
 ```bash
-.venv/Scripts/python -m pytest
+python -m pip install -r requirements-test.txt
+python -m pytest
 ```

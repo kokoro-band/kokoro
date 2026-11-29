@@ -32,7 +32,10 @@ function setup(measure: typeof measurePhoto) {
       <PhotoFurnitureDialog
         open
         onOpenChange={openChange}
-        onAdd={(item) => added.push(item)}
+        onAdd={(item) => {
+          added.push(item)
+          return true
+        }}
         measure={measure}
       />
     )

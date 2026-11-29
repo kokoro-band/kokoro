@@ -557,6 +557,10 @@
   color: var(--seed-color-fg-neutral);
   cursor: pointer;
 }
-.selection-tools button:is(:hover, :focus-visible) {
+.selection-tools button:enabled:is(:hover, :focus-visible) {
   background: var(--seed-color-bg-neutral-weak);
+}
+.selection-tools button:disabled {
+  opacity: 0.4;
+  cursor: default;
 }

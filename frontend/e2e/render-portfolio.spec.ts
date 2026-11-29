@@ -74,7 +74,7 @@ async function openProjectGallery(page: Page, projectIds: string[]) {
   return { dialog, names, originals }
 }
 
-test("the selected original PNGs and captions open in order from one offline portfolio", async ({
+test("the selected original PNGs and captions open in order from one offline portfolio @narrow", async ({
   page,
   projectIds,
   context,

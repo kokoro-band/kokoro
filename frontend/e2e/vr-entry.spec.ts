@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test"
 import { sampleRoom } from "../src/features/studio/sample-room"
 import type { Project } from "../src/features/studio/types"
 
-test("VR entry controls and starting rooms remain reachable in a short viewport", async ({
+test("VR entry controls and starting rooms remain reachable in a short viewport @narrow", async ({
   page,
 }, info) => {
   const desktop = info.project.name === "desktop"

@@ -8,7 +8,7 @@ import {
 import { prepare, read } from "./upload-helpers"
 
 suite(
-  "opens official housing plans by address and saves the reviewed layout",
+  "opens official housing plans by address and saves the reviewed layout @narrow",
   async ({ page, request, projectIds }, info) => {
     const initial = await prepare(
       page,

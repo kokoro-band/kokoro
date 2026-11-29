@@ -14,7 +14,7 @@ import java.util.Set;
 
 /** The packaged contract is the only source of placement dimensions. */
 public final class FurnitureCatalog {
-    static final Set<String> CATEGORIES = Set.of("소파", "테이블", "의자", "장식", "침대", "수납", "기타");
+    static final Set<String> CATEGORIES = Set.of("소파", "테이블", "의자", "장식", "침대", "수납", "설비", "기타");
 
     private FurnitureCatalog() {}
 

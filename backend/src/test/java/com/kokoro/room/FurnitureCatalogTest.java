@@ -26,7 +26,9 @@ class FurnitureCatalogTest {
                 "table-oak", new Size(1.25, 0.7), "table-white", new Size(1, 1),
                 "chair-shell", new Size(0.65, 0.65), "chair-sand", new Size(0.65, 0.65),
                 "plant-olive", new Size(0.55, 0.55), "lamp-arc", new Size(0.5, 0.5)));
-        assertThat(catalog).hasSize(30)
+        assertThat(catalog).hasSize(32)
+                .containsEntry("bath-compact-toilet", new Size(.38, .64))
+                .containsEntry("kitchen-sink-unit", new Size(.88, .50))
                 .containsEntry("ikea-10449909", new Size(.55, .55))
                 .containsEntry("ikea-70353022", new Size(.98, .5))
                 .containsEntry("ikea-90534003", new Size(.45, .45))
@@ -49,11 +51,12 @@ class FurnitureCatalogTest {
     }
 
     @Test
-    void acceptsBedroomFurnitureForSaving() {
-        for (String category : List.of("침대", "수납")) {
+    void acceptsBedroomFurnitureAndFixturesForSaving() {
+        var pieces = Map.of("침대", "bed-linen", "수납", "storage-open", "설비", "bath-compact-toilet");
+        for (var entry : pieces.entrySet()) {
             ProjectInputLimits.furniture(List.of(
-                    new FurnitureItem("placed", "침대".equals(category) ? "bed-linen" : "storage-open",
-                            "가구", category, 3.0, 3.0, 90.0, "#BBCCDD")));
+                    new FurnitureItem("placed", entry.getValue(),
+                            "가구", entry.getKey(), 3.0, 3.0, 90.0, "#BBCCDD")));
         }
     }
 
@@ -95,7 +98,9 @@ class FurnitureCatalogTest {
         var mapper = JsonMapper.builder().build();
         var root = (tools.jackson.databind.node.ObjectNode) mapper.readTree(source());
         var items = (tools.jackson.databind.node.ArrayNode) root.path("items");
-        var shelf = (tools.jackson.databind.node.ObjectNode) items.get(items.size() - 1).deepCopy();
+        var shelf = (tools.jackson.databind.node.ObjectNode) items.valueStream()
+                .filter(item -> "ikea-70351886".equals(item.path("id").asString()))
+                .findFirst().orElseThrow().deepCopy();
         items.add(shelf.put("id", "duplicate-shelf"));
         assertThatThrownBy(() -> FurnitureCatalog.parse(root.toString())).hasMessageContaining("상품 번호");
         items.removeAll();

@@ -643,6 +643,42 @@
         "modelAsset": "ikea-90534003.glb",
         "modelSha256": "445eb45b0a31836cca5f1d37f25e388614989b375045bf9ba58795ad32e44579"
       }
+    },
+    {
+      "id": "bath-compact-toilet",
+      "name": "소형 도기 변기",
+      "category": "설비",
+      "description": "높이 78cm의 물탱크와 열린 뚜껑을 갖춘 코코로 예제 양변기",
+      "price": 214000,
+      "width": 0.38,
+      "depth": 0.64,
+      "color": "#E9E8E0",
+      "modelUrl": "/models/bath-compact-toilet.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "bath-compact-toilet.glb",
+        "modelSha256": "10e65e722fa3fe391297eeab206dbb2346f42f21eec7ad6116d42307ccff3917"
+      }
+    },
+    {
+      "id": "kitchen-sink-unit",
+      "name": "컴팩트 일자 싱크대",
+      "category": "설비",
+      "description": "상판 86cm에 싱크볼과 수전을 더한 높이 114cm의 코코로 예제 주방 하부장",
+      "price": 465000,
+      "width": 0.88,
+      "depth": 0.5,
+      "color": "#A0AEA2",
+      "modelUrl": "/models/kitchen-sink-unit.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "kitchen-sink-unit.glb",
+        "modelSha256": "5676f2b2ad8d325f300158a784476ee4c9fe76a82fa8b8cf1007f5081def1b65"
+      }
     }
   ],
   "dimensionKind": "mixed",

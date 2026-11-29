@@ -8,6 +8,7 @@ import {
 } from "seed-design/ui/chip-tabs"
 import { Type } from "@/components/kokoro/Type"
 import { catalog } from "../data"
+import { startCatalogDrag } from "../catalog-drag"
 import { formatPrice } from "../format"
 import { catalogCategories, type CatalogItem, type Category } from "../types"
 import { FurnitureThumb } from "./FurnitureThumb"
@@ -26,6 +27,7 @@ export function FurnitureLibrary({
   onSortChange,
   onAddFromPhoto,
   onAddFurniture,
+  allowDrag,
 }: {
   roomName: string
   category: Category
@@ -36,6 +38,7 @@ export function FurnitureLibrary({
   onSortChange: (sort: CatalogSort) => void
   onAddFromPhoto?: () => void
   onAddFurniture: (catalogId: string) => void
+  allowDrag: boolean
 }) {
   const searchRef = useRef<HTMLInputElement>(null)
   const [detail, setDetail] = useState<CatalogItem | null>(null)
@@ -203,48 +206,60 @@ export function FurnitureLibrary({
             </ActionButton>
           </div>
         ) : (
-          <ul className="library-products" aria-label="가구 목록">
-            {items.map((item) => (
-              <li key={item.id}>
-                <button
-                  className="library-product"
-                  type="button"
-                  aria-label={`${item.name} ${roomName}에 놓기`}
-                  aria-description={`가로 ${item.width} m, 깊이 ${item.depth} m, 예제 가격 ${formatPrice(item.price)}`}
-                  onClick={() => onAddFurniture(item.id)}
-                >
-                  <span className="library-product-preview">
-                    <FurnitureThumb
-                      catalogId={item.id}
-                      category={item.category}
-                      color={item.color}
-                    />
-                    <span className="library-product-add" aria-hidden>
-                      <Plus size={14} />
+          <>
+            {allowDrag && (
+              <Type as="p" variant="caption" className="catalog-drag-guide">
+                가구를 도면의 원하는 자리에 끌어다 놓으세요.
+              </Type>
+            )}
+            <ul className="library-products" aria-label="가구 목록">
+              {items.map((item) => (
+                <li key={item.id}>
+                  <button
+                    className="library-product"
+                    type="button"
+                    draggable={allowDrag}
+                    onDragStart={(event) => {
+                      if (allowDrag)
+                        startCatalogDrag(event.dataTransfer, item.id)
+                    }}
+                    aria-label={`${item.name} ${roomName}에 놓기`}
+                    aria-description={`가로 ${item.width} m, 깊이 ${item.depth} m, 예제 가격 ${formatPrice(item.price)}`}
+                    onClick={() => onAddFurniture(item.id)}
+                  >
+                    <span className="library-product-preview">
+                      <FurnitureThumb
+                        catalogId={item.id}
+                        category={item.category}
+                        color={item.color}
+                      />
+                      <span className="library-product-add" aria-hidden>
+                        <Plus size={14} />
+                      </span>
                     </span>
-                  </span>
-                  <Type variant="label">{item.name}</Type>
-                  <Type variant="caption" numeric>
-                    {item.width} × {item.depth} m
-                  </Type>
-                  <Type variant="heading" numeric>
-                    {formatPrice(item.price)}
-                  </Type>
-                </button>
-                <button
-                  type="button"
-                  className="library-detail-trigger"
-                  aria-label={`${item.name} 상세 보기`}
-                  onClick={(event) => {
-                    detailTrigger.current = event.currentTarget
-                    setDetail(item)
-                  }}
-                >
-                  상세 보기 <ChevronRight size={13} aria-hidden />
-                </button>
-              </li>
-            ))}
-          </ul>
+                    <Type variant="label">{item.name}</Type>
+                    <Type variant="caption" numeric>
+                      {item.width} × {item.depth} m
+                    </Type>
+                    <Type variant="heading" numeric>
+                      {formatPrice(item.price)}
+                    </Type>
+                  </button>
+                  <button
+                    type="button"
+                    className="library-detail-trigger"
+                    aria-label={`${item.name} 상세 보기`}
+                    onClick={(event) => {
+                      detailTrigger.current = event.currentTarget
+                      setDetail(item)
+                    }}
+                  >
+                    상세 보기 <ChevronRight size={13} aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </div>
     </div>

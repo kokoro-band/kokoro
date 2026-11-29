@@ -38,6 +38,7 @@ export function RoomNavigator({
   onCategoryChange,
   onAddFurniture,
   onAddFromPhoto,
+  allowCatalogDrag,
   onSelectFurniture,
   issues,
   onSelectIssue,
@@ -53,6 +54,7 @@ export function RoomNavigator({
   onAddFurniture: (catalogId: string) => void
   /** 사진으로 크기를 재서 가구를 추가합니다. 없으면 버튼을 숨깁니다. */
   onAddFromPhoto?: () => void
+  allowCatalogDrag: boolean
   onSelectFurniture: (id: string) => void
   issues: PlacementIssue[]
   onSelectIssue: (id: string) => void
@@ -154,6 +156,7 @@ export function RoomNavigator({
         <div className="panel-body">
           {issueList}
           <FurnitureLibrary
+            allowDrag={allowCatalogDrag}
             roomName={room?.name ?? "집"}
             query={query}
             sort={sort}

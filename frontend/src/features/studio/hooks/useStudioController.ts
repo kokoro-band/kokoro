@@ -47,6 +47,7 @@ import {
 import { roomCenter } from "@/features/studio/house-navigation"
 import {
   constrainFurniturePose,
+  canDropFurniture,
   findFreePlacement,
   findFurniturePlacement,
   turnBlocker,
@@ -850,7 +851,27 @@ export function useStudioController() {
       )
       return false
     }
-    commitFurniture([...projectRef.current.furniture, placed])
+    return commitNewFurniture(placed)
+  }
+
+  function dropFurniture(item: Furniture, focus?: RoomLabel | null) {
+    if (
+      isConfirmationPending(commandReviewRef.current) ||
+      conflictRef.current?.status === "applying"
+    )
+      return false
+    if (!canDropFurniture(projectRef.current, item, focus)) {
+      setNotice(
+        "이 자리에는 놓을 수 없어요. 방 안의 빈자리에 놓아 주세요.",
+        "critical"
+      )
+      return false
+    }
+    return commitNewFurniture(item)
+  }
+
+  function commitNewFurniture(item: Furniture) {
+    commitFurniture([...projectRef.current.furniture, item])
     setSelectedId(item.id)
     setNotice(`${withObjectParticle(item.name)} 놓았어요.`)
     return true
@@ -1690,6 +1711,7 @@ export function useStudioController() {
     setLeftTab,
     setCategory,
     addFurniture,
+    dropFurniture,
     retryUpload,
     setMode,
     undo,

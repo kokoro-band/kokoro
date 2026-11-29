@@ -23,6 +23,7 @@ import {
   type DoorState,
 } from "./room-geometry"
 import { fitPlanCamera } from "./plan-view"
+import { loadFloorMaps } from "./floor-patterns"
 import { overviewDistance } from "./overview-camera"
 import { mountPlanDimensions } from "./plan-dimensions"
 import { viewForward } from "./keyboard-nudge"
@@ -338,25 +339,16 @@ export function RoomScene({
       }
       scene.add(sun)
 
-      let floorMap: THREE.Texture | undefined
+      const floorMaps = loadFloorMaps(
+        room?.rooms ?? [],
+        renderer.capabilities.getMaxAnisotropy()
+      )
       let roomGroup: THREE.Group
       if (room) {
-        if (showFinishes) {
-          floorMap = new THREE.TextureLoader().load(
-            `${import.meta.env.BASE_URL}models/finishes/oak-floor.webp`
-          )
-          floorMap.colorSpace = THREE.SRGBColorSpace
-          floorMap.wrapS = floorMap.wrapT = THREE.RepeatWrapping
-          floorMap.repeat.set(1 / 2.4, 1 / 1.2)
-          floorMap.anisotropy = Math.min(
-            4,
-            renderer.capabilities.getMaxAnisotropy()
-          )
-        }
         roomGroup = buildRoomGroup(room, mode, doorAnglesRef.current, {
           overview,
           focusRoom,
-          floorMap,
+          floorMaps,
         })
         if (overview) {
           const extent = Math.max(bounds.width, bounds.depth) * 4
@@ -370,10 +362,14 @@ export function RoomScene({
           roomGroup.add(shadow)
         }
       } else {
-        roomGroup = buildDimensionRoom(mode, {
-          ...bounds,
-          height: projectHeight,
-        })
+        roomGroup = buildDimensionRoom(
+          mode,
+          {
+            ...bounds,
+            height: projectHeight,
+          },
+          floorMaps.get("oak")
+        )
       }
       scene.add(roomGroup)
       const doors = (roomGroup.userData.doors as DoorState[] | undefined) ?? []
@@ -824,7 +820,7 @@ export function RoomScene({
           if (grid instanceof THREE.GridHelper) grid.dispose()
         })
         disposeGroup(roomGroup)
-        floorMap?.dispose()
+        for (const texture of floorMaps.values()) texture.dispose()
         disposeGroup(furnitureGroup)
         for (const helper of doorHighlights.values()) {
           helper.geometry.dispose()

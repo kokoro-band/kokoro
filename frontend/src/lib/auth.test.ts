@@ -102,6 +102,42 @@ describe("http client authorization", () => {
     expect(sent).toBe("Bearer t-1")
   })
 
+  it.each([null, "previous-token", "fresh-token"])(
+    "keeps the new login when a request from the previous session (%s) returns 401",
+    async (previousToken) => {
+      if (previousToken) {
+        respond(200, {
+          token: previousToken,
+          username: "alice",
+          expiresAt: future,
+        })
+        await login("alice", "pw")
+      }
+
+      httpClient.defaults.adapter = async (config) => {
+        // Complete a fresh login while the original API call is in flight.
+        respond(200, {
+          token: "fresh-token",
+          username: "alice",
+          expiresAt: future,
+        })
+        await login("alice", "pw")
+        throw new AxiosError("unauthorized", undefined, config, undefined, {
+          data: {},
+          status: 401,
+          statusText: "",
+          headers: {},
+          config,
+        })
+      }
+
+      await expect(httpClient.get("/projects")).rejects.toMatchObject({
+        status: 401,
+      })
+      expect(currentSession()?.token).toBe("fresh-token")
+    }
+  )
+
   it("clears the session when the server answers 401", async () => {
     respond(200, { token: "t-1", username: "alice", expiresAt: future })
     await login("alice", "pw")

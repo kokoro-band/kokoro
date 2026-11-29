@@ -39,6 +39,7 @@ export function RoomNavigator({
   onTabChange,
   onCategoryChange,
   onSetFinish,
+  onImportFinishes,
   onAddFurniture,
   onAddFromPhoto,
   allowCatalogDrag,
@@ -53,6 +54,7 @@ export function RoomNavigator({
   selectedId: string | null
   onRoomChange: (index: number | null) => void
   onTabChange: (tab: "furniture" | "placed") => void
+  onImportFinishes?: () => void
   onSetFinish?: (index: number | null, surface: Surface, id: string) => void
   onCategoryChange: (category: Category) => void
   onAddFurniture: (catalogId: string) => void
@@ -154,6 +156,7 @@ export function RoomNavigator({
           model={project.room}
           index={room ? roomIndex : null}
           onSelect={onSetFinish}
+          onImport={onImportFinishes}
           draggable={allowCatalogDrag}
         />
       ) : activeTab === "rooms" ? (

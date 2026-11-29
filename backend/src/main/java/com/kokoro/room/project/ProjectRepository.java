@@ -28,6 +28,8 @@ public interface ProjectRepository {
 
     void replace(RenovationProject project);
 
+    void replaceRoom(RenovationProject project);
+
     void rename(String id, String name, Instant updatedAt);
 
     void insertCopy(String sourceId, RenovationProject copy);

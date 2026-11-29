@@ -359,6 +359,7 @@ export function ArrangeView({
       onTabChange={studio.setLeftTab}
       onCategoryChange={studio.setCategory}
       onSetFinish={studio.setFinish}
+      onImportFinishes={studio.importLocalFinishes}
       onAddFurniture={addFurniture}
       onAddFromPhoto={() => setPhotoOpen(true)}
       allowCatalogDrag={!isMobile && studio.mode !== "vr"}

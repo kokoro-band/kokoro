@@ -67,8 +67,12 @@ export async function addFurniture(
     .getByRole("button", { name: `${name} 거실에 놓기`, exact: true })
     .click()
   const saved = await response
-  if (saved.ok() && (page.viewportSize()?.width ?? Infinity) < 820)
-    await page.getByRole("button", { name: "선택한 가구", exact: true }).click()
+  const selectionTools = page.getByRole("button", {
+    name: "선택한 가구",
+    exact: true,
+  })
+  if (saved.ok() && (await page.locator(".arrange-mobile").count()))
+    await selectionTools.click()
   return saved
 }
 export async function reloadProject(page: Page, saved: Project) {

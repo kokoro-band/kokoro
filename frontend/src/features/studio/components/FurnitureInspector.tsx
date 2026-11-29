@@ -63,11 +63,18 @@ export function FurnitureInspector({
           <Type variant="title" as="h2" maxLines={2} title={selected.name}>
             {selected.name}
           </Type>
-          <Type variant="caption" numeric maxLines={1}>
-            {item
-              ? `${formatPrice(item.price)} · ${item.width} × ${item.depth} m`
-              : selected.category}
-          </Type>
+          {item ? (
+            <>
+              <Type variant="label" numeric>
+                {formatPrice(item.price)}
+              </Type>
+              <Type variant="caption" numeric>
+                가로 × 깊이 {item.width} × {item.depth} m
+              </Type>
+            </>
+          ) : (
+            <Type variant="caption">{selected.category}</Type>
+          )}
         </div>
         {onClose && (
           <ActionButton

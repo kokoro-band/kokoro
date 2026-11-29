@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import { createHash } from "node:crypto"
 import { readFileSync } from "node:fs"
 
 import { describe, expect, it } from "vite-plus/test"
@@ -35,12 +36,15 @@ describe("shared furniture catalog", () => {
         ["storage-vanity", 0.86, 0.5],
       ])
     )
-    for (const item of catalog) {
+    for (const item of source.items) {
       if (!item.modelUrl) continue
       const bytes = readFileSync(
         new URL(`../../../public${item.modelUrl}`, import.meta.url)
       )
       expect(bytes.subarray(0, 4).toString()).toBe("glTF")
+      expect(createHash("sha256").update(bytes).digest("hex")).toBe(
+        item.provenance.publishedModelSha256 ?? item.provenance.modelSha256
+      )
     }
   })
 

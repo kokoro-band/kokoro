@@ -85,7 +85,7 @@ function NoticeSnackbar({
 function Studio() {
   const studio = useStudioController()
   const uploadRef = useRef<HTMLInputElement>(null)
-  const isMobile = useMediaQuery("(max-width: 820px)")
+  const compactArrange = useMediaQuery("(max-width: 1023px)")
   const hasRooms = Boolean(studio.project.room?.rooms?.length)
   const [view, setView] = useState<StudioView>(() =>
     hasRooms ? "arrange" : "structure"
@@ -197,7 +197,7 @@ function Studio() {
                 <ArrangeView
                   studio={studio}
                   roomIndex={roomIndex}
-                  isMobile={isMobile}
+                  isMobile={compactArrange}
                   onRoomChange={setRoomIndex}
                   onOpenStructure={() => setView("structure")}
                 />

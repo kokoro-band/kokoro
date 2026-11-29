@@ -19,6 +19,7 @@
         "priceKind": "example",
         "modelAsset": "loungeSofa.glb",
         "modelSha256": "1886b811c0d3ad0d8525a4fd43adf4112c497c8e0ed906f06877ca3517f4c7dd",
+        "publishedModelSha256": "349f1a32da480dc20c98beb3170923603949615b415f60c0b93c1812a7cf8c9e",
         "license": "CC0-1.0",
         "sourceUrl": "https://kenney.nl/assets/furniture-kit"
       }
@@ -38,6 +39,7 @@
         "priceKind": "example",
         "modelAsset": "loungeDesignSofa.glb",
         "modelSha256": "b4f4e6850118e409da301df678228c703b6ac02e94fbb9dbde61543af817fa53",
+        "publishedModelSha256": "6a3b703c253874da45234ff2b1ba2ff81853f2ad41aa289b4d4dbdd17f59b482",
         "license": "CC0-1.0",
         "sourceUrl": "https://kenney.nl/assets/furniture-kit"
       }
@@ -57,6 +59,7 @@
         "priceKind": "example",
         "modelAsset": "table.glb",
         "modelSha256": "ff1a94498d023957f4bc3ff6f55a7a82977d336dbf01a573b3364f03afe5ff61",
+        "publishedModelSha256": "d865ea1c0dff79848ac361003a932c57d5e43c4b13bc977be34bd8f4871ab3b5",
         "license": "CC0-1.0",
         "sourceUrl": "https://kenney.nl/assets/furniture-kit"
       }
@@ -76,6 +79,7 @@
         "priceKind": "example",
         "modelAsset": "tableRound.glb",
         "modelSha256": "f8daea9124a542a00b7bdacfddac82dc468573d43e44d7b54dd6316e9695754b",
+        "publishedModelSha256": "3bf317a76749bb471e20ec114b0316a47f1094570788c413c3fc09aea85e1335",
         "license": "CC0-1.0",
         "sourceUrl": "https://kenney.nl/assets/furniture-kit"
       }
@@ -95,6 +99,7 @@
         "priceKind": "example",
         "modelAsset": "loungeChair.glb",
         "modelSha256": "ddfe6bc4b3451bca61666d7b614552d6ed2a03d82fc76244b72ae3155874dc6c",
+        "publishedModelSha256": "3745de3147b8b4dd95137ce7bed97ce1ca34f1676e9a9bf99de551b74e129422",
         "license": "CC0-1.0",
         "sourceUrl": "https://kenney.nl/assets/furniture-kit"
       }
@@ -114,6 +119,7 @@
         "priceKind": "example",
         "modelAsset": "chairCushion.glb",
         "modelSha256": "33544228984857f2cb502b58452fed72157335f9b1caf29e96da5c9094c53fdc",
+        "publishedModelSha256": "7847ae11b4c0ea5608c9ed7bddc1950b578449227baffb1ffa2b62bd47ae59a5",
         "license": "CC0-1.0",
         "sourceUrl": "https://kenney.nl/assets/furniture-kit"
       }
@@ -133,6 +139,7 @@
         "priceKind": "example",
         "modelAsset": "pottedPlant.glb",
         "modelSha256": "5b760eda2766f75fda36b2c5df652a1662f82981ef64cd8fa7fe7bcd386b3a15",
+        "publishedModelSha256": "55b62f2b9d79a6fd59a77fba3652309e3ce25088790b803e6038d19b6699841e",
         "license": "CC0-1.0",
         "sourceUrl": "https://kenney.nl/assets/furniture-kit"
       }
@@ -152,6 +159,7 @@
         "priceKind": "example",
         "modelAsset": "lampRoundFloor.glb",
         "modelSha256": "50fe1b5b588edf15bfa9cc880f71a02a4fda6036350b24733d0ef4de5cc5e908",
+        "publishedModelSha256": "ca603ab8cd272b37d85eb8744870b73063cd5b340860fde8e36d3031a5df8720",
         "license": "CC0-1.0",
         "sourceUrl": "https://kenney.nl/assets/furniture-kit"
       }
@@ -171,7 +179,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "bed-linen.glb",
-        "modelSha256": "758b05cde425c776bca7711f3206fc45602267ab92f8fc7cf8d3c431efce9fb2"
+        "modelSha256": "72c41cce7704037eef7806d1b75b0a463608d68af159b5bce651e543bb6535b4"
       }
     },
     {
@@ -189,7 +197,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "bed-day.glb",
-        "modelSha256": "e409c1e6c0a5afdfae2cb676340cb6868dabe027c5be7ed46970a76d501e9fd5"
+        "modelSha256": "555d9eac01626942d0bc77db38381eef3dce8b642f9389108370901132daab81"
       }
     },
     {
@@ -207,7 +215,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "storage-reed.glb",
-        "modelSha256": "c57514fc15ede9f5bf36ca22953d32826a949905e51ac30c5f87c3212f18e790"
+        "modelSha256": "e302537ed817c68a6db8c5c49907ce72052b660612d1c4a4909b31efba8b489e"
       }
     },
     {
@@ -225,7 +233,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "storage-open.glb",
-        "modelSha256": "8d2d3b40b071128d535b1780db9bb06c7d7415ab5d02c53eca4f95db98111045"
+        "modelSha256": "6aaf08c3b43dbbf33c1fa197252a377701ad92e0e993366e3720ff67d5b039d4"
       }
     },
     {
@@ -243,7 +251,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "storage-drawer.glb",
-        "modelSha256": "8627b12f0953f98ad6711a8b4463a5bd3711ee811d468520539b15f404fe9211"
+        "modelSha256": "dc1a48c122f29d94c37473180e0ef2a74c5373c2ad2210e218db443fd1554d2b"
       }
     },
     {
@@ -261,7 +269,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "storage-media.glb",
-        "modelSha256": "d331752c50bb0f30e4fa504c7667907e6135a4ed6d1cf2f670f1c84eedfccf00"
+        "modelSha256": "8c5743bc1ebcad7a80cb4516ad315ff5ed00c7df36b8ba7ef428293c9d8c58d9"
       }
     },
     {
@@ -279,7 +287,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "table-dining.glb",
-        "modelSha256": "aed2f6bdd45702e68c6b8726db9fb26a5b2c36c0e92a5c66b4f6ce85b478cb09"
+        "modelSha256": "4ef1ebb3f71cf1807c7bcdee1b95bbba28b1f0eb1696125bb57146540d7cc9a7"
       }
     },
     {
@@ -297,7 +305,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "table-writing.glb",
-        "modelSha256": "25b98e06dd9628131053d38388b3e5d551eba97267fb2f8908e9d09baf6273a9"
+        "modelSha256": "dc190d4efd130472bcafde14bcb58133bd668adc77510d61da100aba8956addb"
       }
     },
     {
@@ -315,7 +323,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "table-side.glb",
-        "modelSha256": "e06a00e202eac5ad539bf56aaa071488ab81ca979e2a0f0e6e47b0a5df029480"
+        "modelSha256": "25a16ca46209870e03616d123612253a2772a8d961409bca4d89c02d6f76ba46"
       }
     },
     {
@@ -333,7 +341,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "chair-bench.glb",
-        "modelSha256": "db892fff38e20a9177686327069fbc73bb848735500525f544d6f0bb6dc93d54"
+        "modelSha256": "25f8b552e09fb871b5b6911b010ac5b095c6075d70234886b5b3d74eec580726"
       }
     },
     {
@@ -351,7 +359,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "chair-stool.glb",
-        "modelSha256": "eb76159d5587769efc41c02cc008226f82bb1ccef1c1b2750dc8d6c8ea5f4c5a"
+        "modelSha256": "228a767c7dc99ea4cd644a73783ac74a0bbfcfb15c343e783612f7086ca74223"
       }
     },
     {
@@ -369,7 +377,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "sofa-reading.glb",
-        "modelSha256": "d6cda4c9b26935335d2b147adacc7235439c5cc558d3fdd90810a06b115b73a1"
+        "modelSha256": "05a875851556a1b6ee4a4d2ad8b8b7eac6fb9ec68f853c935cacc56aae8b06ce"
       }
     },
     {
@@ -387,7 +395,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "table-island.glb",
-        "modelSha256": "646921c2b3887e9423c4b2b6949a01effc6959e3b95f06b519d278fa895b018a"
+        "modelSha256": "06b2ebea20cdb6b1baf105637cbb798c0cf2f55bb9535e28182f4e403b2918ec"
       }
     },
     {
@@ -405,7 +413,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "storage-cart.glb",
-        "modelSha256": "cf88945705da3ab3f8f6675cb0cf375108645c314e6a2b87ea4212a9c7794e00"
+        "modelSha256": "bf800e3671cb5562869270d3a296cd138082e01c4fff053e825da553c108f00c"
       }
     },
     {
@@ -423,7 +431,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "storage-linen.glb",
-        "modelSha256": "21788de6e55dd476ff25e6228e978dc98187651ca64bb81050a19c583b156f13"
+        "modelSha256": "9e42acda2e5ba515d48187657e8ad4b9c1b534ef434e1747860e1077d75f163d"
       }
     },
     {
@@ -441,7 +449,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "storage-vanity.glb",
-        "modelSha256": "5d84f494e539df908a6e782b6320302f9b0852cdf415564321a333691db0dbf8"
+        "modelSha256": "013a3ccfee6f7078afc0372bcee7976d45ee68ce53397f7172ed0bc42bf3e529"
       }
     }
   ],

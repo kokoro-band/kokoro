@@ -25,7 +25,7 @@
 
 ## 모델 좌표와 출처
 
-현재 배치 화면의 GLB와 썸네일은 코코로에서 Blender로 제작했습니다. 기존 8종의 `provenance.modelAsset`과 `provenance.modelSha256`은 처음 사용한 Kenney Furniture Kit 2.0 원본의 이름과 확인값입니다. 코코로 자체 제작으로 등록한 가구는 `provenance.kind`에 `kokoro-blender`를 표시하고 실제 배포 GLB의 파일명과 SHA-256을 기록합니다. 당시 원본과 라이선스는 `frontend/public/models/LICENSE.txt`에서 확인할 수 있습니다.
+현재 배치 화면의 GLB와 썸네일은 코코로에서 Blender로 제작했습니다. 기존 8종의 `provenance.modelAsset`과 `provenance.modelSha256`은 처음 사용한 Kenney Furniture Kit 2.0 원본의 이름과 확인값입니다. 이 8종은 `provenance.publishedModelSha256`에 현재 배포하는 GLB의 SHA-256을 기록합니다. 코코로 자체 제작으로 등록한 가구는 `provenance.kind`에 `kokoro-blender`를 표시하고 `modelAsset`과 `modelSha256`에 배포 GLB의 파일명과 SHA-256을 기록합니다. 당시 원본과 라이선스는 `frontend/public/models/LICENSE.txt`에서 확인할 수 있습니다.
 
 배치 좌표는 미터입니다. X는 폭 방향이고 Y는 위쪽이며 Z는 깊이 방향입니다. 현재 GLB는 폭과 깊이를 카탈로그 규격에 맞춰 만들었습니다. 바닥은 Y=0이고 원점은 바닥 면의 중심입니다. 앞뒤가 있는 가구의 정면은 +Z를 향합니다. 로더는 다른 GLB도 같은 배치 영역에 맞출 수 있도록 각 축의 크기와 위치를 보정합니다. 화면에 보이는 높이는 예제 모델의 치수입니다.
 
@@ -39,7 +39,7 @@ GLB를 기다리는 동안 대체 모델이 먼저 나타납니다. 대체 모�
 blender -b --factory-startup -P tools/blender/furniture.py -- --output /tmp/kokoro-models bed-linen storage-open
 ```
 
-배포할 파일을 `frontend/public/models/`와 그 아래 `thumbnails/`로 복사합니다. `kokoro-blender`로 등록한 GLB를 바꾸면 계약 파일의 해당 SHA-256도 함께 갱신합니다.
+배포할 파일을 `frontend/public/models/`와 그 아래 `thumbnails/`로 복사합니다. GLB를 바꾸면 계약 파일에서 배포 파일에 해당하는 SHA-256도 함께 갱신합니다.
 
 ## 변경과 검증
 

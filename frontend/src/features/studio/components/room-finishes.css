@@ -59,7 +59,8 @@
   border: 1px solid #0001;
 }
 .finish-oak,
-.finish-walnut {
+.finish-walnut,
+.finish-stone {
   background-size: 180%;
   background-blend-mode: multiply;
 }

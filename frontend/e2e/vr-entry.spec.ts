@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { sampleRoom } from "../src/features/studio/sample-room"
+import starter from "../../docs/contracts/starter-home.json"
 import type { Project } from "../src/features/studio/types"
 
 test("VR entry controls and starting rooms remain reachable in a short viewport @narrow", async ({
@@ -9,21 +9,14 @@ test("VR entry controls and starting rooms remain reachable in a short viewport 
   await page.setViewportSize(
     desktop ? { width: 844, height: 390 } : { width: 667, height: 375 }
   )
-  // The API demo has no floor plan. Use the furnished demo's multi-room plan.
-  await page.route("**/projects/living-room-01", async (route) => {
-    const response = await route.fetch()
-    const project = (await response.json()) as Project
-    await route.fulfill({
-      response,
-      json: {
-        ...project,
-        room: sampleRoom,
-        dimensions: { ...sampleRoom.bounds, height: sampleRoom.wallHeight },
-        furniture: [],
-      },
-    })
-  })
+  const loading = page.waitForResponse((response) =>
+    response.url().endsWith("/projects/living-room-01")
+  )
   await page.goto("./")
+  const project = (await (await loading).json()) as Project
+  expect(project.name).toBe(starter.name)
+  expect(project.room).toMatchObject(starter.room)
+  expect(project.furniture).toMatchObject(starter.furniture)
   await page.getByRole("radio", { name: "VR", exact: true }).click()
   const entry = page.getByRole("region", { name: "VR 둘러보기" })
   await entry.getByText("컨트롤러 조작법", { exact: true }).click()

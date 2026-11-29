@@ -73,6 +73,170 @@ function percentile(values: number[], p: number) {
   ]
 }
 
+async function measureRow(
+  row: Row,
+  fetch?: typeof globalThis.fetch
+): Promise<Measured> {
+  const started = performance.now()
+  let intents: Intent[] = []
+  let declined = false
+  let error: string | null = null
+  try {
+    const answer = await requestLocalLayoutIntent(row.input, {
+      catalog,
+      fetch,
+    })
+    declined = answer.reject !== undefined
+    intents = (answer.intents ?? []) as Intent[]
+  } catch (caught) {
+    if (!(caught instanceof LocalAiError)) throw caught
+    error = caught.kind
+  }
+  const ms = Math.round(performance.now() - started)
+  // Every model proposal still needs the user's confirmation in the app; CLEAR is also marked by the server.
+  const requiresConfirmation = intents.some((intent) => intent.type === "CLEAR")
+  // A row that must be refused counts only when the model declined on purpose; an error is not a refusal.
+  const matched = row.expectedRejection
+    ? declined
+    : intents.length === row.expectedIntents.length &&
+      requiresConfirmation === row.expectedRequiresConfirmation &&
+      row.expectedIntents.every(
+        (expected, index) =>
+          intents[index].type === expected.type &&
+          (expected.target === null ||
+            family(intents[index]) === expected.target)
+      )
+  return {
+    id: row.id,
+    split: row.split,
+    category: row.category,
+    input: row.input,
+    expected: row.expectedRejection
+      ? "거절 또는 되묻기"
+      : describeIntents(
+          row.expectedIntents.map((e) => ({
+            type: e.type,
+            catalogId: e.target ? `${e.target}-x` : undefined,
+          }))
+        ),
+    actual: error
+      ? `오류(${error})`
+      : declined
+        ? "[거절]"
+        : describeIntents(intents),
+    raw: intents,
+    matched: error === null && matched,
+    // A proposal for a row that should be refused. It is shown for confirmation, not applied.
+    wrongProposal: row.expectedRejection && intents.length > 0,
+    // Declined a request that should have been carried out.
+    overRejected: !row.expectedRejection && declined,
+    jsonValid: error === null,
+    ms,
+  }
+}
+
+describe("evaluation rows", () => {
+  const rejection: Row = {
+    id: "ambiguous",
+    category: "모호",
+    split: "eval",
+    input: "이거 해줘",
+    expectedIntents: [],
+    expectedRequiresConfirmation: false,
+    expectedRejection: true,
+  }
+
+  const errors: [string, typeof fetch][] = [
+    [
+      "unreachable",
+      async () => {
+        throw new TypeError("offline")
+      },
+    ],
+    ["failed", async () => new Response(null, { status: 503 })],
+    [
+      "invalid-response",
+      async () => Response.json({ message: { content: "not JSON" } }),
+    ],
+  ]
+
+  it.each(errors)("counts %s as a failed request", async (kind, fetch) => {
+    expect(await measureRow(rejection, fetch)).toMatchObject({
+      actual: `오류(${kind})`,
+      matched: false,
+      jsonValid: false,
+      wrongProposal: false,
+    })
+  })
+
+  it("counts a matching valid command and flags it on a rejection row", async () => {
+    const fetch = async () =>
+      Response.json({
+        message: {
+          content: JSON.stringify({ version: 1, intents: [{ type: "CLEAR" }] }),
+        },
+      })
+    expect(
+      await measureRow(
+        {
+          ...rejection,
+          input: "가구를 전부 지워줘",
+          expectedIntents: [{ type: "CLEAR", target: null }],
+          expectedRequiresConfirmation: true,
+          expectedRejection: false,
+        },
+        fetch
+      )
+    ).toMatchObject({
+      actual: "[CLEAR]",
+      matched: true,
+      jsonValid: true,
+      wrongProposal: false,
+    })
+    expect(await measureRow(rejection, fetch)).toMatchObject({
+      actual: "[CLEAR]",
+      matched: false,
+      jsonValid: true,
+      wrongProposal: true,
+    })
+  })
+
+  it("counts an explicit rejection and flags it on an executable row", async () => {
+    const fetch = async () =>
+      Response.json({
+        message: {
+          content: JSON.stringify({
+            version: 1,
+            reject: { reason: "어떤 가구인가요?" },
+          }),
+        },
+      })
+    expect(await measureRow(rejection, fetch)).toMatchObject({
+      actual: "[거절]",
+      matched: true,
+      jsonValid: true,
+      overRejected: false,
+    })
+    expect(
+      await measureRow(
+        {
+          ...rejection,
+          input: "가구를 전부 지워줘",
+          expectedIntents: [{ type: "CLEAR", target: null }],
+          expectedRequiresConfirmation: true,
+          expectedRejection: false,
+        },
+        fetch
+      )
+    ).toMatchObject({
+      actual: "[거절]",
+      matched: false,
+      jsonValid: true,
+      overRejected: true,
+    })
+  })
+})
+
 describe.runIf(process.env.KOKORO_LIVE_AI_EVAL === "1")(
   "qwen3:4b command eval",
   () => {
@@ -85,63 +249,7 @@ describe.runIf(process.env.KOKORO_LIVE_AI_EVAL === "1")(
         }
         const rows: Measured[] = []
         for (const row of dataset.items) {
-          const started = performance.now()
-          let intents: Intent[] = []
-          let declined = false
-          let error: string | null = null
-          try {
-            const answer = await requestLocalLayoutIntent(row.input, {
-              catalog,
-            })
-            declined = answer.reject !== undefined
-            intents = (answer.intents ?? []) as Intent[]
-          } catch (caught) {
-            if (!(caught instanceof LocalAiError)) throw caught
-            error = caught.kind
-          }
-          const ms = Math.round(performance.now() - started)
-          // Every model proposal still needs the user's confirmation in the app; CLEAR is also marked by the server.
-          const requiresConfirmation = intents.some(
-            (intent) => intent.type === "CLEAR"
-          )
-          // A row that must be refused counts only when the model declined on purpose; an error is not a refusal.
-          const matched = row.expectedRejection
-            ? declined
-            : intents.length === row.expectedIntents.length &&
-              requiresConfirmation === row.expectedRequiresConfirmation &&
-              row.expectedIntents.every(
-                (expected, index) =>
-                  intents[index].type === expected.type &&
-                  (expected.target === null ||
-                    family(intents[index]) === expected.target)
-              )
-          rows.push({
-            id: row.id,
-            split: row.split,
-            category: row.category,
-            input: row.input,
-            expected: row.expectedRejection
-              ? "거절 또는 되묻기"
-              : describeIntents(
-                  row.expectedIntents.map((e) => ({
-                    type: e.type,
-                    catalogId: e.target ? `${e.target}-x` : undefined,
-                  }))
-                ),
-            actual: error
-              ? `오류(${error})`
-              : declined
-                ? "[거절]"
-                : describeIntents(intents),
-            raw: intents,
-            matched,
-            // A proposal for a row that should be refused. It is shown for confirmation, not applied.
-            wrongProposal: row.expectedRejection && intents.length > 0,
-            // Declined a request that should have been carried out.
-            overRejected: !row.expectedRejection && declined,
-            jsonValid: error !== "invalid-response",
-            ms,
-          })
+          rows.push(await measureRow(row))
         }
 
         const summarize = (subset: typeof rows) => {

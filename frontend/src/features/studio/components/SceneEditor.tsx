@@ -35,6 +35,7 @@ import {
 } from "lucide-react"
 import type { ViewportCameraTools } from "../RoomScene"
 import { HelpBubbleAnchor } from "seed-design/ui/help-bubble"
+import type { ApplyFinish } from "../finish-drag"
 import type { CatalogPlacement } from "../catalog-drag"
 import { ProgressCircle } from "seed-design/ui/progress-circle"
 import {
@@ -122,8 +123,10 @@ export function SceneEditor({
   onConstrainPose,
   onPlace,
   catalogPlacement,
+  onDropFinish,
 }: {
   project: Project
+  onDropFinish?: ApplyFinish
   catalogPlacement?: CatalogPlacement
   focusRoom: RoomLabel | null
   minimap?: ReactNode
@@ -508,6 +511,7 @@ export function SceneEditor({
             onConstrainPose={onConstrainPose}
             onPlace={onPlace}
             catalogPlacement={catalogPlacement}
+            onDropFinish={onDropFinish}
             doorStates={doorStates}
             highlightedDoorId={highlightedDoorId}
             onDoorChange={onDoorChange}

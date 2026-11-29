@@ -769,6 +769,22 @@ describe("사진으로 가구 추가", () => {
   })
 })
 
+it("starts dragging a finish without applying it to the selected room", async () => {
+  const ui = await setup()
+  await ui.click("마감재")
+  const walnut = ui.button("월넛 마루")
+  expect(walnut.getAttribute("draggable")).toBe("true")
+  const transfer = new DataTransfer()
+  const start = new Event("dragstart", { bubbles: true })
+  Object.defineProperty(start, "dataTransfer", { value: transfer })
+  await act(async () => {
+    walnut.dispatchEvent(start)
+  })
+  expect(transfer.effectAllowed).toBe("copy")
+  expect(transfer.getData(transfer.types[0])).toBe("walnut")
+  expect(ui.saved().room?.rooms[0].floorFinish).toBeUndefined()
+})
+
 it("방 마감을 즉시 적용하고 가구와 섞인 실행 취소와 다시 실행을 저장한다", async () => {
   const ui = await setup()
   await ui.click("마감재")

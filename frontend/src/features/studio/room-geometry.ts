@@ -273,6 +273,7 @@ function buildWall(
       )
     )
     mesh.rotation.y = frame.angle
+    mesh.userData.finishWall = wall
     mesh.castShadow = true
     mesh.receiveShadow = true
     group.add(mesh)

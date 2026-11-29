@@ -71,7 +71,7 @@ for (const [name, paths, expected] of [
   ],
   [
     "prose only",
-    ["README.md", "docs/architecture.md"],
+    ["README.md", "AGENTS.md", "docs/development.md", "docs/contracts/README.md"],
     { frontend: false, backend: false, localAi: false, ollama: false },
   ],
   [

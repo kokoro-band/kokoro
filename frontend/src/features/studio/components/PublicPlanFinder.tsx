@@ -6,6 +6,7 @@ import {
   publicPlanName,
   publicPlanSource,
   type PublicFloorPlan,
+  type PlanOrientation,
 } from "../public-floor-plans"
 
 function normalize(text: string) {
@@ -84,5 +85,40 @@ export function PublicPlanFinder({
         한국토지주택공사 평면도 출처
       </a>
     </section>
+  )
+}
+
+export function PublicPlanOrientation({
+  orientation,
+  onChange,
+}: {
+  orientation: PlanOrientation
+  onChange: (next: PlanOrientation) => void
+}) {
+  return (
+    <div
+      className="public-plan-orientation"
+      role="group"
+      aria-label="도면 방향"
+    >
+      {(
+        [
+          ["horizontal", "좌우 반전"],
+          ["vertical", "상하 반전"],
+        ] as const
+      ).map(([axis, label]) => (
+        <ActionButton
+          key={axis}
+          size="medium"
+          variant={orientation[axis] ? "neutralSolid" : "neutralWeak"}
+          aria-pressed={orientation[axis]}
+          onClick={() =>
+            onChange({ ...orientation, [axis]: !orientation[axis] })
+          }
+        >
+          {label}
+        </ActionButton>
+      ))}
+    </div>
   )
 }

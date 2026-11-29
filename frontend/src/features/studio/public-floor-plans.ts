@@ -1,3 +1,5 @@
+import type { PlanRect } from "./floor-plan"
+import { round, type RoomDraft } from "./room-builder"
 import gijang55A from "@/assets/public-plans/gijang-55a.webp"
 import gijang59A from "@/assets/public-plans/gijang-59a.webp"
 import mandeok39 from "@/assets/public-plans/mandeok-39.webp"
@@ -33,4 +35,49 @@ export type PublicFloorPlan = (typeof publicFloorPlans)[number]
 
 export function publicPlanName(plan: PublicFloorPlan) {
   return `${plan.complex.name} ${plan.type}형`
+}
+
+export type PlanOrientation = { horizontal: boolean; vertical: boolean }
+export const originalOrientation: PlanOrientation = {
+  horizontal: false,
+  vertical: false,
+}
+
+export function orientPlanRect(
+  rect: PlanRect,
+  bounds: { width: number; height: number },
+  orientation: PlanOrientation
+) {
+  return {
+    ...rect,
+    x: orientation.horizontal
+      ? round(bounds.width - rect.x - rect.width)
+      : rect.x,
+    y: orientation.vertical
+      ? round(bounds.height - rect.y - rect.height)
+      : rect.y,
+  }
+}
+
+// planToDraft fits the detected rectangles to the selected area with the origin at (0, 0).
+export function orientDetectedRooms(
+  draft: RoomDraft,
+  orientation: PlanOrientation
+): RoomDraft {
+  if (!orientation.horizontal && !orientation.vertical) return draft
+  const bounds = {
+    width: Math.max(...draft.rooms.map((room) => room.x + room.width)),
+    height: Math.max(...draft.rooms.map((room) => room.z + room.depth)),
+  }
+  return {
+    ...draft,
+    rooms: draft.rooms.map((room) => {
+      const { x, y } = orientPlanRect(
+        { x: room.x, y: room.z, width: room.width, height: room.depth },
+        bounds,
+        orientation
+      )
+      return { ...room, x, z: y }
+    }),
+  }
 }

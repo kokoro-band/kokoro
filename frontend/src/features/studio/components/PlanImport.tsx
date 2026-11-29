@@ -21,13 +21,24 @@ import {
   type PlanAnalysis,
   type PlanWarning,
 } from "@/features/studio/floor-plan"
-import { clampArea, type RoomDraft } from "@/features/studio/room-builder"
+import {
+  clampArea,
+  squareMetersPerPyeong,
+  round,
+  type RoomDraft,
+} from "@/features/studio/room-builder"
 import {
   checkPlanImageSize,
   PlanImageError,
   validatePlanImage,
 } from "@/features/studio/plan-image"
 
+import {
+  publicPlanName,
+  publicPlanSource,
+  type PublicFloorPlan,
+} from "../public-floor-plans"
+import { PublicPlanFinder } from "./PublicPlanFinder"
 import { MeterField } from "./MeterField"
 
 type Crop = { x: number; y: number; width: number; height: number }
@@ -37,6 +48,7 @@ type Source = {
   width: number
   height: number
   name: string
+  publicPlan?: PublicFloorPlan
 }
 
 type Found = { draft: RoomDraft; analysis: PlanAnalysis; crop: Crop }
@@ -83,15 +95,20 @@ function cssColor(name: string, fallback: string) {
   return value || fallback
 }
 
-function loadImage(file: File, signal: AbortSignal): Promise<Source> {
+function loadImage(
+  input: File | PublicFloorPlan,
+  signal: AbortSignal
+): Promise<Source> {
   return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file)
+    const isPublicPlan = "imageUrl" in input
+    const url = isPublicPlan ? input.imageUrl : URL.createObjectURL(input)
+    const name = isPublicPlan ? publicPlanName(input) : input.name
     const image = new Image()
     function cleanup() {
       image.onload = null
       image.onerror = null
       signal.removeEventListener("abort", abort)
-      URL.revokeObjectURL(url)
+      if (!isPublicPlan) URL.revokeObjectURL(url)
     }
     function abort() {
       cleanup()
@@ -113,7 +130,13 @@ function loadImage(file: File, signal: AbortSignal): Promise<Source> {
         context.fillStyle = "#fff"
         context.fillRect(0, 0, width, height)
         context.drawImage(image, 0, 0, width, height)
-        resolve({ canvas, width, height, name: file.name })
+        resolve({
+          canvas,
+          width,
+          height,
+          name,
+          publicPlan: isPublicPlan ? input : undefined,
+        })
       } catch {
         reject(new Error(imageReadError))
       }
@@ -139,11 +162,13 @@ function fullCrop(source: Source): Crop {
 
 export function PlanImport({
   initialArea,
+  startInFinder = false,
   onImport,
   onDrawBlank,
   onClose,
 }: {
   initialArea: number
+  startInFinder?: boolean
   onImport: (draft: RoomDraft, areaPyeong: number) => void
   /** 도면을 읽지 못했을 때 도면 없이 빈 집에서 그리기 */
   onDrawBlank: () => void
@@ -156,6 +181,8 @@ export function PlanImport({
   const [warnings, setWarnings] = useState<PlanWarning[]>([])
   const [found, setFound] = useState<Found | null>(null)
   const [error, setError] = useState("")
+  const [finderOpen, setFinderOpen] = useState(startInFinder)
+  const finderButton = useRef<HTMLButtonElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const dragRef = useRef<{ x: number; y: number } | null>(null)
@@ -305,6 +332,15 @@ export function PlanImport({
     if (validationRef.current !== validation || validation.signal.aborted)
       return
     validationRef.current = null
+    await readPreview(file)
+  }
+
+  function leaveFinder() {
+    setFinderOpen(false)
+    requestAnimationFrame(() => finderButton.current?.focus())
+  }
+
+  async function readPreview(input: File | PublicFloorPlan) {
     const work = workRef.current
     cancelImportWork(work)
     const generation = work.generation
@@ -318,13 +354,20 @@ export function PlanImport({
     setWarnings([])
     setStatus("loading")
     try {
-      const next = await loadImage(file, controller.signal)
+      const next = await loadImage(input, controller.signal)
       if (generation !== work.generation) return
       work.controller = null
       const pixels = pixelsOf(next, fullCrop(next))
       setWarnings(
         pixels ? diagnosePlan(pixels.data, next.width, next.height) : []
       )
+      if (next.publicPlan) {
+        areaRef.current = round(
+          next.publicPlan.areaM2 / squareMetersPerPyeong,
+          1
+        )
+        setArea(areaRef.current)
+      }
       setSource(next)
       findRooms(next, fullCrop(next), clampArea(areaRef.current))
     } catch {
@@ -405,19 +448,41 @@ export function PlanImport({
     >
       <ContentDialog.Backdrop />
       <ContentDialog.Positioner>
-        <ContentDialog.Content className="plan-import">
+        <ContentDialog.Content
+          className="plan-import"
+          onFocus={(event) => {
+            if (finderOpen && event.target === event.currentTarget) {
+              event.currentTarget
+                .querySelector<HTMLInputElement>('input[type="search"]')
+                ?.focus()
+            }
+          }}
+        >
           <ContentDialog.Header>
-            <ContentDialog.Title>도면 이미지로 시작</ContentDialog.Title>
+            <ContentDialog.Title>
+              {finderOpen ? "공개 도면 찾기" : "도면 이미지로 시작"}
+            </ContentDialog.Title>
             <ContentDialog.Description>
-              도면을 읽어 방 배치 초안을 만들어요. 초안은 구조에서 바로 고칠 수
-              있어요.
+              {finderOpen
+                ? "LH가 공개한 부산 단지의 평면도를 골라 방 배치 초안을 만들어요."
+                : "도면을 읽어 방 배치 초안을 만들어요. 초안은 구조에서 바로 고칠 수 있어요."}
             </ContentDialog.Description>
             <ContentDialog.CloseButton aria-label="닫기">
               <Icon svg={<IconXmarkLine />} size="x5" />
             </ContentDialog.CloseButton>
           </ContentDialog.Header>
           <ContentDialog.Body className="plan-import-body">
-            <div className="plan-import-stage">
+            {finderOpen && (
+              <PublicPlanFinder
+                onChoose={(plan) => {
+                  validationRef.current?.abort()
+                  validationRef.current = null
+                  leaveFinder()
+                  void readPreview(plan)
+                }}
+              />
+            )}
+            <div className="plan-import-stage" hidden={finderOpen}>
               {source ? (
                 <canvas
                   ref={canvasRef}
@@ -460,7 +525,34 @@ export function PlanImport({
               )}
             </div>
 
-            <div className="plan-import-side">
+            <div className="plan-import-side" hidden={finderOpen}>
+              <ActionButton
+                ref={finderButton}
+                size="medium"
+                variant="neutralWeak"
+                aria-expanded={finderOpen}
+                onClick={() => setFinderOpen(true)}
+              >
+                공개 도면 찾기
+              </ActionButton>
+              {source?.publicPlan && !finderOpen && (
+                <div className="public-plan-credit">
+                  <Type variant="label">{source.name}</Type>
+                  <Type variant="caption">
+                    전용 {source.publicPlan.areaM2}㎡
+                  </Type>
+                  <a href={publicPlanSource} target="_blank" rel="noreferrer">
+                    LH 평면도 원본
+                  </a>
+                  <a
+                    href={source.publicPlan.complex.source}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    단지 정보
+                  </a>
+                </div>
+              )}
               <ActionButton
                 variant="neutralWeak"
                 size="medium"
@@ -537,46 +629,64 @@ export function PlanImport({
               </div>
             </div>
           </ContentDialog.Body>
-          <ContentDialog.Footer className="plan-import-footer">
-            <Type
-              variant="caption"
-              aria-live="polite"
-              className="plan-import-status"
-              title={statusText || undefined}
-            >
-              {statusText}
-            </Type>
-            <div className="plan-import-actions">
-              {status === "failed" && (
+          {finderOpen ? (
+            <ContentDialog.Footer>
+              <ActionButton
+                size="medium"
+                variant="neutralWeak"
+                onClick={leaveFinder}
+              >
+                {source ? "도면 미리보기로" : "파일 가져오기로"}
+              </ActionButton>
+            </ContentDialog.Footer>
+          ) : (
+            <ContentDialog.Footer className="plan-import-footer">
+              <Type
+                variant="caption"
+                aria-live="polite"
+                className="plan-import-status"
+                title={statusText || undefined}
+              >
+                {statusText}
+              </Type>
+              <div className="plan-import-actions">
+                {status === "failed" && (
+                  <ActionButton
+                    variant="neutralWeak"
+                    size="medium"
+                    onClick={onDrawBlank}
+                  >
+                    빈 집에서 그리기
+                  </ActionButton>
+                )}
+                {source && (status === "ready" || status === "failed") && (
+                  <ActionButton
+                    variant="neutralWeak"
+                    size="medium"
+                    onClick={() =>
+                      findRooms(
+                        source,
+                        crop ?? fullCrop(source),
+                        clampArea(area)
+                      )
+                    }
+                  >
+                    {crop ? "고른 영역에서 찾기" : "다시 찾기"}
+                  </ActionButton>
+                )}
                 <ActionButton
-                  variant="neutralWeak"
+                  variant="brandSolid"
                   size="medium"
-                  onClick={onDrawBlank}
-                >
-                  빈 집에서 그리기
-                </ActionButton>
-              )}
-              {source && (status === "ready" || status === "failed") && (
-                <ActionButton
-                  variant="neutralWeak"
-                  size="medium"
+                  disabled={!found}
                   onClick={() =>
-                    findRooms(source, crop ?? fullCrop(source), clampArea(area))
+                    found && onImport(found.draft, clampArea(area))
                   }
                 >
-                  {crop ? "고른 영역에서 찾기" : "다시 찾기"}
+                  이 배치로 시작
                 </ActionButton>
-              )}
-              <ActionButton
-                variant="brandSolid"
-                size="medium"
-                disabled={!found}
-                onClick={() => found && onImport(found.draft, clampArea(area))}
-              >
-                이 배치로 시작
-              </ActionButton>
-            </div>
-          </ContentDialog.Footer>
+              </div>
+            </ContentDialog.Footer>
+          )}
         </ContentDialog.Content>
       </ContentDialog.Positioner>
     </ContentDialog.Root>

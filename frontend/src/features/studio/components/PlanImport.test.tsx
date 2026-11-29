@@ -244,6 +244,66 @@ const png = (name = "plan.png") =>
   new File([pngFixture()], name, { type: "image/png" })
 
 describe("PlanImport file recovery with real SEED and analysis", () => {
+  it("finds a published plan by address and uses its area only after preview confirmation", async () => {
+    const ui = setup()
+    ui.click("공개 도면 찾기")
+    const input = document.querySelector<HTMLInputElement>(
+      'input[aria-label="단지명, 주소, 주택형 검색"]'
+    )!
+    const search = (value: string) =>
+      act(() => {
+        Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value"
+        )!.set!.call(input, value)
+        input.dispatchEvent(new Event("input", { bubbles: true }))
+      })
+    search("없는 주소")
+    expect(ui.text()).toContain("등록된 도면이 없어요")
+    search("대변로 43 59A")
+    const result = "부산기장 웨이브리즈 59A형"
+    expect(ui.button(result)).toBeDefined()
+    expect(ui.text()).not.toContain("51.5837")
+    ui.click(result)
+    await ui.decode()
+    await ui.analyze()
+    expect(ui.imported).not.toHaveBeenCalled()
+    expect(ui.text()).toContain("59.99㎡")
+    expect(
+      document.querySelector<HTMLInputElement>('input[inputmode="decimal"]')
+        ?.value
+    ).toBe("18.1")
+    expect(document.querySelector('a[href*="15037046"]')).not.toBeNull()
+    ui.click("이 배치로 시작")
+    expect(ui.imported).toHaveBeenCalledOnce()
+    expect(ui.imported.mock.calls[0][1]).toBeCloseTo(59.99 / 3.3058, 1)
+  })
+
+  it("can leave public search and return to the same reviewed upload", async () => {
+    const ui = setup()
+    await ui.valid()
+    ui.click("공개 도면 찾기")
+    expect(document.querySelector('[role="dialog"] h2')?.textContent).toBe(
+      "공개 도면 찾기"
+    )
+    expect(ui.text()).not.toContain("이 배치로 시작")
+    ui.click("도면 미리보기로")
+    expect(ui.button("이 배치로 시작").disabled).toBe(false)
+    expect(ui.imported).not.toHaveBeenCalled()
+  })
+
+  it("recovers from a public image that failed to load using an uploaded plan", async () => {
+    const ui = setup()
+    ui.click("공개 도면 찾기")
+    ui.click("부산만덕5 e편한세상 금정산 39형")
+    await ui.failDecode()
+    expect(ui.text()).toContain("이미지를 읽지 못했어요")
+    expect(ui.imported).not.toHaveBeenCalled()
+    await ui.valid()
+    ui.click("이 배치로 시작")
+    expect(ui.imported.mock.calls[0][1]).toBe(20)
+  })
+
   it("does not draw or analyze unexpected oversized decoded dimensions", async () => {
     const ui = setup()
     ui.choose(png())

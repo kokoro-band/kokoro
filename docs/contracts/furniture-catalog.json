@@ -515,6 +515,38 @@
         "modelAsset": "ikea-50351892.glb",
         "modelSha256": "6e1364678dfa388fae98e38837e4450cd3f0dfc52f7a5afd94dec074a7904547"
       }
+    },
+    {
+      "id": "ikea-19240788",
+      "name": "포엥 암체어 라이트베이지",
+      "category": "의자",
+      "description": "휘어진 자작나무무늬목 프레임에 크니사 라이트베이지 쿠션을 얹은 이케아 POÄNG 안락의자",
+      "price": 99900,
+      "width": 0.68,
+      "depth": 0.83,
+      "color": "#C4BCAF",
+      "modelUrl": "/models/ikea-19240788.glb",
+      "commerce": {
+        "brand": "IKEA",
+        "articleNumber": "192.407.88",
+        "height": 1,
+        "manufacturerUrl": "https://www.ikea.com/kr/ko/p/poaeng-armchair-birch-veneer-knisa-light-beige-s19240788/",
+        "priceObservedOn": "2026-11-30",
+        "offers": [
+          {
+            "store": "오늘의집",
+            "url": "https://store.ohou.se/goods/2022158",
+            "evidence": "product-page"
+          }
+        ]
+      },
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "manufacturer",
+        "priceKind": "retail-snapshot",
+        "modelAsset": "ikea-19240788.glb",
+        "modelSha256": "b67a15edb2823ffb8674f6d31eb7003a601d436a9c28749562c8c0fd23e8c735"
+      }
     }
   ],
   "dimensionKind": "mixed",

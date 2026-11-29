@@ -26,7 +26,8 @@ class FurnitureCatalogTest {
                 "table-oak", new Size(1.25, 0.7), "table-white", new Size(1, 1),
                 "chair-shell", new Size(0.65, 0.65), "chair-sand", new Size(0.65, 0.65),
                 "plant-olive", new Size(0.55, 0.55), "lamp-arc", new Size(0.5, 0.5)));
-        assertThat(catalog).hasSize(26)
+        assertThat(catalog).hasSize(27)
+                .containsEntry("ikea-19240788", new Size(.68, .83))
                 .containsEntry("ikea-70351886", new Size(.765, .39))
                 .containsEntry("ikea-50351892", new Size(.765, .39))
                 .containsEntry("bed-linen", new Size(1.65, 2.12))

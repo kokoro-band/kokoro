@@ -20,6 +20,14 @@ const categoryPreviews = catalogCategories
   .filter((item) => item !== undefined)
 export type CatalogSort = "default" | "price-asc" | "price-desc"
 
+function searchText(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .normalize("NFC")
+    .toLowerCase()
+}
+
 export function FurnitureLibrary({
   roomName,
   category,
@@ -57,14 +65,13 @@ export function FurnitureLibrary({
     },
     [detail]
   )
-  const words = query.normalize("NFC").trim().toLowerCase().split(/\s+/)
+  const words = searchText(query).trim().split(/\s+/)
   const items = catalog.filter((item) => {
     if (category !== "전체" && item.category !== category) return false
     const article = item.commerce?.articleNumber ?? ""
-    const searchable =
+    const searchable = searchText(
       `${item.name} ${item.category} ${item.description} ${item.commerce?.brand ?? ""} ${article} ${article.replace(/[.\s-]/g, "")}`
-        .normalize("NFC")
-        .toLowerCase()
+    )
     return words.every((word) => searchable.includes(word))
   })
   if (sort === "price-asc") items.sort((a, b) => a.price - b.price)

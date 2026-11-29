@@ -48,6 +48,7 @@ const modelHeights: Record<string, number> = {
   "storage-vanity": 1.01,
   "ikea-70351886": 0.765,
   "ikea-50351892": 0.765,
+  "ikea-19240788": 1,
 }
 
 it("publishes the complete furniture collection", () => {
@@ -143,6 +144,76 @@ it.each([
       >
       expect(panel.material.color.getHexString()).toBe(color)
     }
+  }
+)
+
+it.each(["published", "fallback"])(
+  "keeps the %s armchair open under a 40 cm seat with birch arms and a reclining back",
+  async (variant) => {
+    const item = catalog.find((entry) => entry.id === "ikea-19240788")
+    expect(item).toBeDefined()
+    const model =
+      variant === "fallback"
+        ? fallback(item!)
+        : (
+            await new GLTFLoader().parseAsync(
+              Uint8Array.from(
+                readFileSync(
+                  new URL(
+                    "../../../public/models/ikea-19240788.glb",
+                    import.meta.url
+                  )
+                )
+              ).buffer,
+              ""
+            )
+          ).scene
+    model.updateMatrixWorld(true)
+    const bounds = new THREE.Box3().setFromObject(model)
+    expect(bounds.max.y).toBeCloseTo(1, 3)
+    expect(bounds.min.y).toBeCloseTo(0, 3)
+    const down = (x: number, z: number) =>
+      new THREE.Raycaster(
+        new THREE.Vector3(x, 1.15, z),
+        new THREE.Vector3(0, -1, 0)
+      ).intersectObject(model)[0]
+    const seat = down(0, 0.1)
+    expect(seat.point.y).toBeCloseTo(0.4, 1)
+    for (const x of [-0.32, 0.32]) {
+      const arm = down(x, 0)
+      expect(arm.point.y).toBeGreaterThan(0.54)
+      expect(arm.object).not.toBe(seat.object)
+    }
+    // The lower front stretcher spans the opening beneath the cushion.
+    const frontRail = new THREE.Raycaster(
+      new THREE.Vector3(0, 0.275, 1),
+      new THREE.Vector3(0, 0, -1)
+    ).intersectObject(model)[0]
+    expect(frontRail?.point.z).toBeGreaterThan(0.27)
+    if (variant === "published") {
+      const surfaceDepth = (y: number) =>
+        new THREE.Raycaster(
+          new THREE.Vector3(0, y, 1),
+          new THREE.Vector3(0, 0, -1)
+        ).intersectObject(model)[0].point.z
+      // Quilting produces repeated shallow ridges, below the smooth head cushion.
+      const depths = Array.from({ length: 41 }, (_, i) =>
+        surfaceDepth(0.55 + i * 0.002)
+      )
+      const curvature = depths
+        .slice(1, -1)
+        .map((z, i) => Math.abs(depths[i] + depths[i + 2] - 2 * z))
+      expect(
+        curvature.filter((delta) => delta > 0.00025).length
+      ).toBeGreaterThan(4)
+    }
+    const back = down(0, -0.35)
+    expect(back.point.y).toBeGreaterThan(0.8)
+    const space = new THREE.Raycaster(
+      new THREE.Vector3(-1, 0.2, 0),
+      new THREE.Vector3(1, 0, 0)
+    )
+    expect(space.intersectObject(model)).toHaveLength(0)
   }
 )
 

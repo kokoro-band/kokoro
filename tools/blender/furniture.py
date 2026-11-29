@@ -390,6 +390,83 @@ def sand_chair(item):
     sling.rotation_euler.x = -0.13
 
 
+def quilted_profile(profile, pattern):
+    """Press shallow horizontal channels into the fabric face below the head cushion."""
+    result = []
+    for (depth, height), (end_depth, end_height) in pairwise(profile):
+        result.append((depth, height))
+        if end_height <= height:
+            continue
+        low = max(pattern["fromHeight"], height)
+        high = min(pattern["toHeight"], end_height)
+        samples = int((high - low) / (pattern["spacing"] / 8))
+        for i in range(1, samples + 1):
+            level = low + (high - low) * i / (samples + 1)
+            t = (level - height) / (end_height - height)
+            surface = depth + (end_depth - depth) * t
+            phase = 2 * pi * (level - pattern["fromHeight"]) / pattern["spacing"]
+            result.append((surface + pattern["relief"] * (1 - cos(phase)), level))
+    return [*result, profile[-1]]
+
+
+def poang_chair(item):
+    # Shared side profiles use positive depth towards the viewer (-Y in Blender).
+    profile_path = (
+        Path(__file__).resolve().parents[2]
+        / "frontend/src/features/studio/poang-profile.json"
+    )
+    birch = mat("Clear lacquered birch", "#D7BA89", 0.54)
+    cloth = mat("Knisa light beige", item["color"], 0.94)
+    for part in json.loads(profile_path.read_text()):
+        outline = part["profile"]
+        if "quilting" in part:
+            outline = quilted_profile(outline, part["quilting"])
+        area = sum(
+            d1 * h2 - d2 * h1
+            for (d1, h1), (d2, h2) in pairwise([*outline, outline[0]])
+        )
+        if area < 0:
+            outline.reverse()
+        n = len(outline)
+        padded = part["material"] == "cloth"
+        # A soft cushion rounds towards both side seams. The bent wooden boards keep their section.
+        sections = (
+            [(-0.5, 0.964), (-0.474, 0.99), (0, 1), (0.474, 0.99), (0.5, 0.964)]
+            if padded else [(-0.5, 1), (0.5, 1)]
+        )
+        mid_depth = (max(d for d, h in outline) + min(d for d, h in outline)) / 2
+        mid_height = (max(h for d, h in outline) + min(h for d, h in outline)) / 2
+        for center in part["centers"]:
+            verts = [
+                (
+                    center + x * part["width"],
+                    -(mid_depth + (depth - mid_depth) * scale),
+                    mid_height + (height - mid_height) * scale,
+                )
+                for x, scale in sections
+                for depth, height in outline
+            ]
+            end = (len(sections) - 1) * n
+            faces = [tuple(range(n)), tuple(reversed(range(end, end + n)))]
+            for row in range(len(sections) - 1):
+                left, right = row * n, (row + 1) * n
+                for index in range(n):
+                    following = (index + 1) % n
+                    faces.append((left + index, right + index, right + following, left + following))
+            piece = mesh(part["name"], verts, faces, cloth if padded else birch)
+            for face in list(piece.data.polygons)[2:]:
+                face.use_smooth = padded
+            bevel(piece, 0.005 if padded else 0.003, 3)
+
+    caps = mat("Recessed fasteners", "#725E4C", 0.50, 0.35)
+    for side in (-1, 1):
+        for depth, height in [(0.312, 0.36), (-0.159, 0.62)]:
+            rod(
+                "Arm joint", (side * 0.337, -depth, height), (side * 0.34, -depth, height),
+                0.005, 0.005, caps, 12,
+            )
+
+
 def olive(item):
     pot = mat("Warm stoneware", "#B39B7B", 0.82)
     dirt = mat("Potting soil", "#4D4032", 0.98)
@@ -1287,6 +1364,7 @@ builders = {
     "storage-vanity": (washstand, 1.01),
     "ikea-70351886": (kallax_four_bay, 0.765),
     "ikea-50351892": (kallax_four_bay, 0.765),
+    "ikea-19240788": (poang_chair, 1.0),
 }
 
 

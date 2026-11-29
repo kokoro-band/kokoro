@@ -13,10 +13,17 @@ Shared fixture: `fixtures/room-v2.json`.
 
 ## Furniture catalog and GLB scaling
 
-- Edit catalog entries only in `furniture-catalog.json`. The frontend bundles it; the backend syncs it on startup into `furniture_catalog` and `furniture_source_assets` (`GET /api/furniture-catalog`).
-- `dimensionKind` and `priceKind` are `example`. Keep `modelUrl` as `/models/<name>.glb` (the web loader prepends `VITE_BASE_PATH`). Current GLB models and thumbnails are authored in Blender for Kokoro (`tools/blender/furniture.py`; floor at `Y = 0`, bottom-center origin, front facing `+Z`). Original Kenney catalog items keep their Kenney provenance (`frontend/public/models/LICENSE.txt`); `kokoro-blender` items record the shipped GLB SHA-256 in `furniture-catalog.json` (verified by `FurnitureRegistryTest`).
-- **Regenerating Blender assets:** From the repo root with Blender 4.5 LTS, run `blender -b --factory-startup -P tools/blender/furniture.py -- --output /tmp/kokoro-models [catalog-ids...]` (omit IDs to build all), copy outputs to `frontend/public/models/` and `thumbnails/`, and update `kokoro-blender` SHA-256 values in `furniture-catalog.json`.
-- **GLB scaling:** On load, align the floor to `Y = 0`, center X/Z at the origin, and scale X and Z independently to match catalog width and depth so rendered bounds match collision bounds. Scale Y by the smaller horizontal scale factor. Show a catalog-sized placeholder mesh while loading or on load failure.
+- The frontend bundles [the shared catalog](furniture-catalog.json). At startup the backend reads its packaged copy and syncs it into `furniture_catalog` and `furniture_source_assets` for `GET /api/furniture-catalog`. Prices and dimensions are examples. A model's rendered height is for display.
+- Keep `modelUrl` under `/models/`. The loader applies `VITE_BASE_PATH`, centers X and Z, aligns the floor to Y = 0 and sizes the model to the catalog footprint. It scales height by the smaller horizontal scale factor. The selectable placeholder keeps the same footprint during loading and after a failure.
+- Blender exports a GLB facing +Z and a WebP thumbnail for each catalog ID. From the repo root with Blender 4.5 LTS, run the command below. Omit the IDs to regenerate the whole collection.
+
+```bash
+blender -b --factory-startup -P tools/blender/furniture.py -- --output /tmp/kokoro-models bed-linen storage-open
+```
+
+Copy the GLBs and their `thumbnails/` directory into `frontend/public/models/`. For entries with `provenance.kind` set to `kokoro-blender`, update the shipped GLB's SHA-256 in the catalog. The original eight entries retain the source filenames and checksums from the Kenney kit. [Source and license](../../frontend/public/models/LICENSE.txt)
+
+The web tests read every GLB and thumbnail and check model dimensions, floor alignment and fallback behavior. The server tests compare the shipped Kokoro models with the catalog checksums. Run both suites after changing an asset. [Web model tests](../../frontend/src/features/studio/furniture-models.test.ts) and [server registry tests](../../backend/src/test/java/com/kokoro/room/FurnitureRegistryTest.java).
 
 ## Manual vs AI placement validation
 

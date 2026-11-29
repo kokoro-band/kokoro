@@ -9,7 +9,7 @@ import argparse
 import json
 import random
 import sys
-from itertools import pairwise
+from itertools import pairwise, product
 from math import cos, pi, sin
 from pathlib import Path
 
@@ -407,6 +407,27 @@ def quilted_profile(profile, pattern):
             phase = 2 * pi * (level - pattern["fromHeight"]) / pattern["spacing"]
             result.append((surface + pattern["relief"] * (1 - cos(phase)), level))
     return [*result, profile[-1]]
+
+
+def retail_table(item):
+    recipes = Path(__file__).resolve().parents[2] / "frontend/src/features/studio/retail-table-parts.json"
+    parts = json.loads(recipes.read_text())[item["id"]]
+    for part in parts:
+        label = part["label"]
+        metal = part.get("metal", 0)
+        surface = mat(label, part.get("color", item["color"]), 0.4 if metal else 0.65, metal)
+        if "bar" in part:
+            start, end = [(x, -z, y) for x, y, z in part["bar"]]
+            rod(label, start, end, part["radius"], part["radius"], surface, 12)
+            continue
+        for x, y, z in product(*(part.get(axis, [0]) for axis in "xyz")):
+            center = (x, -z, y)
+            if "box" in part:
+                width, height, depth = part["box"]
+                box(label, center, (width, depth, height), surface, part.get("bevel", 0))
+            else:
+                profile = [(height, radius) for radius, height in part["profile"]]
+                ring(label, center, profile, surface, 64, caps=False)
 
 
 def poang_chair(item):
@@ -1365,6 +1386,9 @@ builders = {
     "ikea-70351886": (kallax_four_bay, 0.765),
     "ikea-50351892": (kallax_four_bay, 0.765),
     "ikea-19240788": (poang_chair, 1.0),
+    "ikea-10449909": (retail_table, 0.45),
+    "ikea-70353022": (retail_table, 0.5),
+    "ikea-90534003": (retail_table, 0.53),
 }
 
 

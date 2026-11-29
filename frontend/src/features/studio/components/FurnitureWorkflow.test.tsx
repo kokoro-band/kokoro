@@ -159,6 +159,20 @@ async function setup(overrides: Partial<Project> = {}, isMobile = false) {
 }
 
 describe("furniture search and real local workflow", () => {
+  it("lets a desktop user drag a catalogue card without adding anything until it is dropped", async () => {
+    const ui = await setup()
+    const card = ui.button("셸 체어 거실에 놓기")
+    expect(card.getAttribute("draggable")).toBe("true")
+    const transfer = new DataTransfer()
+    const start = new Event("dragstart", { bubbles: true })
+    Object.defineProperty(start, "dataTransfer", { value: transfer })
+    await act(async () => {
+      card.dispatchEvent(start)
+    })
+    expect(transfer.effectAllowed).toBe("copy")
+    expect(transfer.getData(transfer.types[0])).toBe("chair-shell")
+    expect(ui.saved().furniture).toHaveLength(0)
+  })
   it("previews dimensions and the example price before placing anything and returns to the same search result", async () => {
     const ui = await setup()
     await ui.type("가구 검색", "클라우드")

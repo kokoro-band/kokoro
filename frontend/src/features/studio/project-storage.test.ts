@@ -59,13 +59,17 @@ describe("local project read boundary", () => {
         .map((piece) => piece.catalogId)
     expect(byRoom("안방")).toContain("bed-linen")
     expect(byRoom("주방 · 식당")).toEqual(
-      expect.arrayContaining(["table-dining", "chair-bench"])
+      expect.arrayContaining([
+        "table-dining",
+        "chair-bench",
+        "kitchen-sink-unit",
+      ])
     )
     expect(byRoom("방1")).toContain("storage-open")
-    expect(byRoom("화장실")).toEqual(["storage-vanity"])
+    expect(byRoom("화장실")).toEqual(["storage-vanity", "bath-compact-toilet"])
     expect(byRoom("다용도실")).toEqual(["storage-linen"])
     expect(placementIssues(demo)).toEqual([])
-    for (const previousCount of [4, 8]) {
+    for (const previousCount of [4, 8, 10]) {
       const previous = {
         ...demo,
         furniture: demo.furniture.slice(0, previousCount),

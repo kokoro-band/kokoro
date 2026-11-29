@@ -14,7 +14,9 @@ test("render shots persist as PNGs and can be selected as a project cover or rem
   await dialog.getByRole("button", { name: /집 전체 위에서.*열기/ }).click()
   const download = page.waitForEvent("download")
   await dialog.getByRole("link", { name: "PNG 다운로드" }).click()
-  const bytes = await readFile((await (await download).path())!)
+  const file = await download
+  expect(file.suggestedFilename()).toMatch(/^kokoro-render-[a-z0-9-]+\.png$/)
+  const bytes = await readFile((await file.path())!)
   expect(bytes.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a")
   expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([1280, 1280])
   await dialog.getByRole("button", { name: "갤러리로 돌아가기" }).click()
@@ -125,7 +127,9 @@ test("room panoramas download as 2:1 PNGs and turn with the keyboard", async ({
   await expect(viewer.locator("canvas")).toBeVisible()
   const download = page.waitForEvent("download")
   await dialog.getByRole("link", { name: "PNG 다운로드" }).click()
-  const bytes = await readFile((await (await download).path())!)
+  const file = await download
+  expect(file.suggestedFilename()).toMatch(/^kokoro-render-[a-z0-9-]+\.png$/)
+  const bytes = await readFile((await file.path())!)
   expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([1280, 640])
   const before = await viewer.screenshot()
   await viewer.focus()

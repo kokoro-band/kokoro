@@ -38,3 +38,8 @@ export type Shot = {
   panorama: boolean
   thumbnail: Blob
 }
+
+// Gallery images have generated UUIDs. Keep file extensions on devices using an ASCII filesystem locale.
+export function shotFilename(id: string) {
+  return "kokoro-render-" + id + ".png"
+}

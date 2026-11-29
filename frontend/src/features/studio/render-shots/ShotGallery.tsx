@@ -11,7 +11,7 @@ import {
 import { chooseCover, deleteShot, loadImage } from "./gallery-storage"
 import { Portfolio } from "./Portfolio"
 import { Panorama } from "./Panorama"
-import type { Shot } from "./types"
+import { shotFilename, type Shot } from "./types"
 import { BlobImage } from "./BlobImage"
 
 function Tile({
@@ -209,7 +209,7 @@ export function ShotGallery({
               <a
                 className="shot-button"
                 href={url}
-                download={shot.projectName + "-" + shot.name + ".png"}
+                download={shotFilename(shot.id)}
               >
                 <Download size={16} />
                 PNG 다운로드

@@ -192,6 +192,27 @@ it.each(catalog)(
 )
 
 describe("editable model fallback", () => {
+  it.each(["ikea-70351886", "ikea-50351892"])(
+    "keeps all four openings and the published height while %s is loading",
+    (id) => {
+      const item = catalog.find((entry) => entry.id === id)!
+      const model = fallback(item)
+      const bounds = new THREE.Box3().setFromObject(model)
+      expect(bounds.min.y).toBeCloseTo(0, 5)
+      expect(bounds.max.y).toBeCloseTo(0.765, 5)
+      const hit = (x: number, y: number) =>
+        new THREE.Raycaster(
+          new THREE.Vector3(x, y, 1),
+          new THREE.Vector3(0, 0, -1)
+        ).intersectObject(model).length
+      for (const height of [0.2, 0.565]) {
+        expect(hit(0, height)).toBeGreaterThan(0)
+        expect(hit(-0.18, height)).toBe(0)
+        expect(hit(0.18, height)).toBe(0)
+      }
+    }
+  )
+
   it.each(catalog)(
     "matches $id loaded bounds to the collision footprint",
     async (item) => {

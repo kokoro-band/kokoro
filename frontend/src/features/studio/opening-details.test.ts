@@ -106,3 +106,18 @@ it("cuts away door hardware below hand height and leaves low walls and plan symb
     expect(bounds.max.y).toBeLessThan(0.8)
   }
 })
+
+it("keeps the passage below a raised door leaf clear", () => {
+  const model = house("door", 0.9)
+  model.openings[0].bottom = 0.32
+  const scene = buildRoomGroup(model, "vr")
+  const [door] = scene.userData.doors as DoorState[]
+  scene.updateMatrixWorld(true)
+  const ray = new THREE.Raycaster(
+    door.hinge.localToWorld(new THREE.Vector3(0.4, 0.2, 0.25)),
+    new THREE.Vector3(0, 0, -1).transformDirection(door.hinge.matrixWorld)
+  )
+  expect(ray.intersectObject(door.hinge, true)).toHaveLength(0)
+  ray.ray.origin.y = 0.4
+  expect(ray.intersectObject(door.hinge, true).length).toBeGreaterThan(0)
+})

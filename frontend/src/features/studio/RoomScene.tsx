@@ -309,12 +309,6 @@ export function RoomScene({
       controls.update()
       const initialTarget = controls.target.clone()
       const initialPosition = camera.position.clone()
-      const measures =
-        camera instanceof THREE.OrthographicCamera && room
-          ? mountPlanDimensions(host, camera, room, focusRoom)
-          : undefined
-      measures?.show(dimensionsVisibleRef.current)
-      if (measures) controls.addEventListener("change", measures.update)
       // Arrow keys move furniture the way the view is turned.
       const reportViewForward = () => {
         if (!viewForwardRef) return
@@ -382,6 +376,22 @@ export function RoomScene({
         )
       }
       scene.add(roomGroup)
+      const measures =
+        camera instanceof THREE.OrthographicCamera && room
+          ? mountPlanDimensions(
+              host,
+              camera,
+              room,
+              focusRoom,
+              roomGroup.children.filter(
+                (object): object is THREE.Sprite =>
+                  object instanceof THREE.Sprite &&
+                  Boolean(object.userData.planRoom)
+              )
+            )
+          : undefined
+      measures?.show(dimensionsVisibleRef.current)
+      if (measures) controls.addEventListener("change", measures.update)
       const doors = (roomGroup.userData.doors as DoorState[] | undefined) ?? []
       const doorHighlights = new Map<string, THREE.BoxHelper>()
       for (const door of doors) {
@@ -479,6 +489,7 @@ export function RoomScene({
           return
         updatePlanLabels(roomGroup, room, items)
         labeledFurniture = items
+        measures?.update()
       }
       let disposeFinishDrop: (() => void) | undefined
       if (room && mode !== "vr" && canDropFinish) {

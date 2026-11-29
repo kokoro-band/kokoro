@@ -581,6 +581,49 @@ describe("moving furniture between rooms", () => {
     }
   )
 
+  it("arrays copies with a gap from the rotated edges and records one undo step", async () => {
+    const source = { ...chair, rotation: 45 }
+    const ui = await setup({ ...twoRooms(), furniture: [source] })
+    await act(async () => ui.controller.current!.selectFurniture(source.id))
+    await ui.click("배열 배치")
+    await ui.type("가구 사이 여백 (cm)", "12")
+    await ui.click("배열 적용")
+    const pieces = ui.saved().furniture
+    expect(pieces).toHaveLength(3)
+    expect(new Set(pieces.map((item) => item.id)).size).toBe(3)
+    const spacing = 0.65 * Math.SQRT2 + 0.12
+    for (const [index, item] of pieces.entries()) {
+      expect(item.x).toBeCloseTo(source.x + spacing * index)
+      expect({ ...item, id: source.id, x: source.x }).toEqual(source)
+    }
+    expect(placementIssues(ui.saved())).toEqual([])
+    await act(async () => ui.controller.current!.undo())
+    expect(ui.saved().furniture).toEqual([source])
+    expect(ui.controller.current!.canUndo).toBe(false)
+    await act(async () => ui.controller.current!.redo())
+    expect(ui.saved().furniture).toEqual(pieces)
+  })
+
+  it("cancels without saving or partially placing copies against a wall or other furniture", async () => {
+    const obstacle = { ...chair, id: "second", x: 3.7 }
+    const before = [chair, obstacle]
+    const ui = await setup({ ...twoRooms(), furniture: before })
+    await act(async () => ui.controller.current!.selectFurniture(chair.id))
+    await ui.click("배열 배치")
+    await ui.click("배열 적용")
+    expect(ui.container.querySelector('[role="alert"]')?.textContent).toContain(
+      "놓을 수 없어요"
+    )
+    expect(ui.saved().furniture).toEqual(before)
+    expect(ui.controller.current!.canUndo).toBe(false)
+    await ui.click("배열 취소")
+    expect(
+      ui.container.querySelector('[aria-label="가구 사이 여백 (cm)"]')
+    ).toBeNull()
+    expect(ui.saved().furniture).toEqual(before)
+    expect(ui.controller.current!.selectedId).toBe(chair.id)
+  })
+
   it("keeps the original selection when only the neighboring room has space", async () => {
     const home = twoRooms(0.8, 0.8)
     const source = { ...chair, x: 5.2, z: 0.4 }

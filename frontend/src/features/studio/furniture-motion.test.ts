@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test"
 import { sampleProject } from "./data"
 import {
+  arrayFurniture,
   constrainFurniturePose,
   findFreePlacement,
   findFurniturePlacement,
@@ -386,5 +387,55 @@ describe("turns with no room", () => {
   it("refuses a turn that would recover an invalid item to another position", () => {
     const invalid = { ...sofa, x: -0.2, z: 3, rotation: 0 }
     expect(turnBlocker(layout(invalid), invalid, 90)).toBe("wall")
+  })
+})
+
+describe("array placement", () => {
+  it.each([
+    ["right", 6 + 0.92, 6],
+    ["left", 6 - 0.92, 6],
+    ["down", 6, 6 + 2.2],
+    ["up", 6, 6 - 2.2],
+  ] as const)(
+    "places a rotated sofa with no gap toward %s",
+    (direction, x, z) => {
+      const source = { ...chair(6, 6), catalogId: "sofa-cloud", rotation: 90 }
+      const project = {
+        ...sampleProject,
+        room: buildRoomModel({
+          rooms: [{ id: "big", name: "방", x: 0, z: 0, width: 20, depth: 20 }],
+          wallHeight: 2.4,
+        }),
+        furniture: [source],
+      }
+      const copies = arrayFurniture(project, source, {
+        direction,
+        count: 1,
+        gapCm: 0,
+      })
+      expect(Array.isArray(copies)).toBe(true)
+      if (typeof copies === "string") throw new Error(copies)
+      expect(copies[0].x).toBeCloseTo(x)
+      expect(copies[0].z).toBeCloseTo(z)
+    }
+  )
+  it("rejects an array whose final copy alone would cross the current room boundary", () => {
+    const rooms = [
+      { id: "first", name: "원본 방", x: 0, z: 0, width: 4, depth: 5 },
+      { id: "next", name: "빈 방", x: 4, z: 0, width: 6, depth: 5 },
+    ]
+    const source = chair(2, 2)
+    const home = {
+      ...sampleProject,
+      room: buildRoomModel({ rooms, wallHeight: 2.4 }),
+      furniture: [source],
+    }
+    expect(
+      arrayFurniture(home, source, { direction: "right", count: 1, gapCm: 20 })
+    ).toHaveLength(1)
+    expect(
+      arrayFurniture(home, source, { direction: "right", count: 3, gapCm: 20 })
+    ).toContain("놓을 수 없어요")
+    expect(home.furniture).toEqual([source])
   })
 })

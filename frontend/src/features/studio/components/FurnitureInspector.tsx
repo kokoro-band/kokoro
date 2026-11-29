@@ -1,4 +1,4 @@
-import { useState, type RefObject } from "react"
+import { useRef, useState, type RefObject } from "react"
 import {
   IconSquare2StackedLine,
   IconTrashcanLine,
@@ -12,6 +12,8 @@ import { catalog } from "@/features/studio/data"
 import { formatPrice } from "@/features/studio/format"
 import type { Furniture } from "@/features/studio/types"
 
+import type { FurnitureArray } from "../furniture-motion"
+import { FurnitureArrayForm } from "./FurnitureArrayForm"
 import { FurnitureRoomMenu } from "./FurnitureRoomMenu"
 import { ProductSources } from "./ProductSources"
 import { FurnitureThumb } from "./FurnitureThumb"
@@ -24,6 +26,7 @@ export function FurnitureInspector({
   onPreview,
   onCommitPreview,
   onDuplicate,
+  onArray,
   onDelete,
   onClose,
   issue,
@@ -39,6 +42,7 @@ export function FurnitureInspector({
   onPreview: (update: Partial<Furniture>) => void
   onCommitPreview: () => void
   onDuplicate: () => void
+  onArray: (options: FurnitureArray) => string | null
   onDelete: () => void
   onClose?: () => void
   issue?: string
@@ -50,10 +54,23 @@ export function FurnitureInspector({
   menuContainer?: RefObject<HTMLElement | null>
 }) {
   const item = catalog.find((entry) => entry.id === selected.catalogId)
+  const [arrayOpen, setArrayOpen] = useState(false)
+  const arrayButton = useRef<HTMLButtonElement>(null)
   const [adjusted, setAdjusted] = useState(false)
   const place = (update: { x?: number; z?: number }) =>
     setAdjusted(onPlace(update))
 
+  if (arrayOpen)
+    return (
+      <FurnitureArrayForm
+        name={selected.name}
+        onApply={onArray}
+        onClose={() => {
+          setArrayOpen(false)
+          requestAnimationFrame(() => arrayButton.current?.focus())
+        }}
+      />
+    )
   return (
     <div className="inspector-form">
       <header className="inspector-identity">
@@ -192,10 +209,24 @@ export function FurnitureInspector({
       </section>
 
       <footer className="inspector-footer">
-        <ActionButton variant="neutralWeak" size="medium" onClick={onDuplicate}>
-          <PrefixIcon svg={<IconSquare2StackedLine />} />
-          가구 복사
-        </ActionButton>
+        <div className="field-pair">
+          <ActionButton
+            variant="neutralWeak"
+            size="medium"
+            onClick={onDuplicate}
+          >
+            <PrefixIcon svg={<IconSquare2StackedLine />} />
+            가구 복사
+          </ActionButton>
+          <ActionButton
+            ref={arrayButton}
+            variant="neutralWeak"
+            size="medium"
+            onClick={() => setArrayOpen(true)}
+          >
+            배열 배치
+          </ActionButton>
+        </div>
         <ActionButton
           variant="ghost"
           size="medium"

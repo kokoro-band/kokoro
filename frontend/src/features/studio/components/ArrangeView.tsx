@@ -378,6 +378,7 @@ export function ArrangeView({
       onPreview={(update) => studio.previewSelected(update)}
       onCommitPreview={commitMove}
       onDuplicate={studio.duplicateSelected}
+      onArray={studio.arraySelected}
       onDelete={deleteSelected}
       roomName={selectedRoomName}
       moveTargets={isMobile && !sheetElement ? [] : moveTargets}

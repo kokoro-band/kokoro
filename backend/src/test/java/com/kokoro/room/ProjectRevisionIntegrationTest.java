@@ -103,7 +103,11 @@ class ProjectRevisionIntegrationTest {
         String id = create();
         mvc.perform(put("/api/projects/{id}/room", id).contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsString(Map.of("room", room())))).andExpect(status().isOk());
-        assertEquals(200, layout(id, Map.of("furniture", furniture("my-chair"))).getResponse().getStatus());
+        var measured = Map.of("id", "photo-cabinet", "catalogId", "custom-box", "name", "수납장", "category", "기타",
+                "x", 2, "z", 2, "rotation", 0, "color", "#F2F2F2",
+                "size", Map.of("width", 0.5, "depth", 0.55, "height", 1.05));
+        var layoutItems = List.of(furniture("my-chair").get(0), measured);
+        assertEquals(200, layout(id, Map.of("furniture", layoutItems)).getResponse().getStatus());
         String jobId = upload(id);
         // A server reading an older model must preserve room finishes already in the database.
         jdbc.update("""

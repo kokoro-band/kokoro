@@ -23,6 +23,8 @@ import {
 } from "@karrotmarket/react-monochrome-icon"
 import { ActionButton, Icon } from "@seed-design/react"
 import {
+  ArrowUp,
+  ArrowDown,
   Camera,
   Copy,
   RotateCw,
@@ -33,6 +35,7 @@ import {
   Plus,
   Ruler,
 } from "lucide-react"
+import type { DesktopCamera } from "../../editing/camera-math"
 import type { ViewportCameraTools } from "../RoomScene"
 import { HelpBubbleAnchor } from "seed-design/ui/help-bubble"
 import type { ApplyFinish } from "../finish-drag"
@@ -157,6 +160,25 @@ export function SceneEditor({
     pose: Pick<Furniture, "x" | "z" | "rotation">
   ) => boolean
 }) {
+  const [cameraMode, setCameraMode] = useState<DesktopCamera>("orbit")
+  const [walkMessage, setWalkMessage] = useState("")
+  const walking = mode === "3d" && cameraMode === "walk"
+  const canvasRegion = useRef<HTMLDivElement>(null)
+  const changeCamera = (next: DesktopCamera) => {
+    setWalkMessage("")
+    setCameraMode(next)
+    if (next === "walk") canvasRegion.current?.focus({ preventScroll: true })
+  }
+  const walkUnavailable = useCallback(function reportNoWalkingSpace() {
+    setCameraMode("orbit")
+    setWalkMessage(
+      "걸을 공간이 없어요. 가구를 옮기거나 다른 방을 선택해 주세요."
+    )
+  }, [])
+  if (mode !== "3d" && (cameraMode !== "orbit" || walkMessage)) {
+    setCameraMode("orbit")
+    setWalkMessage("")
+  }
   const captureCamera = useRef<ReadCamera | null>(null)
   const [renderOpen, setRenderOpen] = useState(false)
   const panelRef = useRef<HTMLElement>(null)
@@ -200,12 +222,14 @@ export function SceneEditor({
   }
   const minimapButtonRef = useRef<HTMLButtonElement>(null)
   const showMinimap =
-    Boolean(minimap) && (mode === "3d" || (mode === "2d" && Boolean(focusRoom)))
+    !walking &&
+    Boolean(minimap) &&
+    (mode === "3d" || (mode === "2d" && Boolean(focusRoom)))
   const rooms = project.room?.rooms
   const focusIndex = focusRoom && rooms ? rooms.indexOf(focusRoom) : -1
   // VR에서는 고른 방에서 출발해 집 전체를 걸어 다닐 수 있습니다.
   const visibleFurniture =
-    mode !== "vr" && focusIndex >= 0 && rooms
+    mode !== "vr" && !walking && focusIndex >= 0 && rooms
       ? project.furniture.filter(
           (item) =>
             item.id === selectedId ||
@@ -458,11 +482,22 @@ export function SceneEditor({
       </div>
       {/* 방향키 단축키는 어디서나 동작하지만, 키보드로 이 영역에 멈춰 방법을 읽게 합니다. */}
       <div
+        ref={canvasRegion}
         className="viewport-canvas"
+        onKeyDown={(event) => {
+          if (
+            walking &&
+            event.key === "Escape" &&
+            event.target === event.currentTarget
+          ) {
+            event.stopPropagation()
+            changeCamera("orbit")
+          }
+        }}
         {...(mode !== "vr" && {
           role: "group",
           tabIndex: 0,
-          "aria-label": "가구 편집 영역",
+          "aria-label": walking ? "걷기 영역" : "가구 편집 영역",
           "aria-describedby": "viewport-keyboard-help",
         })}
       >
@@ -474,9 +509,16 @@ export function SceneEditor({
               id="viewport-keyboard-help"
               className="viewport-hint"
             >
-              가구를 고르고 방향키를 누르면 0.1 m씩 옮겨요. Shift와 함께 누르면
-              0.5 m씩 옮기고, {shortcutText("rotate")} 키로 90° 돌려요.{" "}
-              {shortcutText("guide")} 키로 단축키를 모두 볼 수 있어요.
+              {walking ? (
+                "방향키나 WASD로 걸어요. 화면을 끌거나 Q와 E로 방향을 바꿔요. Esc를 누르면 둘러보기로 돌아가요."
+              ) : (
+                <>
+                  가구를 고르고 방향키를 누르면 0.1 m씩 옮겨요. Shift와 함께
+                  누르면 0.5 m씩 옮기고, {shortcutText("rotate")} 키로 90°
+                  돌려요. {shortcutText("guide")} 키로 단축키를 모두 볼 수
+                  있어요.
+                </>
+              )}
             </Type>
           </div>
         )}
@@ -491,13 +533,15 @@ export function SceneEditor({
           }
         >
           <RoomScene
+            cameraMode={mode === "3d" ? cameraMode : "orbit"}
+            onWalkUnavailable={walkUnavailable}
             paused={renderOpen}
             cameraRef={captureCamera}
             dimensions={project.dimensions}
             showDimensions={showDimensions}
             onCameraTools={setCameraTools}
             furniture={visibleFurniture}
-            selectedId={selectedId}
+            selectedId={walking ? null : selectedId}
             selectionToolsRef={selectionTools}
             mode={mode}
             tool={tool}
@@ -529,6 +573,41 @@ export function SceneEditor({
             role="group"
             aria-label="화면 조정"
           >
+            {mode === "3d" && (
+              <select
+                aria-label="3D 카메라 시점"
+                value={cameraMode}
+                onChange={(event) =>
+                  changeCamera(event.currentTarget.value as DesktopCamera)
+                }
+              >
+                <option value="orbit">둘러보기</option>
+                <option value="walk">눈높이 걷기</option>
+                <option value="top">위에서 보기</option>
+              </select>
+            )}
+            {walking && (
+              <>
+                <button
+                  type="button"
+                  aria-label="앞으로 걷기"
+                  title="앞으로 걷기"
+                  disabled={!cameraTools}
+                  onClick={() => cameraTools?.step(1)}
+                >
+                  <ArrowUp size={16} />
+                </button>
+                <button
+                  type="button"
+                  aria-label="뒤로 걷기"
+                  title="뒤로 걷기"
+                  disabled={!cameraTools}
+                  onClick={() => cameraTools?.step(-1)}
+                >
+                  <ArrowDown size={16} />
+                </button>
+              </>
+            )}
             <button
               type="button"
               aria-label="축소"
@@ -569,35 +648,48 @@ export function SceneEditor({
             )}
           </div>
         )}
-        {selectedId && selectionActions && !isMobile && mode !== "vr" && (
-          <div
-            className="viewport-overlay selection-tools"
-            role="group"
-            aria-label="선택 가구 도구"
-            ref={selectionTools}
-            hidden
+        {walkMessage && mode === "3d" && (
+          <p
+            className="viewport-overlay overlay-top-start viewport-hint viewport-walk-notice"
+            role="status"
           >
-            <button
-              type="button"
-              aria-label="선택 가구 90도 회전"
-              title="90도 회전"
-              disabled={
-                project.furniture.find((item) => item.id === selectedId)?.locked
-              }
-              onClick={selectionActions.rotate}
-            >
-              <RotateCw size={16} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              aria-label="선택 가구 복사"
-              title="가구 복사"
-              onClick={selectionActions.duplicate}
-            >
-              <Copy size={16} aria-hidden="true" />
-            </button>
-          </div>
+            {walkMessage}
+          </p>
         )}
+        {!walking &&
+          selectedId &&
+          selectionActions &&
+          !isMobile &&
+          mode !== "vr" && (
+            <div
+              className="viewport-overlay selection-tools"
+              role="group"
+              aria-label="선택 가구 도구"
+              ref={selectionTools}
+              hidden
+            >
+              <button
+                type="button"
+                aria-label="선택 가구 90도 회전"
+                title="90도 회전"
+                disabled={
+                  project.furniture.find((item) => item.id === selectedId)
+                    ?.locked
+                }
+                onClick={selectionActions.rotate}
+              >
+                <RotateCw size={16} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                aria-label="선택 가구 복사"
+                title="가구 복사"
+                onClick={selectionActions.duplicate}
+              >
+                <Copy size={16} aria-hidden="true" />
+              </button>
+            </div>
+          )}
         {mode === "vr" && (
           <VrEntryCard
             room={project.room}
@@ -639,7 +731,7 @@ export function SceneEditor({
             </ActionButton>
           </div>
         )}
-        {mode !== "vr" && (
+        {!walking && mode !== "vr" && (
           <SnackbarAvoidOverlap>
             <div className="viewport-overlay viewport-cursor-dock">
               <div className="viewport-cursor-tools">

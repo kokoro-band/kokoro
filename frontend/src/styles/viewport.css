@@ -484,6 +484,22 @@
   align-items: center;
   padding: 2px;
 }
+.viewport-camera-tools select {
+  height: 32px;
+  padding-inline: var(--seed-dimension-x2);
+  color: var(--seed-color-fg-neutral);
+  background: var(--seed-color-bg-layer-floating);
+  border-radius: var(--seed-radius-r2);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.arrange-mobile
+  .viewport-canvas[aria-label="걷기 영역"]
+  .viewport-keyboard-help {
+  top: auto;
+  bottom: var(--seed-dimension-x3);
+}
 .viewport-camera-tools button {
   display: grid;
   place-items: center;
@@ -505,6 +521,18 @@
   right: auto;
   left: var(--seed-dimension-x3);
   top: var(--seed-dimension-x3);
+}
+
+.arrange-mobile .viewport-walk-notice {
+  top: auto;
+  bottom: calc(var(--seed-dimension-x3) + 48px);
+  max-width: calc(100% - var(--seed-dimension-x6));
+}
+.arrange-mobile .viewport-camera-tools :is(select, button) {
+  height: 44px;
+}
+.arrange-mobile .viewport-camera-tools button {
+  min-width: clamp(38px, calc((100vw - 120px) / 5), 44px);
 }
 
 .selection-tools {

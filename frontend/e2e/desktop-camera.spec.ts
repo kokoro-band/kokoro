@@ -1,0 +1,35 @@
+import process from "node:process"
+import { expect } from "@playwright/test"
+import { createRoom, suite } from "./helpers"
+
+suite(
+  "walk, photograph the current view and return to editing @narrow",
+  async ({ page, projectIds }) => {
+    if (process.env.KOKORO_E2E_API)
+      await createRoom(page, (id) => projectIds.push(id))
+    else await page.goto("/")
+    const camera = page.getByRole("combobox", { name: "3D 카메라 시점" })
+    const mode = page.getByLabel("보기 방식")
+    await mode.getByText("3D", { exact: true }).click()
+    await camera.selectOption("walk")
+    const viewport = page.getByRole("group", { name: "걷기 영역" })
+    await expect(viewport).toBeFocused()
+    await page.getByRole("button", { name: "앞으로 걷기", exact: true }).click()
+    await page.getByRole("button", { name: "렌더 스튜디오 열기" }).click()
+    const studio = page.getByRole("dialog", { name: "렌더 스튜디오" })
+    await expect(studio.getByAltText("3D 편집기 시점 미리보기")).toBeVisible()
+    await studio.getByRole("button", { name: "렌더 스튜디오 닫기" }).click()
+    await viewport.press("Escape")
+    await expect(camera).toHaveValue("orbit")
+    await camera.selectOption("top")
+    await expect(
+      page.getByRole("button", { name: "화면에 맞추기" })
+    ).toBeEnabled()
+    await mode.getByText("2D", { exact: true }).click()
+    await expect(camera).toHaveCount(0)
+    await mode.getByText("VR", { exact: true }).click()
+    await expect(camera).toHaveCount(0)
+    await mode.getByText("3D", { exact: true }).click()
+    await expect(camera).toHaveValue("orbit")
+  }
+)

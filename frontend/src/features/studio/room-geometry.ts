@@ -41,7 +41,7 @@ const doorOpenAngle = THREE.MathUtils.degToRad(85)
 const doorOpenDistance = 1.3
 const doorCloseDistance = 2.6
 const doorSwingSpeed = 4
-const walkerRadius = 0.25
+export const walkerRadius = 0.25
 
 export type DoorState = {
   id: string

@@ -11,6 +11,7 @@ import { catalog } from "../data"
 import { startCatalogDrag } from "../catalog-drag"
 import { formatPrice } from "../format"
 import { catalogCategories, type CatalogItem, type Category } from "../types"
+import { ProductSources } from "./ProductSources"
 import { FurnitureThumb } from "./FurnitureThumb"
 import "@/styles/furniture-library.css"
 
@@ -59,9 +60,11 @@ export function FurnitureLibrary({
   const words = query.normalize("NFC").trim().toLowerCase().split(/\s+/)
   const items = catalog.filter((item) => {
     if (category !== "전체" && item.category !== category) return false
-    const searchable = `${item.name} ${item.category} ${item.description}`
-      .normalize("NFC")
-      .toLowerCase()
+    const article = item.commerce?.articleNumber ?? ""
+    const searchable =
+      `${item.name} ${item.category} ${item.description} ${item.commerce?.brand ?? ""} ${article} ${article.replace(/[.\s-]/g, "")}`
+        .normalize("NFC")
+        .toLowerCase()
     return words.every((word) => searchable.includes(word))
   })
   if (sort === "price-asc") items.sort((a, b) => a.price - b.price)
@@ -101,17 +104,24 @@ export function FurnitureLibrary({
           <dl className="library-detail-specs">
             <div>
               <dt>가로</dt>
-              <dd>{Math.round(detail.width * 100)} cm</dd>
+              <dd>{Number((detail.width * 100).toFixed(2))} cm</dd>
             </div>
             <div>
               <dt>깊이</dt>
-              <dd>{Math.round(detail.depth * 100)} cm</dd>
+              <dd>{Number((detail.depth * 100).toFixed(2))} cm</dd>
             </div>
+            {detail.commerce && (
+              <div>
+                <dt>높이</dt>
+                <dd>{Number((detail.commerce.height * 100).toFixed(2))} cm</dd>
+              </div>
+            )}
             <div>
-              <dt>예제 가격</dt>
+              <dt>{detail.commerce ? "제조사 표시 가격" : "예제 가격"}</dt>
               <dd>{formatPrice(detail.price)}</dd>
             </div>
           </dl>
+          {detail.commerce && <ProductSources product={detail.commerce} />}
           <ActionButton
             variant="brandSolid"
             size="medium"
@@ -129,7 +139,7 @@ export function FurnitureLibrary({
               type="search"
               ref={searchRef}
               aria-label="가구 검색"
-              placeholder="이름, 종류, 소재로 검색"
+              placeholder="이름, 소재, 상품번호로 검색"
               value={query}
               maxLength={80}
               onChange={(event) => onQueryChange(event.currentTarget.value)}
@@ -241,7 +251,7 @@ export function FurnitureLibrary({
                         startCatalogDrag(event.dataTransfer, item.id)
                     }}
                     aria-label={`${item.name} ${roomName}에 놓기`}
-                    aria-description={`가로 ${item.width} m, 깊이 ${item.depth} m, 예제 가격 ${formatPrice(item.price)}`}
+                    aria-description={`가로 ${item.width} m, 깊이 ${item.depth} m, ${item.commerce ? "제조사 표시 가격" : "예제 가격"} ${formatPrice(item.price)}`}
                     onClick={() => onAddFurniture(item.id)}
                   >
                     <span className="library-product-preview">

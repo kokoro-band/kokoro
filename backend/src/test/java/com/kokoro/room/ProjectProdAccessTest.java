@@ -115,7 +115,7 @@ class ProjectProdAccessTest {
         mvc.perform(get("/api/furniture-catalog")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/furniture-catalog").with(user("alice")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items.length()").value(24));
+                .andExpect(jsonPath("$.items[*].id", hasItem("ikea-70351886")));
     }
 
     @Test

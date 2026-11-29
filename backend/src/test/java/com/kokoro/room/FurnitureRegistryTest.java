@@ -42,10 +42,10 @@ class FurnitureRegistryTest {
     void exposesTheExpandedCollectionAndTheirSourceInventory() throws Exception {
         String body = mvc.perform(get("/api/furniture-catalog"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items", hasSize(24)))
+                .andExpect(jsonPath("$.items", hasSize(26)))
                 .andExpect(jsonPath("$.sourceAssetCount").value(140))
-                .andExpect(jsonPath("$.priceKind").value("example"))
-                .andExpect(jsonPath("$.dimensionKind").value("example"))
+                .andExpect(jsonPath("$.priceKind").value("mixed"))
+                .andExpect(jsonPath("$.dimensionKind").value("mixed"))
                 .andExpect(jsonPath("$.source.license").value("CC0-1.0"))
                 .andReturn().getResponse().getContentAsString();
         for (var item : mapper.readTree(body).path("items")) {
@@ -59,9 +59,13 @@ class FurnitureRegistryTest {
             assertThat(item.path("width").doubleValue()).isPositive();
             assertThat(item.path("depth").doubleValue()).isPositive();
             assertThat(item.path("provenance").path("modelSha256").asString()).hasSize(64);
-            assertThat(item.path("provenance").path("priceKind").asString()).isEqualTo("example");
-            assertThat(item.path("provenance").path("dimensionKind").asString()).isEqualTo("example");
+            assertThat(origin.path("priceKind").asString()).isEqualTo(item.has("commerce") ? "retail-snapshot" : "example");
+            assertThat(origin.path("dimensionKind").asString()).isEqualTo(item.has("commerce") ? "manufacturer" : "example");
         }
+        var shelf = registry.require("ikea-70351886");
+        assertThat(shelf.at("/commerce/articleNumber").asString()).isEqualTo("703.518.86");
+        assertThat(shelf.at("/commerce/height").doubleValue()).isEqualTo(.765);
+        assertThat(shelf.at("/commerce/offers/0/url").asString()).isEqualTo("https://store.ohou.se/goods/2275205");
         assertThatThrownBy(() -> registry.require("invented-sofa")).hasMessageContaining("지원하지 않는 가구");
     }
 

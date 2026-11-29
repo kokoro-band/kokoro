@@ -13,7 +13,7 @@ Shared fixture: `fixtures/room-v2.json`.
 
 ## Furniture catalog and GLB scaling
 
-- The frontend bundles [the shared catalog](furniture-catalog.json). At startup the backend reads its packaged copy and syncs it into `furniture_catalog` and `furniture_source_assets` for `GET /api/furniture-catalog`. Prices and dimensions are examples. A model's rendered height is for display.
+- The frontend bundles [the shared catalog](furniture-catalog.json). At startup the backend reads its packaged copy and syncs it into `furniture_catalog` and `furniture_source_assets` for `GET /api/furniture-catalog`. Example items use illustrative prices and dimensions. Retail items carry the manufacturer article number, assembled measurements, dated price and verified retailer links in `commerce`. The collection reports `mixed`. Use each item's provenance to interpret its price and dimensions.
 - Keep `modelUrl` under `/models/`. The loader applies `VITE_BASE_PATH`, centers X and Z, aligns the floor to Y = 0 and sizes the model to the catalog footprint. It scales height by the smaller horizontal scale factor. The selectable placeholder keeps the same footprint during loading and after a failure.
 - Blender exports a GLB facing +Z and a WebP thumbnail for each catalog ID. From the repo root with Blender 4.5 LTS, run the command below. Omit the IDs to regenerate the whole collection.
 

@@ -275,3 +275,29 @@
 .mobile-sheet .library-detail-specs {
   grid-column: 1 / -1;
 }
+
+.library-sources {
+  display: grid;
+  gap: var(--seed-dimension-x1);
+  grid-column: 1 / -1;
+}
+
+.library-sources > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--seed-dimension-x4);
+}
+
+.library-sources a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--seed-dimension-x8);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.inspector-product-info > summary {
+  cursor: pointer;
+  padding-block: var(--seed-dimension-x2);
+  font-size: var(--seed-font-size-t4);
+}

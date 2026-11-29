@@ -34,6 +34,15 @@ export type Furniture = {
   size?: FurnitureSize
 }
 
+export type RetailProduct = {
+  brand: string
+  articleNumber: string
+  height: number
+  manufacturerUrl: string
+  priceObservedOn: string
+  offers: { store: string; url: string; evidence: "product-page" }[]
+}
+
 export type CatalogItem = {
   id: string
   name: string
@@ -43,6 +52,7 @@ export type CatalogItem = {
   width: number
   depth: number
   color: string
+  commerce?: RetailProduct
   modelUrl?: string
 }
 

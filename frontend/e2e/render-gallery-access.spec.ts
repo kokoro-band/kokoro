@@ -7,6 +7,10 @@ interface Gallery {
   loadGallery(
     projectId: string
   ): Promise<{ shots: Shot[]; covers: Set<string> }>
+  loadPortfolioShots(
+    current: string,
+    ids: string[]
+  ): Promise<{ shot: Shot; image: Blob }[]>
   loadImage(id: string, projectId: string): Promise<Blob>
   chooseCover(id: string, projectId: string): Promise<void>
   deleteShot(id: string, projectId: string): Promise<void>
@@ -72,6 +76,19 @@ test("the current server session controls stored thumbnails, originals, cover ch
       }
     }, modulePath)
   expect((await read()).projects).toEqual(["second", "first"])
+  const portfolio = await page.evaluate(async (path) => {
+    const gallery: Gallery = await import(path)
+    const [selected, foreign] = await Promise.allSettled([
+      gallery.loadPortfolioShots("second", ["shot-second"]),
+      gallery.loadPortfolioShots("second", ["shot-first"]),
+    ])
+    return [
+      selected.status === "fulfilled" &&
+        selected.value.map((entry) => entry.shot.id),
+      foreign.status,
+    ]
+  }, modulePath)
+  expect(portfolio).toEqual([["shot-second"], "rejected"])
   projects = ["second"]
   expect(await read()).toEqual({
     projects: ["second"],
@@ -81,13 +98,14 @@ test("the current server session controls stored thumbnails, originals, cover ch
     const gallery: Gallery = await import(path)
     return (
       await Promise.allSettled([
+        gallery.loadPortfolioShots("first", ["shot-first"]),
         gallery.loadImage("shot-first", "second"),
         gallery.chooseCover("shot-first", "second"),
         gallery.deleteShot("shot-first", "second"),
       ])
     ).map((result) => result.status)
   }, modulePath)
-  expect(denied).toEqual(["rejected", "rejected", "rejected"])
+  expect(denied).toEqual(["rejected", "rejected", "rejected", "rejected"])
   unavailable = true
   expect((await read()).projects).toEqual(["second"])
   projects = []

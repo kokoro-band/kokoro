@@ -28,7 +28,7 @@ export type RoomDraft = {
   source?: RoomSource
 }
 
-const squareMetersPerPyeong = 3.3058
+export const squareMetersPerPyeong = 3.3058
 const exteriorThickness = 0.2
 const interiorThickness = 0.12
 const snapDistance = 0.3

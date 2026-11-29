@@ -6,7 +6,7 @@
 - 로그인: 로그인 화면에서 **회원가입**으로 직접 계정을 만들 수 있고, 공개 체험 계정 `test` / `1234`는 입력 칸에 회색 안내 글씨로 보입니다. 프로젝트 메뉴에 로그아웃이 있습니다.
 - 확인한 것: 인증 없는 요청 401, 시연 계정과 `test` 로그인, 회원가입과 중복 거절, 계정 사이 프로젝트 분리(404), 프로젝트 생성과 삭제, 웹 화면 응답. 실제 헤드셋의 VR 진입과 도면 업로드는 이 배포에서 확인하지 않았습니다.
 - 로그인 계정의 아이디와 비밀번호, 서명 키, DB 비밀번호는 저장소에 두지 않습니다(공개 체험 계정 `test`만 예외로 화면에 안내합니다).
-- 이 배포에 쓴 코드는 아직 병합되지 않은 PR #214(시연 로그인)와 #222(회원가입, 체험 계정 안내, 로그아웃)입니다.
+- 인증 절차와 부록의 `demo` 설정은 시연 브랜치에만 적용됩니다. 로그인은 [PR #214](https://github.com/kokoro-band/kokoro/pull/214)에 있고 회원가입과 로그아웃을 추가한 [PR #222](https://github.com/kokoro-band/kokoro/pull/222)는 #214를 기반으로 합니다. 두 PR 모두 `main`에 병합되지 않았습니다. `main`의 서버 인증 프로파일은 `local`과 Cognito JWT를 검증하는 `prod`입니다.
 
 > **먼저 읽을 경고**
 > 서버의 보안 설정은 Spring 프로파일로만 정해집니다. `SPRING_PROFILES_ACTIVE`를 설정하지 않으면 기본값 `local`이 적용되어 **인증 없이 모든 API가 열리고 모든 사용자가 같은 `local-user`로 동작합니다**. 이 배포에서는 `demo`로 설정하고, 배포한 뒤 인증 없는 요청이 401인지 확인하세요(5단계). `SECURITY_MODE` 환경 변수는 코드에서 쓰이지 않습니다.
@@ -109,8 +109,9 @@ Flyway가 서버 시작 시 스키마를 만듭니다. 비밀번호는 나중에
 
 ### 3단계. 빌드와 업로드(CloudShell)
 ```bash
-cd /tmp && git clone --depth 1 -b <브랜치> https://github.com/kokoro-band/kokoro k
-cd k/backend && ./mvnw -q -DskipTests package
+cd /tmp && git clone --single-branch -b feat/221-signup https://github.com/kokoro-band/kokoro k
+cd k && git switch --detach 0c9ad23cc241888cc3378ed39f822a454d2fcc15
+cd backend && ./mvnw -q -DskipTests package
 aws s3 cp target/kokoro-api-0.1.0.jar s3://inha-capstone-01-deploy/
 
 cd ../frontend && npx -y pnpm@10.32.1 install --frozen-lockfile
@@ -121,7 +122,7 @@ aws s3 sync dist s3://inha-capstone-01-web
 aws cloudfront create-invalidation --distribution-id <배포 ID> --paths '/*'
 ```
 - `VITE_` 값은 빌드에 포함되므로 비밀값을 넣지 않습니다. `VITE_DEMO_HINT_*`은 로그인 화면에 회색 안내 글씨로 보일 공개 체험 계정이고, 없으면 안내가 보이지 않습니다.
-- 시연 로그인(#213)과 회원가입(#221)이 병합되지 않았다면 `feat/221-signup` 브랜치를 받습니다.
+- 예시는 11월 30일의 #222 커밋을 사용합니다. 계정별 프로젝트 복구와 동시 가입 상한 수정을 포함합니다. 11월 2일 배포 산출물의 커밋은 기록되지 않았습니다. 새로 배포할 때는 검증한 커밋 하나에서 웹과 서버를 함께 빌드하고 전체 SHA와 산출물을 보관합니다.
 - CloudShell의 Node 20에서 프론트 빌드가 통과했습니다. 로컬 개발과 CI는 Node 22를 씁니다.
 
 `bootstrap.sh`(부록)와 `server-secrets.env`도 배포 버킷에 올립니다. CloudShell에는 로컬 파일을 올리는 "파일 업로드" 기능이 있습니다.
@@ -177,7 +178,7 @@ aws cloudfront update-distribution --id <배포 ID> --if-match "$ETAG" --distrib
 ### 6단계. 정리
 - 서버가 읽은 뒤 `server-secrets.env`를 배포 버킷에서 지웁니다(`aws s3 rm`).
 - 임시로 연 포트(예: EC2 Instance Connect용 22번)가 있으면 지웁니다.
-- 이전 인스턴스는 중지합니다. 삭제는 운영진이 유휴 인스턴스를 지적한 적이 있으니 필요 없어지면 합니다.
+- 기존 서버를 교체할 때는 5절의 도면 복원과 검증이 끝날 때까지 이전 인스턴스와 디스크를 보관합니다.
 
 ## 5. 업데이트 배포
 
@@ -185,21 +186,36 @@ aws cloudfront update-distribution --id <배포 ID> --if-match "$ETAG" --distrib
 
 **웹 화면만 바뀐 경우**에는 서버를 바꿀 필요가 없습니다. 3단계의 프론트 빌드와 `aws s3 sync dist s3://inha-capstone-01-web --delete`, 캐시 무효화만 하면 됩니다(`aws cloudfront create-invalidation --paths '/*'`).
 
-서버 코드가 바뀐 경우는 아래 순서로 교체합니다.
+서버를 교체하면 RDS에는 프로젝트와 도면 작업 기록이 남습니다. 도면 원본은 기존 EC2의 루트 EBS에 `/var/lib/kokoro/floor-plans/<프로젝트 ID>/<UUID>/source`로 저장됩니다. 아래는 점검 시간에 두 저장소를 함께 옮기는 절차입니다. 이 계정에서 복원 리허설은 아직 진행하지 않았습니다.
 
-1. 3단계처럼 새 JAR와 프론트를 빌드해 올립니다. JAR 파일 이름을 바꾸거나(예: `kokoro-api-<커밋>.jar`) 덮어쓰고, `bootstrap.sh`의 `JAR_KEY`를 맞춥니다.
-2. `server-secrets.env`를 다시 올립니다(6단계에서 지웠으므로).
-3. 4단계로 새 인스턴스를 만들고 5단계로 오리진을 바꿉니다. 이전 인스턴스는 중지합니다.
+1. **준비.** 이전 웹 빌드와 JAR 및 설정을 보관합니다. 새 빌드는 별도 경로에 준비합니다. 운영진과 EBS 스냅샷 생성 및 연결 권한과 RDS 복원 권한 및 용량을 확인합니다. 아래 작업은 콘솔과 새 EC2의 시작 스크립트로 수행합니다.
+2. **쓰기 중지와 백업.** 사용자 접근을 점검 화면으로 전환하고 진행 중인 도면 작업이 끝나면 이전 EC2를 중지합니다. 다른 작성자가 없는 상태에서 루트 EBS와 RDS를 각각 스냅샷으로 만듭니다. EBS가 `completed`이고 RDS가 `available`인지 확인하고 같은 배포 기록에 스냅샷 ID와 이전 서버 ID를 적습니다. [루트 EBS 스냅샷](https://docs.aws.amazon.com/ebs/latest/userguide/ebs-creating-snapshot.html)
+3. **복원.** RDS 스냅샷으로 새 비공개 DB를 만들고 기존 DB 보안 그룹을 적용합니다. 새 설정 파일의 `DB_HOST`를 복원한 DB로 지정합니다. EBS 스냅샷은 새 EC2와 같은 가용 영역의 보조 볼륨으로 복원해 연결합니다. 새 시작 스크립트는 그 볼륨 ID를 기다린 뒤 루트 파티션을 읽기 전용으로 마운트합니다. 장치 번호는 바뀔 수 있으므로 볼륨 ID와 파일시스템을 대조합니다. [EBS 파일 복원](https://docs.aws.amazon.com/ebs/latest/userguide/ebs-restoring-volume.html)과 [RDS 복원](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_RestoreFromSnapshot.html)
+4. **도면 복사와 대조.** 부록에서 서비스를 시작하기 전에 복제본의 `var/lib/kokoro/floor-plans/.`를 새 `FLOOR_PLAN_STORAGE_ROOT`에 하위 경로까지 복사하고 `kokoro` 계정에 읽기와 쓰기 권한을 줍니다. 양쪽에서 상대 경로별 SHA-256 목록을 만들어 비교하고 복원한 DB의 `floor_plan_jobs.object_key`와 `projects.floor_plan_object_key`가 가리키는 모든 파일을 확인합니다. 스크립트는 복제본을 찾지 못하거나 검증에 실패하면 서비스를 시작하기 전에 종료해야 합니다.
+   다음은 복제본을 `/mnt/previous`에 마운트한 뒤 실행하는 예입니다. 서비스 계정과 빈 대상 디렉터리를 먼저 준비합니다.
 
-DB는 그대로 쓰므로 데이터와 회원가입 계정은 유지됩니다. 마이그레이션 번호는 V6이 비어 있고 V12까지 쓰였으니(V12는 `app_users`) 새 마이그레이션은 V13부터 만듭니다. Flyway는 앞으로만 진행하므로 스키마가 바뀐 배포를 되돌릴 때는 이전 JAR가 새 스키마를 읽을 수 있는지 먼저 확인하고, 안 되면 DB 스냅샷 복원이 필요합니다. 이전 서버와 새 서버가 같은 DB에 동시에 쓰는 구성은 피합니다.
+   ```bash
+   set -euo pipefail
+   source_root=/mnt/previous/var/lib/kokoro/floor-plans
+   target_root=/var/lib/kokoro/floor-plans
+   mountpoint -q /mnt/previous
+   cp -a "$source_root/." "$target_root/"
+   chown -R kokoro:kokoro "$target_root"
+   manifest() (cd "$1" && find . -type f -exec sha256sum {} + | LC_ALL=C sort)
+   manifest "$source_root" > /run/kokoro-source.sha256
+   manifest "$target_root" > /run/kokoro-restored.sha256
+   cmp /run/kokoro-source.sha256 /run/kokoro-restored.sha256
+   ```
+
+5. **전환과 롤백.** 점검 중 운영자만 새 오리진에 접근해 기존 계정의 프로젝트와 도면 작업을 조회하고 테스트 프로젝트에 새 도면을 올려 `READY`를 확인합니다. 웹과 API가 모두 통과하면 사용자 접근을 다시 엽니다. 그 전에 실패하면 새 EC2를 중지하고 이전 EC2를 시작합니다. 이전 웹 빌드와 새로 할당된 이전 EC2의 공개 DNS로 CloudFront를 되돌리고 기존 계정과 도면을 다시 확인합니다. 사용자 쓰기를 재개한 뒤에는 새 DB와 도면에 생긴 변경부터 보존하고 대조해야 합니다.
 
 ## 6. 운영과 종료
 
 - **중지와 시작**: 인스턴스를 중지했다가 시작하면 공개 DNS가 바뀌어 CloudFront가 서버를 찾지 못합니다(504). 시작한 뒤 5단계로 오리진을 다시 바꿔야 합니다. 시연 전에 켜고, 쓰지 않을 때는 중지합니다. 중지해도 EBS와 RDS 비용은 남습니다.
-- **도면 원본**은 EBS에만 있습니다. 인스턴스를 교체하면 이전 디스크의 도면 파일을 이어받지 못합니다. 도면 업로드를 시연하려면 교체 후에 올립니다. 보존 기간과 삭제 범위는 `PRODUCT.md`의 데이터 보존과 삭제를 따릅니다.
+- **도면 원본**과 DB는 함께 백업하고 복원합니다. 프로젝트 삭제 후에도 백업에는 원본이 남을 수 있으므로 보관 기한과 폐기 범위는 운영진과 정합니다.
 - **로그**: 서버 로그는 인스턴스에서만 볼 수 있어 접속 수단이 없는 지금은 확인하지 못합니다. CloudWatch로 보내려면 인스턴스 역할 권한과 에이전트 설정이 필요합니다.
 - **하위 경로 새로고침**: 한 단계 아래 주소(`/some/route`)로 직접 들어가면 403입니다. 앱이 한 화면이라 시연에는 지장이 없습니다. 고치려면 CloudFront의 오류 응답에서 403을 `/index.html`로 돌려보내되, `/api/*`의 403에도 영향이 가는지 확인해야 합니다.
-- **종료**: 사용자에게 알린 뒤 RDS 스냅샷을 만들고 리소스(EC2, RDS, 스냅샷, S3 버킷)를 삭제합니다. CloudFront 배포 삭제는 운영진에게 요청합니다. 사용자가 데이터를 내려받는 JSON 내보내기는 아직 없습니다.
+- **종료**: 사용자에게 알린 뒤 5절에 따라 EBS와 RDS를 함께 백업하고 보관할 스냅샷을 구분한 다음 사용이 끝난 리소스(EC2, RDS, 스냅샷, S3 버킷)를 삭제합니다. CloudFront 배포 삭제는 운영진에게 요청합니다. 사용자가 데이터를 내려받는 JSON 내보내기는 아직 없습니다.
 
 ## 7. 정책 때문에 하지 않는 것과 나중 선택지
 

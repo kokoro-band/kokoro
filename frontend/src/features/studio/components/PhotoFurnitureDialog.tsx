@@ -56,7 +56,7 @@ export function PhotoFurnitureDialog({
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onAdd: (item: Furniture) => void
+  onAdd: (item: Furniture) => boolean
   measure?: typeof measurePhoto
 }) {
   const [step, setStep] = useState<Step>("pick")
@@ -168,7 +168,7 @@ export function PhotoFurnitureDialog({
 
   function add() {
     try {
-      onAdd(
+      const placed = onAdd(
         makeCustomFurniture({
           name,
           category,
@@ -177,7 +177,11 @@ export function PhotoFurnitureDialog({
           heightCm: size.height,
         })
       )
-      close(false)
+      if (placed) close(false)
+      else
+        setError(
+          "가구를 놓지 못했어요. 방 안의 빈 공간과 가구 치수를 확인해 주세요."
+        )
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught))
     }

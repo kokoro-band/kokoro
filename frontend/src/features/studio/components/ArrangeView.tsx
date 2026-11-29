@@ -324,10 +324,12 @@ export function ArrangeView({
   }
 
   const addFurniture = (source: string | Furniture) => {
+    if (!studio.addFurniture(source, room ? roomCenter(room) : undefined, room))
+      return false
     setInspectorTab("selection")
-    studio.addFurniture(source, room ? roomCenter(room) : undefined, room)
     // 방금 놓은 가구를 화면에서 바로 보고 옮길 수 있게 시트를 닫습니다.
     if (isMobile) setSheet(null)
+    return true
   }
 
   const send = (text: string) => {

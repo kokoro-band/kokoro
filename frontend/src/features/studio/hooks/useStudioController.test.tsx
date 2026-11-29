@@ -127,7 +127,7 @@ describe("useStudioController project switching", () => {
     await flush()
     expect(await applying).toBe(false)
     expect(app.get().conflict).toBeTruthy()
-    act(() => app.get().addFurniture("chair-shell"))
+    await act(() => app.get().addFurniture("chair-shell"))
     const mine = app.get().project.furniture
     act(() => {
       void app.get().loadConflictLatest()
@@ -142,7 +142,7 @@ describe("useStudioController project switching", () => {
     await flush()
     expect(calls("saveRoom")).toHaveLength(2)
     expect((calls("saveRoom")[1].arg as Project).revision).toBe(3)
-    act(() => app.get().addFurniture("plant-olive"))
+    await act(() => app.get().addFurniture("plant-olive"))
     expect(app.get().project.furniture).toEqual(mine)
     calls("saveRoom")[1].resolve({ ...projectA, room, revision: 4 })
     await flush()
@@ -174,7 +174,7 @@ describe("useStudioController project switching", () => {
   })
   it("keeps the draft and offers explicit recovery after409 without retrying on more edits", async () => {
     const app = await setup({ ...projectA, revision: 2 })
-    act(() => app.get().addFurniture("chair-shell"))
+    await act(() => app.get().addFurniture("chair-shell"))
     await flush()
     calls("saveProject")[0].reject(new ApiError("다른 탭 변경", 409, false))
     await flush()
@@ -219,9 +219,9 @@ describe("useStudioController project switching", () => {
 
   it("adopts a newer version at dispatch and displays it without replacing newer edits", async () => {
     const app = await setup({ ...projectA, revision: 2 })
-    act(() => app.get().addFurniture("chair-shell"))
+    await act(() => app.get().addFurniture("chair-shell"))
     await flush()
-    act(() => app.get().addFurniture("plant-olive"))
+    await act(() => app.get().addFurniture("plant-olive"))
     await flush()
     const draft = app.get().project.furniture
     calls("saveProject")[0].resolve({
@@ -241,7 +241,7 @@ describe("useStudioController project switching", () => {
 
   it("does not replace the draft when latest lookup fails or when discard is cancelled", async () => {
     const app = await setup({ ...projectA, revision: 0 })
-    act(() => app.get().addFurniture("chair-shell"))
+    await act(() => app.get().addFurniture("chair-shell"))
     await flush()
     calls("saveProject")[0].reject(new ApiError("conflict", 409, false))
     await flush()
@@ -274,7 +274,7 @@ describe("useStudioController project switching", () => {
 
   it("ignores conflict lookup after switching projects", async () => {
     const app = await setup({ ...projectA, revision: 0 })
-    act(() => app.get().addFurniture("chair-shell"))
+    await act(() => app.get().addFurniture("chair-shell"))
     await flush()
     calls("saveProject")[0].reject(new ApiError("conflict", 409, false))
     await flush()
@@ -392,7 +392,7 @@ describe("useStudioController project switching", () => {
   })
   it("ignores a restore action from an older project's error notice", async () => {
     const app = await setup()
-    act(() => app.get().addFurniture("sofa-cloud"))
+    await act(() => app.get().addFurniture("sofa-cloud"))
     await flush()
     calls("saveProject")[0].reject(new ApiError("거부", 400, false))
     await flush()
@@ -403,7 +403,7 @@ describe("useStudioController project switching", () => {
     await flush()
     calls("createProject")[0].resolve(structuredClone(projectB))
     await flush()
-    act(() => app.get().addFurniture("chair-shell"))
+    await act(() => app.get().addFurniture("chair-shell"))
     await flush()
     calls("saveProject")[1].reject(new ApiError("거부", 400, false))
     await flush()
@@ -415,12 +415,12 @@ describe("useStudioController project switching", () => {
   })
   it("does not restore an old snapshot while a newer save is in flight", async () => {
     const app = await setup()
-    act(() => app.get().addFurniture("sofa-cloud"))
+    await act(() => app.get().addFurniture("sofa-cloud"))
     await flush()
     calls("saveProject")[0].reject(new ApiError("거부", 400, false))
     await flush()
     expect(app.get().saveRejected).toBe(true)
-    act(() => app.get().addFurniture("chair-shell"))
+    await act(() => app.get().addFurniture("chair-shell"))
     await flush()
     const draft = app.get().project.furniture
     expect(calls("saveProject")).toHaveLength(2)
@@ -481,7 +481,7 @@ describe("useStudioController project switching", () => {
     const app = await setup()
     expect(app.get().project.id).toBe(projectA.id)
 
-    act(() => app.get().addFurniture("sofa-cloud"))
+    await act(() => app.get().addFurniture("sofa-cloud"))
     await flush()
     expect(calls("saveProject")).toHaveLength(1)
 

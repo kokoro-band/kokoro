@@ -172,6 +172,7 @@ describe("scene tools wired to actual keyboard controls", () => {
     expect(app.button("벽 치수")?.getAttribute("aria-pressed")).toBe("false")
     await app.click("VR")
     expect(app.button("확대")).toBeUndefined()
+    expect(app.button("3D")?.closest(".viewport-toolbar")).toBeTruthy()
   })
   it("describes each cursor tool without exposing its closed help as a dialog", async () => {
     const app = await setup()

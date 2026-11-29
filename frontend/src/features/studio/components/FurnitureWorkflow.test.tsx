@@ -582,6 +582,46 @@ describe("moving furniture between rooms", () => {
   }
 
   it.each([false, true])(
+    "keeps a locked chair fixed until explicitly unlocked, including after reload (mobile %s)",
+    async (mobile) => {
+      const locked = { ...chair, locked: true, variantId: "forest" }
+      const ui = await setup({ ...twoRooms(), furniture: [locked] }, mobile)
+      await act(async () => ui.controller.current!.selectFurniture(chair.id))
+      await act(async () => {
+        ui.controller.current!.updateSelected({ rotation: 15 })
+      })
+      expect(ui.controller.current!.selected?.rotation).toBe(locked.rotation)
+      await act(async () => {
+        const studio = ui.controller.current!
+        studio.moveFurniture(chair.id, 1.3, 2.3)
+        studio.placeFurniture(chair.id, { x: 1, z: 2, rotation: 0 })
+        studio.moveSelectedToRoom(studio.project.room!.rooms[1])
+        studio.deleteSelected()
+      })
+      expect(ui.controller.current!.selectedId).toBe(chair.id)
+      expect(ui.saved().furniture).toEqual([locked])
+      expect(ui.controller.current!.canUndo).toBe(false)
+      if (mobile) await ui.click("셸 체어 자세히")
+      await ui.click("위치 잠금 해제")
+      await act(async () => {
+        ui.controller.current!.updateSelected({ rotation: 15 })
+      })
+      expect(ui.saved().furniture).toEqual([
+        { ...locked, locked: false, rotation: 15 },
+      ])
+      await ui.click("위치 잠금")
+      const reopened = await setup(ui.saved(), mobile)
+      await act(async () =>
+        reopened.controller.current!.selectFurniture(chair.id)
+      )
+      expect(reopened.controller.current!.selected).toEqual({
+        ...locked,
+        rotation: 15,
+      })
+    }
+  )
+
+  it.each([false, true])(
     "duplicates a selected piece in its own room and can undo the copy (mobile %s)",
     async (mobile) => {
       const ui = await setup({ ...twoRooms(), furniture: [chair] }, mobile)
@@ -612,6 +652,30 @@ describe("moving furniture between rooms", () => {
       expect(moved.x).toBeGreaterThan(4.8)
     }
   )
+
+  it("keeps the original locked and makes independent editable copies", async () => {
+    const source = { ...chair, locked: true, variantId: "forest" }
+    const ui = await setup({ ...twoRooms(), furniture: [source] })
+    await act(async () => ui.controller.current!.selectFurniture(source.id))
+    await ui.click("가구 복사")
+    const copy = ui.saved().furniture[1]
+    expect(copy.locked).toBeFalsy()
+    expect(copy.variantId).toBe(source.variantId)
+    await act(async () => ui.controller.current!.deleteSelected())
+    expect(ui.saved().furniture).toEqual([source])
+    await act(async () => ui.controller.current!.selectFurniture(source.id))
+    await ui.click("배열 배치")
+    await ui.click("배열 적용")
+    expect(ui.saved().furniture).toHaveLength(3)
+    expect(
+      ui
+        .saved()
+        .furniture.slice(1)
+        .every((item) => !item.locked && item.variantId === source.variantId)
+    ).toBe(true)
+    await act(async () => ui.controller.current!.undo())
+    expect(ui.saved().furniture).toEqual([source])
+  })
 
   it("arrays copies with a gap from the rotated edges and records one undo step", async () => {
     const source = { ...chair, rotation: 45 }

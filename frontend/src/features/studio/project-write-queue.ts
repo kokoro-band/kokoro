@@ -54,6 +54,7 @@ export class ProjectWriteQueue {
   readonly projectId: string
   private savedProject: Project
   private readonly pending: Task[] = []
+  private readonly interruptedUnlocks = new Set<string>()
   private running: Task | null = null
   private isClosed = false
   private conflict: unknown = null
@@ -84,6 +85,7 @@ export class ProjectWriteQueue {
     if (this.closed || this.busy || project.id !== this.projectId)
       throw new Error("현재 프로젝트의 저장이 끝난 뒤 다시 확인해 주세요.")
     this.savedProject = project
+    this.interruptedUnlocks.clear()
     this.conflict = null
     this.options.onChange?.()
   }
@@ -94,17 +96,82 @@ export class ProjectWriteQueue {
   }
 
   saveLayout(furniture: Furniture[]): Promise<Project> {
+    // A network failure may leave an edited draft beyond its unconfirmed unlock.
+    // Restore that explicit step at the last confirmed pose on the user's retry.
+    if (!this.busy && this.interruptedUnlocks.size) {
+      const targets = new Map(furniture.map((item) => [item.id, item]))
+      const retry = new Set(
+        this.saved.furniture
+          .filter((item) => {
+            const next = targets.get(item.id)
+            return (
+              item.locked &&
+              this.interruptedUnlocks.has(item.id) &&
+              (!next ||
+                next.x !== item.x ||
+                next.z !== item.z ||
+                next.rotation !== item.rotation)
+            )
+          })
+          .map((item) => item.id)
+      )
+      if (retry.size)
+        void this.queueLayout(
+          this.saved.furniture.map((item) =>
+            retry.has(item.id) ? { ...item, locked: false } : item
+          ),
+          retry
+        )
+    }
+    const prior =
+      this.pending.findLast((task) => task.layout)?.layout ??
+      this.running?.layout ??
+      this.saved.furniture
+    const locked = new Set(
+      prior.filter((item) => item.locked).map((item) => item.id)
+    )
+    const unlocks = new Set(
+      furniture
+        .filter((item) => item.locked === false && locked.has(item.id))
+        .map((item) => item.id)
+    )
+    return this.queueLayout(furniture, unlocks)
+  }
+
+  private queueLayout(
+    furniture: Furniture[],
+    unlocks: Set<string>
+  ): Promise<Project> {
     const tail = this.pending.at(-1)
-    if (tail?.layout) {
+    // Never replace an explicit unlock with a later movement or deletion.
+    if (!unlocks.size && tail?.kind === "layout" && tail.layout) {
       tail.layout = furniture
       return tail.promise as Promise<Project>
     }
-    const task = this.createTask("layout", async (saved) => {
-      const project = await this.options.saveLayout(saved, task.layout!)
-      return { project, result: project }
-    })
+    const task = this.createTask(
+      unlocks.size ? "unlock" : "layout",
+      async (saved) => {
+        const project = await this.options.saveLayout(saved, task.layout!)
+        return { project, result: project }
+      }
+    )
     task.layout = furniture
-    return this.push(task) as Promise<Project>
+    const result = this.push(task) as Promise<Project>
+    if (unlocks.size)
+      void result.then(
+        () => {
+          for (const id of unlocks) this.interruptedUnlocks.delete(id)
+        },
+        (error: unknown) => {
+          if (
+            !this.closed &&
+            !this.conflict &&
+            saveFailureKind(error) === "network"
+          )
+            for (const id of unlocks) this.interruptedUnlocks.add(id)
+        }
+      )
+    return result
   }
 
   run<R>(
@@ -234,7 +301,9 @@ function sameItem(a: Furniture | undefined, b: Furniture | undefined) {
     a.x === b.x &&
     a.z === b.z &&
     a.rotation === b.rotation &&
-    a.color === b.color
+    a.color === b.color &&
+    Boolean(a.locked) === Boolean(b.locked) &&
+    a.variantId === b.variantId
   )
 }
 

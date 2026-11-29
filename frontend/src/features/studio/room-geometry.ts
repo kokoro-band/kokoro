@@ -1,4 +1,5 @@
 import * as THREE from "three"
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
 import { makeDoorLever } from "./door-lever"
 
 import { createFinishMaterials } from "./finish-materials"
@@ -119,6 +120,97 @@ function wallFrame(wall: Wall) {
       return new THREE.Vector3(ax + dx * t + offsetX, y, az + dz * t + offsetZ)
     },
   }
+}
+
+// The profile runs along local X. Its top edge recedes slightly towards the wall.
+function addSkirting(
+  group: THREE.Group,
+  model: Pick<
+    RoomModel,
+    "outline" | "bounds" | "wallHeight" | "walls" | "openings"
+  >
+) {
+  const profile = new THREE.Shape()
+  profile.moveTo(0, 0)
+  profile.lineTo(-0.015, 0)
+  profile.lineTo(-0.015, 0.94)
+  profile.lineTo(-0.011, 1)
+  profile.lineTo(0, 1)
+  profile.closePath()
+  const unit = new THREE.ExtrudeGeometry(profile, {
+    depth: 1,
+    bevelEnabled: false,
+  })
+  unit.rotateY(Math.PI / 2)
+  const segments: THREE.BufferGeometry[] = []
+  for (const wall of model.walls) {
+    const frame = wallFrame(wall)
+    if (frame.length === 0) continue
+    const nx = Math.sin(frame.angle),
+      nz = Math.cos(frame.angle)
+    const openings = model.openings.filter(
+      (opening) => opening.wallId === wall.id
+    )
+    const pieces = sliceWall(
+      frame.length,
+      Math.min(0.08, model.wallHeight),
+      openings
+    )
+    // A single straight wall can be outside-facing for only part of a concave plan.
+    const corners = model.outline
+      .filter((point) => isOnSegment(point, wall.a, wall.b))
+      .map(([x, z]) => Math.hypot(x - wall.a[0], z - wall.a[1]))
+      .sort((a, b) => a - b)
+    for (const piece of pieces) {
+      if (piece.bottom !== 0 || piece.top <= 0) continue
+      const cuts = [
+        piece.from,
+        ...corners.filter((at) => at > piece.from && at < piece.to),
+        piece.to,
+      ]
+      for (let i = 1; i < cuts.length; i++) {
+        const start = cuts[i - 1],
+          end = cuts[i]
+        if (end - start < 1e-6) continue
+        const center = frame.pointAt((start + end) / 2, 0, 0, 0)
+        for (const side of [-1, 1]) {
+          const face = (side * wall.thickness) / 2
+          const sample = face + side * 0.008
+          if (
+            !pointInPolygon(
+              [center.x + nx * sample, center.z + nz * sample],
+              model.outline
+            )
+          )
+            continue
+          const origin = frame.pointAt(
+            side > 0 ? start : end,
+            0,
+            -model.bounds.width / 2,
+            -model.bounds.depth / 2
+          )
+          const part = unit
+            .clone()
+            .scale(end - start, piece.top, 1)
+            .rotateY(frame.angle + (side > 0 ? 0 : Math.PI))
+            .translate(origin.x + nx * face, 0, origin.z + nz * face)
+          segments.push(part)
+        }
+      }
+    }
+  }
+  unit.dispose()
+  if (!segments.length) return
+  // Batch all boards. The structural wall and floor remain the editing and VR targets.
+  const mesh = new THREE.Mesh(
+    mergeGeometries(segments),
+    new THREE.MeshStandardMaterial({ color: colors.frame, roughness: 0.72 })
+  )
+  for (const part of segments) part.dispose()
+  mesh.name = "wall-skirting"
+  mesh.receiveShadow = true
+  mesh.raycast = () => {}
+  group.add(mesh)
 }
 
 function buildPlanWall(
@@ -895,6 +987,8 @@ export function buildRoomGroup(
     buildFloor(model.outline, offsetX, offsetZ, mode, floorMaps?.get("oak"))
   )
 
+  if (mode !== "2d") addSkirting(group, model)
+
   const doorRest = 0
   const lever =
     mode !== "2d" && model.openings.some((opening) => opening.type === "door")
@@ -1001,21 +1095,24 @@ export function buildDimensionRoom(
   oakMap?: THREE.Texture
 ) {
   const group = new THREE.Group()
-  group.add(
-    buildFloor(
-      [
-        [0, 0],
-        [width, 0],
-        [width, depth],
-        [0, depth],
-      ],
-      -width / 2,
-      -depth / 2,
-      mode,
-      oakMap
-    )
-  )
+  const outline: Point2[] = [
+    [0, 0],
+    [width, 0],
+    [width, depth],
+    [0, depth],
+  ]
+  group.add(buildFloor(outline, -width / 2, -depth / 2, mode, oakMap))
   if (mode === "2d") return group
+  addSkirting(group, {
+    bounds: { width, depth },
+    wallHeight: height,
+    outline,
+    openings: [],
+    walls: [
+      { id: "back", a: [0, 0], b: [width, 0], thickness: 0 },
+      { id: "left", a: [0, depth], b: [0, 0], thickness: 0 },
+    ],
+  })
   addBox(
     group,
     [width, height, 0.1],

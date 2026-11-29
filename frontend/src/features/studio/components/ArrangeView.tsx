@@ -12,6 +12,7 @@ import {
   IconPlusLine,
   IconSlider2HorizontalLine,
   IconSparkle2Line,
+  IconSquare2StackedLine,
   IconTrashcanLine,
   IconXmarkLine,
 } from "@karrotmarket/react-monochrome-icon"
@@ -296,6 +297,9 @@ export function ArrangeView({
   useShortcut("nudge", commitKeyboardMove, { enabled: hasHouse, keyup: true })
   useShortcut("rotate", () => rotate(90), { enabled: hasSelection })
   useShortcut("rotateBack", () => rotate(-90), { enabled: hasSelection })
+  useShortcut("duplicateFurniture", studio.duplicateSelected, {
+    enabled: hasSelection,
+  })
   useShortcut("deleteFurniture", deleteSelected, { enabled: hasSelection })
   useShortcut(
     "arrangeEscape",
@@ -372,6 +376,7 @@ export function ArrangeView({
       onPlace={placeSelected}
       onPreview={(update) => studio.previewSelected(update)}
       onCommitPreview={commitMove}
+      onDuplicate={studio.duplicateSelected}
       onDelete={deleteSelected}
       roomName={selectedRoomName}
       moveTargets={isMobile && !sheetElement ? [] : moveTargets}
@@ -543,6 +548,15 @@ export function ArrangeView({
                   </Type>
                 </span>
               </button>
+              <ActionButton
+                variant="ghost"
+                size="small"
+                layout="iconOnly"
+                aria-label="가구 복사"
+                onClick={studio.duplicateSelected}
+              >
+                <Icon svg={<IconSquare2StackedLine />} size="x5" />
+              </ActionButton>
               {moveTargets.length > 0 && (
                 <FurnitureRoomMenu
                   targets={moveTargets}

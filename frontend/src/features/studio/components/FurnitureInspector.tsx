@@ -1,5 +1,6 @@
 import { useState, type RefObject } from "react"
 import {
+  IconSquare2StackedLine,
   IconTrashcanLine,
   IconXmarkLine,
 } from "@karrotmarket/react-monochrome-icon"
@@ -21,6 +22,7 @@ export function FurnitureInspector({
   onPlace,
   onPreview,
   onCommitPreview,
+  onDuplicate,
   onDelete,
   onClose,
   issue,
@@ -35,6 +37,7 @@ export function FurnitureInspector({
   onPlace: (update: { x?: number; z?: number }) => boolean
   onPreview: (update: Partial<Furniture>) => void
   onCommitPreview: () => void
+  onDuplicate: () => void
   onDelete: () => void
   onClose?: () => void
   issue?: string
@@ -181,6 +184,10 @@ export function FurnitureInspector({
       </section>
 
       <footer className="inspector-footer">
+        <ActionButton variant="neutralWeak" size="medium" onClick={onDuplicate}>
+          <PrefixIcon svg={<IconSquare2StackedLine />} />
+          가구 복사
+        </ActionButton>
         <ActionButton
           variant="ghost"
           size="medium"

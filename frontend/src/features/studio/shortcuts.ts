@@ -96,6 +96,11 @@ export const shortcuts = {
     label: "반대로 90° 돌리기",
     group: "arrange",
   },
+  duplicateFurniture: {
+    keys: ["mod+d"],
+    label: "선택한 가구 복사",
+    group: "arrange",
+  },
   deleteFurniture: {
     keys: ["delete", "backspace"],
     label: "선택한 가구 빼기",

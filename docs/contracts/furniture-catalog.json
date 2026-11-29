@@ -1,7 +1,7 @@
 {
   "version": 1,
   "unit": "m",
-  "priceKind": "example",
+  "priceKind": "mixed",
   "currency": "KRW",
   "items": [
     {
@@ -451,9 +451,73 @@
         "modelAsset": "storage-vanity.glb",
         "modelSha256": "013a3ccfee6f7078afc0372bcee7976d45ee68ce53397f7172ed0bc42bf3e529"
       }
+    },
+    {
+      "id": "ikea-70351886",
+      "name": "칼락스 4칸 선반 화이트",
+      "category": "수납",
+      "description": "이케아 KALLAX 양쪽이 열린 정사각형 4칸 수납장",
+      "price": 64900,
+      "width": 0.765,
+      "depth": 0.39,
+      "color": "#ECEBE5",
+      "modelUrl": "/models/ikea-70351886.glb",
+      "commerce": {
+        "brand": "IKEA",
+        "articleNumber": "703.518.86",
+        "height": 0.765,
+        "manufacturerUrl": "https://www.ikea.com/kr/ko/p/kallax-shelving-unit-white-70351886/",
+        "priceObservedOn": "2026-11-30",
+        "offers": [
+          {
+            "store": "오늘의집",
+            "url": "https://store.ohou.se/goods/2275205",
+            "evidence": "product-page"
+          }
+        ]
+      },
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "manufacturer",
+        "priceKind": "retail-snapshot",
+        "modelAsset": "ikea-70351886.glb",
+        "modelSha256": "fb1af57609e3387f29deac87aac07ad85aaf4652deb4baea2b2dd0c1d5e36862"
+      }
+    },
+    {
+      "id": "ikea-50351892",
+      "name": "칼락스 4칸 선반 블랙브라운",
+      "category": "수납",
+      "description": "이케아 KALLAX 양쪽이 열린 정사각형 4칸 수납장",
+      "price": 64900,
+      "width": 0.765,
+      "depth": 0.39,
+      "color": "#382D28",
+      "modelUrl": "/models/ikea-50351892.glb",
+      "commerce": {
+        "brand": "IKEA",
+        "articleNumber": "503.518.92",
+        "height": 0.765,
+        "manufacturerUrl": "https://www.ikea.com/kr/ko/p/kallax-shelving-unit-black-brown-50351892/",
+        "priceObservedOn": "2026-11-30",
+        "offers": [
+          {
+            "store": "오늘의집",
+            "url": "https://store.ohou.se/goods/2275205",
+            "evidence": "product-page"
+          }
+        ]
+      },
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "manufacturer",
+        "priceKind": "retail-snapshot",
+        "modelAsset": "ikea-50351892.glb",
+        "modelSha256": "6e1364678dfa388fae98e38837e4450cd3f0dfc52f7a5afd94dec074a7904547"
+      }
     }
   ],
-  "dimensionKind": "example",
+  "dimensionKind": "mixed",
   "source": {
     "name": "Kenney Furniture Kit 2.0",
     "url": "https://kenney.nl/assets/furniture-kit",

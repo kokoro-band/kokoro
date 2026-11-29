@@ -743,6 +743,24 @@ def bed(item, daybed=False):
             cushion.rotation_euler.z = side * 0.032
 
 
+def kallax_four_bay(item):
+    width, depth = item["width"], item["depth"]
+    height = width
+    rim, divider = 0.038, 0.016
+    foil = mat("Satin foil " + item["id"], item["color"], rough=0.53)
+    for side in (-1, 1):
+        box("Upright", (side * (width - rim) / 2, 0, height / 2),
+            (rim, depth, height - 2 * rim), foil, 0.0015)
+        box("Rim board", (0, 0, (height + side * (height - rim)) / 2),
+            (width, depth, rim), foil, 0.0015)
+    box("Center upright", (0, 0, height / 2),
+        (divider, depth, height - 2 * rim), foil, 0.001)
+    bay = (width - 2 * rim - divider) / 2
+    for side in (-1, 1):
+        box("Shelf", (side * (bay + divider) / 2, 0, height / 2),
+            (bay, depth, divider), foil, 0.001)
+
+
 def cabinet_shell(w, d, h, wood):
     bottom, top = 0.171, h - 0.042
     for side in (-1, 1):
@@ -1267,6 +1285,8 @@ builders = {
     "storage-cart": (serving_cart, 0.86),
     "storage-linen": (linen_cabinet, 1.75),
     "storage-vanity": (washstand, 1.01),
+    "ikea-70351886": (kallax_four_bay, 0.765),
+    "ikea-50351892": (kallax_four_bay, 0.765),
 }
 
 

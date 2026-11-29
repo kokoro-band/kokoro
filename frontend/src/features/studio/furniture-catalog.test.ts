@@ -58,6 +58,36 @@ describe("shared furniture catalog", () => {
     }
   )
 
+  it("rejects unverifiable or duplicate retail identities", () => {
+    const product = source.items.find(
+      (item: { id: string }) => item.id === "ikea-70351886"
+    )
+    expect(product).toBeDefined()
+    const parse = (items: unknown[]) =>
+      parseFurnitureCatalog({ ...source, items })
+    expect(() =>
+      parse([product, { ...product, id: "duplicate-article" }])
+    ).toThrow()
+    for (const patch of [
+      { articleNumber: "" },
+      { height: 0 },
+      { priceObservedOn: "2026-02-31" },
+      { manufacturerUrl: "javascript:void(0)" },
+      {
+        offers: [
+          {
+            store: "오늘의집",
+            url: "http://example.com",
+            evidence: "product-page",
+          },
+        ],
+      },
+    ])
+      expect(() =>
+        parse([{ ...product, commerce: { ...product.commerce, ...patch } }])
+      ).toThrow()
+  })
+
   it("rejects duplicate IDs", () => {
     expect(() =>
       parseFurnitureCatalog({

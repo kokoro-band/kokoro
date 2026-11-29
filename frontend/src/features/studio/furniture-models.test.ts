@@ -46,6 +46,8 @@ const modelHeights: Record<string, number> = {
   "storage-cart": 0.86,
   "storage-linen": 1.75,
   "storage-vanity": 1.01,
+  "ikea-70351886": 0.765,
+  "ikea-50351892": 0.765,
 }
 
 it("publishes the complete furniture collection", () => {
@@ -107,6 +109,42 @@ it("shows the olive canopy from above instead of mostly exposed pot and branches
   }
   expect(foliageSamples).toBeGreaterThanOrEqual(50)
 })
+
+it.each([
+  ["ikea-70351886", "ecebe5"],
+  ["ikea-50351892", "382d28"],
+])(
+  "keeps all four bays open and the selected finish on %s",
+  async (id, color) => {
+    const file = new URL(`../../../public/models/${id}.glb`, import.meta.url)
+    const { scene } = await new GLTFLoader().parseAsync(
+      Uint8Array.from(readFileSync(file)).buffer,
+      ""
+    )
+    const hits = (x: number, y: number) =>
+      new THREE.Raycaster(
+        new THREE.Vector3(x, y, 1),
+        new THREE.Vector3(0, 0, -1)
+      ).intersectObject(scene)
+    for (const x of [-0.18, 0.18]) {
+      for (const y of [0.19, 0.57]) expect(hits(x, y)).toHaveLength(0)
+    }
+    for (const [x, y] of [
+      [0, 0.2],
+      [0.19, 0.3825],
+      [-0.375, 0.55],
+      [0.18, 0.755],
+    ]) {
+      const hit = hits(x, y)[0]
+      expect(hit).toBeDefined()
+      const panel = hit.object as THREE.Mesh<
+        THREE.BufferGeometry,
+        THREE.MeshStandardMaterial
+      >
+      expect(panel.material.color.getHexString()).toBe(color)
+    }
+  }
+)
 
 it("connects the lamp shade to the end of the arc", async () => {
   const bytes = readFileSync(

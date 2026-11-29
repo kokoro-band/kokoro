@@ -1,0 +1,44 @@
+import { expect } from "@playwright/test"
+import {
+  createRoom,
+  openFurniture,
+  projectResponse,
+  savedResponse,
+  suite,
+  summary,
+} from "./helpers"
+
+suite(
+  "@narrow finds a retail shelf by article and reopens its saved variant",
+  async ({ page, projectIds }, info) => {
+    const room = await createRoom(page, (id) => projectIds.push(id))
+    await openFurniture(page, info.project.name === "narrow")
+    const search = page.getByRole("searchbox", { name: "가구 검색" })
+    await search.fill("703.518.86")
+    await page
+      .getByRole("button", { name: "칼락스 4칸 선반 화이트 상세 보기" })
+      .click()
+    const detail = page.getByRole("region", {
+      name: "칼락스 4칸 선반 화이트 상세",
+    })
+    await expect(detail).toContainText("76.5 cm")
+    await expect(
+      detail.getByRole("link", { name: "제조사 규격" })
+    ).toHaveAttribute("href", /white-70351886\/$/)
+    await expect(
+      detail.getByRole("link", { name: "오늘의집 상품" })
+    ).toHaveAttribute("href", "https://store.ohou.se/goods/2275205")
+    await page.getByRole("button", { name: "가구 목록으로" }).click()
+    await search.fill("50351892")
+    const response = savedResponse(page, `/projects/${room.id}/layout`)
+    const name = "칼락스 4칸 선반 블랙브라운"
+    await page
+      .getByRole("button", { name: `${name} 거실에 놓기`, exact: true })
+      .click()
+    const saved = await projectResponse(await response)
+    expect(saved.furniture).toHaveLength(1)
+    expect(saved.furniture[0].catalogId).toBe("ikea-50351892")
+    await summary(page, saved, [name])
+    await expect(page.getByRole("main")).toContainText("₩64,900")
+  }
+)

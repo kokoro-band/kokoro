@@ -1,9 +1,6 @@
 import * as THREE from "three"
 import { containsPoint, roomCenter } from "../house-navigation"
-import {
-  loadFurnitureModel,
-  instantiateFurnitureModel,
-} from "../furniture-models"
+import { upgradeFurnitureModel } from "../furniture-models"
 import { buildRoomGroup, buildDimensionRoom } from "../room-geometry"
 import { makeFurnitureModel, disposeGroup } from "../scene-models"
 import { overviewDistance } from "../overview-camera"
@@ -323,16 +320,13 @@ export async function captureShot(
           const { group, catalogItem } = makeFurnitureModel(item, bounds, "3d")
           stage.add(group)
           if (catalogItem?.modelUrl) {
-            const template = await loadFurnitureModel(
-              catalogItem.modelUrl
-            ).catch(() => null)
-            if (disposed || signal.aborted) return
-            if (template) {
-              const fallback = group.children[0] as THREE.Group
-              group.remove(fallback)
-              disposeGroup(fallback)
-              group.add(instantiateFurnitureModel(template, catalogItem))
-            }
+            await upgradeFurnitureModel(
+              group,
+              catalogItem,
+              () => !disposed && !signal.aborted,
+              disposeGroup,
+              () => {}
+            )
           }
           if (!signal.aborted)
             progress(

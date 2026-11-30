@@ -20,16 +20,39 @@
 
 ## 준비
 
-NVIDIA GPU와 Python 3.12 기준입니다. 모델 내려받기에 약 3GB가 필요합니다.
+Python 3.12와 Git이 필요합니다. 처음 실행할 때 모델 파일 약 4GB를 내려받습니다.
+
+### NVIDIA GPU
 
 ```bash
 cd photo-measure
 python -m venv .venv
-.venv/Scripts/pip install torch --index-url https://download.pytorch.org/whl/cu128   # macOS/Linux는 .venv/bin/pip
+.venv/Scripts/pip install torch --index-url https://download.pytorch.org/whl/cu128   # Linux는 .venv/bin/pip
 .venv/Scripts/pip install -r requirements.txt
 ```
 
+### macOS에서 CPU로 실행
+
+Apple Silicon과 macOS 15에서 확인했습니다. 터미널에서 다음 명령을 실행하세요.
+
+```bash
+cd photo-measure
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements-macos-cpu.txt
+.venv/bin/python -m pip install --no-deps -r requirements-moge.txt
+```
+
+두 번째 설치 명령의 `--no-deps`는 MoGe에만 적용합니다. 첫 번째 설치 명령이 사진 측정에 필요한 패키지를 설치합니다. 이 환경에서 `pip check`를 실행하면 MoGe의 다른 기능에 쓰이는 `flex-gemm`, `gradio`, `matplotlib`, `pipeline`, `requests`, `starlette`, `trimesh`가 빠졌다고 표시합니다.
+
 ## 실행
+
+macOS와 Linux에서는 다음 명령을 실행하세요.
+
+```bash
+.venv/bin/python -m kokoro_measure --port 8790
+```
+
+Windows에서는 다음 명령을 실행하세요.
 
 ```bash
 .venv/Scripts/python -m kokoro_measure --port 8790

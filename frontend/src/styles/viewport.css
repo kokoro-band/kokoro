@@ -498,10 +498,15 @@
 .interior-room-names input {
   accent-color: var(--seed-color-bg-brand-solid);
 }
-.arrange-mobile .viewport-camera-tools:has(.interior-room-names) {
-  flex-wrap: wrap;
-  width: max-content;
-  max-width: calc(100% - var(--seed-dimension-x6));
+@media (max-width: 480px) {
+  .arrange-mobile .viewport-camera-tools .interior-room-names {
+    position: absolute;
+    top: calc(100% + var(--seed-dimension-x1));
+    left: 0;
+    border-radius: var(--seed-radius-r3);
+    background: var(--seed-color-bg-layer-floating);
+    box-shadow: var(--seed-shadow-s1);
+  }
 }
 .arrange-mobile .interior-room-names {
   min-height: 44px;

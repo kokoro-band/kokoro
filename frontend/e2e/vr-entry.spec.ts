@@ -84,3 +84,37 @@ test("the starting room map highlights a tiled room and restores its finish on l
   await expect(bedroom).toHaveAttribute("aria-current", "location")
   await expect(bath).not.toHaveAttribute("aria-current", "location")
 })
+
+test("walks straight from an unsupported VR start card in the selected room @narrow", async ({
+  page,
+}, info) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "xr", {
+      value: undefined,
+      configurable: true,
+    })
+  )
+  await page.goto("./")
+  await page.getByRole("radio", { name: "VR", exact: true }).click()
+  const entry = page.getByRole("region", { name: "VR 둘러보기" })
+  if (info.project.name === "narrow") {
+    await entry.getByText("시작할 방 바꾸기", { exact: true }).click()
+    await entry.getByRole("button", { name: /^안방 들어가기/ }).click()
+    await expect(entry).toContainText("안방에서 시작해요.")
+  }
+  await entry.getByRole("button", { name: "3D로 걸어보기" }).click()
+  const view = page.getByRole("group", { name: "걷기 영역" })
+  await expect(view).toBeFocused()
+  await expect(
+    page.getByRole("radio", { name: "3D", exact: true })
+  ).toBeChecked()
+  const camera = page.getByRole("combobox", { name: "3D 카메라 시점" })
+  await expect(camera).toHaveValue("walk")
+  if (info.project.name === "narrow")
+    await expect(
+      page.getByRole("navigation", { name: "공간 보기" })
+    ).toContainText("안방")
+  await page.getByRole("button", { name: "앞으로 걷기" }).click()
+  await view.press("Escape")
+  await expect(camera).toHaveValue("orbit")
+})

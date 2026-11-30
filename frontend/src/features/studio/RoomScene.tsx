@@ -94,6 +94,7 @@ type SceneRuntime = {
 
 type Props = {
   cameraMode?: DesktopCamera
+  onWalkInstead: () => void
   onWalkUnavailable?: () => void
   onDropFinish?: ApplyFinish
   catalogPlacement?: CatalogPlacement
@@ -144,6 +145,7 @@ function setDoorHighlight(
 export function RoomScene({
   paused = false,
   cameraMode = "orbit",
+  onWalkInstead,
   onWalkUnavailable,
   cameraRef,
   selectionToolsRef,
@@ -838,7 +840,8 @@ export function RoomScene({
             if (!point) return false
             vrSpawn.set(point[0], 0, point[1])
             return true
-          }
+          },
+          onWalkInstead
         )
         locomotion = createVrLocomotion({
           roomGroup,
@@ -1032,6 +1035,7 @@ export function RoomScene({
     },
     [
       cameraRef,
+      onWalkInstead,
       onWalkUnavailable,
       canDropFinish,
       mode,

@@ -345,6 +345,42 @@
   cursor: wait;
 }
 
+@media (max-height: 480px) {
+  .vr-entry-overlay {
+    container: vr-entry / inline-size;
+  }
+  @container vr-entry (min-width: 34rem) {
+    .vr-entry-card {
+      width: min(46rem, 100%);
+      grid-template-columns: minmax(10rem, 2fr) minmax(0, 3fr);
+      gap: var(--seed-dimension-x2) var(--seed-dimension-x4);
+      padding: var(--seed-dimension-x3);
+      align-items: start;
+    }
+    .vr-entry-card > * {
+      grid-column: 1;
+    }
+    .vr-entry-card header {
+      grid-row: 1;
+    }
+    .vr-entry-card header > div {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      column-gap: var(--seed-dimension-x2);
+    }
+    .vr-entry-slot {
+      grid-row: 2;
+    }
+    .vr-controller-guide {
+      grid-area: 1 / 2 / span 5;
+    }
+    .vr-controller-guide summary {
+      padding-block: var(--seed-dimension-x1);
+    }
+  }
+}
+
 /* 집 평면 미니맵 */
 .house-map {
   display: block;

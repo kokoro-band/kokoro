@@ -1,10 +1,11 @@
-import type { ReactNode, RefObject } from "react"
+import { useState, type ReactNode, type RefObject } from "react"
 import { ActionButton } from "@seed-design/react"
 import { Glasses } from "lucide-react"
 
 import { Type } from "@/components/kokoro/Type"
 import { roomAtPoint } from "../house-navigation"
 import type { RoomLabel, RoomModel } from "../types"
+import { hasSeenVrGuide, rememberVrGuide, type VrGuideMode } from "../vr-guide"
 
 export function VrEntryCard({
   room,
@@ -12,6 +13,7 @@ export function VrEntryCard({
   minimap,
   roomNameToggle,
   entryRef,
+  guideMode,
   onReturn,
 }: {
   room?: RoomModel
@@ -19,6 +21,7 @@ export function VrEntryCard({
   minimap?: ReactNode
   roomNameToggle: ReactNode
   entryRef: RefObject<HTMLDivElement | null>
+  guideMode: VrGuideMode | null
   onReturn: () => void
 }) {
   const spawn = room?.spawn ?? [
@@ -51,27 +54,53 @@ export function VrEntryCard({
           </details>
         )}
         {roomNameToggle}
-        <details className="vr-controller-guide">
-          <summary>컨트롤러 조작법</summary>
-          <dl>
-            <dt>왼쪽 스틱</dt>
-            <dd>바라보는 방향을 기준으로 걷기</dd>
-            <dt>오른쪽 스틱</dt>
-            <dd>시점을 좌우로 30° 돌리기</dd>
-            <dt>트리거</dt>
-            <dd>바닥을 가리켜 이동하거나 문 열고 닫기</dd>
-            <dt>가구 편집</dt>
-            <dd>
-              트리거나 그립을 누른 채 옮기고, 같은 손 스틱으로 15°씩 돌린 뒤
-              놓기
-            </dd>
-          </dl>
-        </details>
+        {guideMode && <VrControls key={guideMode} mode={guideMode} />}
         <div ref={entryRef} className="vr-entry-slot" />
         <ActionButton variant="ghost" size="small" onClick={onReturn}>
           3D로 돌아가기
         </ActionButton>
       </section>
     </div>
+  )
+}
+
+function VrControls({ mode }: { mode: VrGuideMode }) {
+  const [open, setOpen] = useState(() => !hasSeenVrGuide(mode))
+  return (
+    <details className="vr-controller-guide" open={open}>
+      <summary
+        onClick={(event) => {
+          event.preventDefault()
+          if (open) rememberVrGuide(mode)
+          setOpen(!open)
+        }}
+      >
+        {mode === "headset" ? "컨트롤러 조작법" : "3D 걷기 조작법"}
+      </summary>
+      <dl>
+        {mode === "headset" ? (
+          <>
+            <dt>트리거</dt>
+            <dd>바닥을 눌러 이동하거나 문을 열고 닫아요.</dd>
+            <dt>그립</dt>
+            <dd>
+              가구를 잡아 옮겨요. 트리거로도 잡을 수 있어요. 잡은 손의 스틱으로
+              15°씩 돌려요.
+            </dd>
+            <dt>왼쪽 스틱</dt>
+            <dd>바라보는 방향을 기준으로 걸어요.</dd>
+            <dt>오른쪽 스틱</dt>
+            <dd>시점을 좌우로 30° 돌려요.</dd>
+          </>
+        ) : (
+          <>
+            <dt>걷기</dt>
+            <dd>방향키나 화면의 걷기 버튼으로 움직여요.</dd>
+            <dt>둘러보기</dt>
+            <dd>화면을 끌어 시선을 돌려요.</dd>
+          </>
+        )}
+      </dl>
+    </details>
   )
 }

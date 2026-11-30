@@ -221,9 +221,9 @@ describe("사진으로 가구 추가", () => {
         category: action === "종류 변경" ? "소파" : "의자",
         size: { width: 0.65, depth: 0.65, height: 0.8 },
       })
-      if (action === "종류 변경")
-        expect(app.added[0]).not.toHaveProperty("modelCatalogId")
-      else expect(app.added[0]).toHaveProperty("modelCatalogId", "chair-sand")
+      if (action === "대체 외형")
+        expect(app.added[0]).toHaveProperty("modelCatalogId", "chair-sand")
+      else expect(app.added[0]).not.toHaveProperty("modelCatalogId")
     }
   )
 

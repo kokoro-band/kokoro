@@ -4,6 +4,10 @@ import gijang55A from "@/assets/public-plans/gijang-55a.webp"
 import gijang59A from "@/assets/public-plans/gijang-59a.webp"
 import mandeok39 from "@/assets/public-plans/mandeok-39.webp"
 import mandeok51 from "@/assets/public-plans/mandeok-51.webp"
+import gajeong49A from "@/assets/public-plans/gajeong8-49a.webp"
+import galmae74A from "@/assets/public-plans/galmae-74a.webp"
+import jichuk46A from "@/assets/public-plans/jichuk-46a.webp"
+import jichuk55A from "@/assets/public-plans/jichuk-55a.webp"
 
 export const publicPlanSource =
   "https://www.data.go.kr/data/15037046/fileData.do"
@@ -24,17 +28,65 @@ const mandeok = {
     "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?aisTpCd=08&ccrCnntSysDsCd=02&mi=1027&panId=0000061163&srchUppAisTpCd=06&uppAisTpCd=06",
 }
 
-export const publicFloorPlans = [
+const jichuk = {
+  name: "고양지축 A-1블록 신혼희망타운",
+  block: "고양지축 A-1블록",
+  address: "경기도 고양시 덕양구 오부자로 99 (지축동)",
+  source:
+    "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?aisTpCd=42&ccrCnntSysDsCd=03&mi=1026&panId=2015122300013839&uppAisTpCd=39",
+}
+
+const galmae = {
+  name: "구리갈매 6단지",
+  block: "구리갈매 S1블록",
+  address: "경기도 구리시 갈매중앙로 25 (갈매동)",
+  source:
+    "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?aisTpCd=08&ccrCnntSysDsCd=02&mi=1026&panId=0000060714&uppAisTpCd=06",
+}
+
+const gajeong = {
+  name: "인천가정 루원시티루에블리",
+  block: "인천가정 8블록",
+  address: "인천광역시 서해구 봉오재1로 49 (신현동)",
+  formerAddress: "인천광역시 서구 봉오재1로 49",
+  source:
+    "https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?aisTpCd=08&ccrCnntSysDsCd=02&mi=1026&panId=0000060604&uppAisTpCd=06",
+}
+
+export type PublicFloorPlan = {
+  complex: {
+    name: string
+    block: string
+    address: string
+    formerAddress?: string
+    source: string
+  }
+  type: string
+  floors?: string
+  areaM2: number
+  imageUrl: string
+}
+
+export const publicFloorPlans: PublicFloorPlan[] = [
+  {
+    complex: gajeong,
+    type: "49A",
+    floors: "4층 이상",
+    areaM2: 49.99,
+    imageUrl: gajeong49A,
+  },
+  { complex: jichuk, type: "46A", areaM2: 46.98, imageUrl: jichuk46A },
+  { complex: jichuk, type: "55A", areaM2: 55.76, imageUrl: jichuk55A },
+  { complex: galmae, type: "74A", areaM2: 74.95, imageUrl: galmae74A },
   { complex: gijang, type: "55A", areaM2: 55.99, imageUrl: gijang55A },
   { complex: gijang, type: "59A", areaM2: 59.99, imageUrl: gijang59A },
   { complex: mandeok, type: "39", areaM2: 39.7393, imageUrl: mandeok39 },
   { complex: mandeok, type: "51", areaM2: 51.5837, imageUrl: mandeok51 },
 ]
 
-export type PublicFloorPlan = (typeof publicFloorPlans)[number]
-
 export function publicPlanName(plan: PublicFloorPlan) {
-  return `${plan.complex.name} ${plan.type}형`
+  const name = `${plan.complex.name} ${plan.type}형`
+  return plan.floors ? `${name} (${plan.floors})` : name
 }
 
 export type PlanOrientation = { horizontal: boolean; vertical: boolean }

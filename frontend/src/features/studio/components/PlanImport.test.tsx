@@ -209,6 +209,18 @@ function setup(manualReads = false, divided = false) {
     unmount,
     click: (name: string) => act(() => button(name).click()),
     text: () => document.body.textContent ?? "",
+    search(value: string) {
+      const input = document.querySelector<HTMLInputElement>(
+        'input[type="search"]'
+      )!
+      act(() => {
+        Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value"
+        )!.set!.call(input, value)
+        input.dispatchEvent(new Event("input", { bubbles: true }))
+      })
+    },
     async valid() {
       choose(png())
       await decode()
@@ -254,20 +266,9 @@ describe("PlanImport file recovery with real SEED and analysis", () => {
   it("finds a published plan by address and uses its area only after preview confirmation", async () => {
     const ui = setup()
     ui.click("공개 도면 찾기")
-    const input = document.querySelector<HTMLInputElement>(
-      'input[aria-label="단지명, 주소, 주택형 검색"]'
-    )!
-    const search = (value: string) =>
-      act(() => {
-        Object.getOwnPropertyDescriptor(
-          HTMLInputElement.prototype,
-          "value"
-        )!.set!.call(input, value)
-        input.dispatchEvent(new Event("input", { bubbles: true }))
-      })
-    search("없는 주소")
+    ui.search("없는 주소")
     expect(ui.text()).toContain("등록된 도면이 없어요")
-    search("대변로 43 59A")
+    ui.search("대변로 43 59A")
     const result = "부산기장 웨이브리즈 59A형"
     expect(ui.button(result)).toBeDefined()
     expect(ui.text()).not.toContain("51.5837")
@@ -284,6 +285,42 @@ describe("PlanImport file recovery with real SEED and analysis", () => {
     ui.click("이 배치로 시작")
     expect(ui.imported).toHaveBeenCalledOnce()
     expect(ui.imported.mock.calls[0][1]).toBeCloseTo(59.99 / 3.3058, 1)
+  })
+
+  it("combines an apartment address with the exclusive area filter and restores all plans", () => {
+    const ui = setup()
+    ui.click("공개 도면 찾기")
+    const input = document.querySelector<HTMLInputElement>(
+      'input[type="search"]'
+    )!
+    for (const district of ["서구", "서해구"]) {
+      ui.search(`인천시${district} 봉오재1로49`)
+      expect(ui.text()).toContain("49A형 (4층 이상)")
+      expect(ui.text()).toContain("49.99㎡")
+      expect(ui.text()).toContain("인천광역시 서해구")
+    }
+    ui.search("경기고양시 오부자로99")
+    expect(ui.text()).toContain("55.76㎡")
+    expect(ui.text()).not.toContain("갈매")
+    const area = document.querySelector<HTMLSelectElement>(
+      'select[aria-label="전용면적"]'
+    )!
+    expect(area).not.toBeNull()
+    act(() => {
+      area.value = "large"
+      area.dispatchEvent(new Event("change", { bubbles: true }))
+    })
+    expect(ui.text()).toContain("등록된 도면이 없어요")
+    ui.search("갈매중앙로25 74a")
+    expect(ui.text()).toContain("74.95㎡")
+    ui.search("서울시 갈매")
+    ui.click("전체 도면 보기")
+    expect(input.value).toBe("")
+    expect(area.value).toBe("all")
+    expect(ui.text()).toContain("55.76㎡")
+    expect(ui.text()).toContain("74.95㎡")
+    expect(ui.text()).toContain("51.5837㎡")
+    expect(ui.imported).not.toHaveBeenCalled()
   })
 
   it("mirrors each detected room in both axes without changing its name or dimensions", async () => {

@@ -77,7 +77,14 @@
   text-align: start;
 }
 
-.public-plan-finder input {
+.public-plan-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--seed-dimension-x2);
+}
+
+.public-plan-finder input,
+.public-plan-finder select {
   min-width: 0;
   width: 100%;
   min-height: var(--seed-dimension-x10);

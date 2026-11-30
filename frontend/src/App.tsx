@@ -1,3 +1,4 @@
+import { FloorManager } from "./features/studio/components/FloorManager"
 import {
   useEffect,
   useMemo,
@@ -136,6 +137,11 @@ function Studio() {
     [studio.project.id, studio.project.room, studio.editorEpoch]
   )
 
+  const [lastFloor, setLastFloor] = useState(studio.activeFloorId)
+  if (lastFloor !== studio.activeFloorId) {
+    setLastFloor(studio.activeFloorId)
+    setRoomIndex(null)
+  }
   const enterRoom = (index: number) => {
     studio.selectFurniture(null)
     setRoomIndex(index)
@@ -172,6 +178,19 @@ function Studio() {
     <div className="studio-app">
       <AppBar
         projectName={studio.project.name}
+        floorControl={
+          <FloorManager
+            floors={studio.floors}
+            activeFloorId={studio.activeFloorId}
+            disabled={studio.floorChanging}
+            onSelect={studio.selectFloor}
+            onAdd={studio.addFloor}
+            onRename={studio.renameFloor}
+            onMove={studio.moveFloor}
+            onDelete={studio.deleteFloor}
+            onHeightChange={studio.setFloorHeight}
+          />
+        }
         view={view}
         structureDirty={structureDirty && view !== "structure"}
         showViews={ready}
@@ -198,7 +217,12 @@ function Studio() {
         onOpenShortcuts={() => setGuideOpen(true)}
         onLogout={authRequired && signedIn ? signOut : undefined}
       />
-      <main id="workspace" className="workspace" tabIndex={-1}>
+      <main
+        id="workspace"
+        className="workspace"
+        tabIndex={-1}
+        inert={studio.floorChanging}
+      >
         {!ready ? (
           <ProjectStartup
             state={studio.projectLoad}

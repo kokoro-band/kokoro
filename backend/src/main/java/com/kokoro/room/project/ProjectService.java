@@ -5,6 +5,7 @@ import com.kokoro.room.project.ProjectModels.ConversionStatus;
 import com.kokoro.room.project.ProjectModels.CreateProjectRequest;
 import com.kokoro.room.project.ProjectModels.Dimensions;
 import com.kokoro.room.project.ProjectModels.FloorPlan;
+import com.kokoro.room.project.ProjectModels.ProjectFloor;
 import com.kokoro.room.project.ProjectModels.FurnitureItem;
 import com.kokoro.room.project.ProjectModels.FloorPlanJob;
 import com.kokoro.room.project.ProjectModels.LayoutActionType;
@@ -19,6 +20,9 @@ import com.kokoro.room.project.ProjectModels.RoomBounds;
 import com.kokoro.room.project.ProjectModels.RoomModel;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -27,6 +31,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.Objects;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -46,6 +52,7 @@ import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
 @Service
 public class ProjectService {
     private static final Duration PROPOSAL_TTL = Duration.ofMinutes(5);
+    private final ObjectMapper objectMapper;
     private final ProjectRepository projectRepository;
     private final FloorPlanStorage floorPlanStorage;
     private final FloorPlanJobRepository floorPlanJobRepository;
@@ -67,7 +74,8 @@ public class ProjectService {
                           CurrentUser currentUser, LayoutCommandInterpreter layoutCommandInterpreter,
                           RoomModelValidator roomModelValidator, LayoutProposalRepository layoutProposalRepository,
                           FloorPlanFileCleanup floorPlanFileCleanup, FurnitureRegistry furnitureRegistry,
-                          RelativePlacementPlanner relativePlacementPlanner) {
+                          RelativePlacementPlanner relativePlacementPlanner, ObjectMapper objectMapper) {
+        this.objectMapper = objectMapper;
         this.projectRepository = projectRepository;
         this.floorPlanStorage = floorPlanStorage;
         this.floorPlanJobRepository = floorPlanJobRepository;
@@ -199,6 +207,104 @@ public class ProjectService {
         return updated;
     }
 
+    @Transactional
+    public RenovationProject saveLayout(String id, List<FurnitureItem> furniture, Long revision, String floorId) {
+        if (floorId == null) return saveLayout(id, furniture, revision);
+        return saveFloorLayout(lock(id, revision), floorId, furniture);
+    }
+
+    @Transactional
+    public RenovationProject saveFloors(String id, RoomModel room, List<FurnitureItem> furniture,
+                                        List<ProjectFloor> floors, Long expectedRevision) {
+        RenovationProject project = lock(id, expectedRevision);
+        List<ProjectFloor> checked = checkFloors(floors);
+        if (room != null) roomModelValidator.validate(room);
+        furniturePlacementValidator.validateData(furniture);
+        // Keep locked items attached to their floor even if the first floor changes.
+        var previous = new HashMap<String, List<FurnitureItem>>();
+        var originalData = new HashMap<String, JsonNode>();
+        String first = project.floors() == null ? checked.get(0).id() : project.floors().get(0).path("id").asText();
+        previous.put(first, project.furniture());
+        if (project.floors() != null) {
+            for (int i = 1; i < project.floors().size(); i++) {
+                var stored = project.floors().get(i);
+                originalData.put(stored.path("id").asText(), stored);
+                var items = stored.path("furniture");
+                var parsed = new ArrayList<FurnitureItem>();
+                if (items.isArray()) for (var item : items) parsed.add(objectMapper.treeToValue(item, FurnitureItem.class));
+                previous.put(stored.path("id").asText(), parsed);
+            }
+        }
+        ArrayNode savedFloors = objectMapper.createArrayNode();
+        var baseFurniture = preserveStoredOptions(previous.getOrDefault(checked.get(0).id(), List.of()), furniture);
+        previous.remove(checked.get(0).id());
+        savedFloors.add(objectMapper.valueToTree(checked.get(0)));
+        for (var floor : checked.subList(1, checked.size())) {
+            if (floor.room() != null) roomModelValidator.validate(floor.room());
+            furniturePlacementValidator.validateData(floor.furniture());
+            var oldFurniture = previous.getOrDefault(floor.id(), List.of());
+            var kept = preserveStoredOptions(oldFurniture, floor.furniture());
+            previous.remove(floor.id());
+            ObjectNode encoded = objectMapper.valueToTree(new ProjectFloor(floor.id(), floor.name(),
+                    floor.elevation(), floor.height(), floor.room(), kept));
+            var raw = originalData.get(floor.id());
+            if (raw != null) {
+                // A rename or new storey must not rewrite an untouched v16 plan or its furniture.
+                if (raw.path("room").isObject() && floor.room() != null
+                        && floor.room().equals(StoredRoomJson.read(objectMapper, raw.get("room").toString())))
+                    encoded.set("room", raw.get("room"));
+                if (kept.equals(oldFurniture) && raw.has("furniture"))
+                    encoded.set("furniture", raw.get("furniture"));
+            }
+            savedFloors.add(encoded);
+        }
+        for (var removed : previous.values()) preserveStoredOptions(removed, List.of());
+        var updated = new RenovationProject(project.id(), project.ownerId(), project.name(), project.roomType(),
+                project.dimensions(), room, project.floorPlan(), baseFurniture, Instant.now(), project.revision() + 1,
+                savedFloors);
+        projectRepository.replaceFloors(updated);
+        return updated;
+    }
+
+    static final int MAX_FLOORS = 20;
+    static final int MAX_FLOOR_NAME = 40;
+
+    private static List<ProjectFloor> checkFloors(List<ProjectFloor> floors) {
+        if (floors.isEmpty() || floors.size() > MAX_FLOORS) {
+            throw new ResponseStatusException(BAD_REQUEST, "층은 1~" + MAX_FLOORS + "개여야 합니다.");
+        }
+        Set<String> ids = new HashSet<>();
+        List<ProjectFloor> checked = new ArrayList<>();
+        for (int index = 0; index < floors.size(); index++) {
+            ProjectFloor floor = floors.get(index);
+            String path = "floors[" + index + "]";
+            if (floor.id() == null || floor.id().isBlank() || floor.id().length() > 64 || !ids.add(floor.id())) {
+                throw new ResponseStatusException(BAD_REQUEST, path + ".id가 비었거나 중복되었습니다.");
+            }
+            if (floor.name() == null || floor.name().isBlank() || !floor.name().strip().equals(floor.name())
+                    || floor.name().length() > MAX_FLOOR_NAME) {
+                throw new ResponseStatusException(BAD_REQUEST, path + ".name은 공백이 아닌 " + MAX_FLOOR_NAME + "자 이내여야 합니다.");
+            }
+            if (floor.height() == null || !Double.isFinite(floor.height()) || floor.height() < 0.5 || floor.height() > 20) {
+                throw new ResponseStatusException(BAD_REQUEST, path + ".height는 0.5~20m여야 합니다.");
+            }
+            if (floor.elevation() == null || !Double.isFinite(floor.elevation()) || floor.elevation() < 0
+                    || floor.elevation() > MAX_FLOORS * 20) {
+                throw new ResponseStatusException(BAD_REQUEST, path + ".elevation이 범위를 벗어났습니다.");
+            }
+            if (index == 0) {
+                if (floor.room() != null || floor.furniture() != null) {
+                    throw new ResponseStatusException(BAD_REQUEST, "첫 층의 공간과 가구는 room과 furniture에 보냅니다.");
+                }
+                checked.add(floor);
+            } else {
+                checked.add(new ProjectFloor(floor.id(), floor.name(), floor.elevation(), floor.height(), floor.room(),
+                        floor.furniture() == null ? List.of() : new ArrayList<>(floor.furniture())));
+            }
+        }
+        return checked;
+    }
+
     private List<FurnitureItem> preserveStoredOptions(List<FurnitureItem> previous, List<FurnitureItem> requested) {
         var remaining = new HashMap<String, FurnitureItem>();
         for (var item : previous) remaining.put(item.id(), item);
@@ -238,8 +344,61 @@ public class ProjectService {
     }
 
     @Transactional
-    public ChatCommandResponse applyCommand(String id, String message, String furnitureId, Long expectedRevision) {
-        RenovationProject project = lock(id, expectedRevision);
+    public RenovationProject saveRoom(String id, RoomModel room, Long revision, String floorId) {
+        if (floorId == null) return saveRoom(id, room, revision);
+        var stored = lock(id, revision);
+        int index = floorIndex(stored, floorId);
+        if (index == 0) return saveRoom(id, room, revision);
+        roomModelValidator.validate(room);
+        var floors = (ArrayNode) stored.floors().deepCopy();
+        ((ObjectNode) floors.get(index)).set("room", objectMapper.valueToTree(room));
+        return replaceUpperFloors(stored, floors);
+    }
+
+    private int floorIndex(RenovationProject project, String id) {
+        if (id == null) return 0;
+        if (project.floors() != null) {
+            for (int i = 0; i < project.floors().size(); i++)
+                if (id.equals(project.floors().get(i).path("id").asText())) return i;
+        }
+        throw new ResponseStatusException(BAD_REQUEST, "층을 찾을 수 없습니다.");
+    }
+
+    private RenovationProject onFloor(RenovationProject project, String id) {
+        int index = floorIndex(project, id);
+        if (index == 0) return project;
+        var floor = objectMapper.treeToValue(project.floors().get(index), ProjectFloor.class);
+        return new RenovationProject(project.id(), project.ownerId(), project.name(), project.roomType(),
+                project.dimensions(), floor.room(), project.floorPlan(),
+                floor.furniture() == null ? List.of() : floor.furniture(), project.updatedAt(), project.revision(), project.floors());
+    }
+
+    private RenovationProject saveFloorLayout(RenovationProject stored, String floorId, List<FurnitureItem> furniture) {
+        int index = floorIndex(stored, floorId);
+        if (index == 0) return saveLayout(stored.id(), furniture, stored.revision());
+        furniturePlacementValidator.validateData(furniture);
+        var floors = (ArrayNode) stored.floors().deepCopy();
+        var target = (ObjectNode) floors.get(index);
+        target.set("furniture", objectMapper.valueToTree(preserveStoredOptions(onFloor(stored, floorId).furniture(), furniture)));
+        return replaceUpperFloors(stored, floors);
+    }
+
+    private RenovationProject replaceUpperFloors(RenovationProject stored, ArrayNode floors) {
+        var updated = new RenovationProject(stored.id(), stored.ownerId(), stored.name(), stored.roomType(),
+                stored.dimensions(), stored.room(), stored.floorPlan(), stored.furniture(), Instant.now(), stored.revision() + 1, floors);
+        projectRepository.replaceUpperFloors(updated);
+        return updated;
+    }
+
+    @Transactional
+    public ChatCommandResponse applyCommand(String id, String message, String furnitureId, Long revision) {
+        return applyCommand(id, message, furnitureId, revision, null);
+    }
+
+    @Transactional
+    public ChatCommandResponse applyCommand(String id, String message, String furnitureId, Long expectedRevision, String floorId) {
+        RenovationProject stored = lock(id, expectedRevision);
+        RenovationProject project = onFloor(stored, floorId);
         ProjectInputLimits.message(message);
         LayoutCommandInterpreter.Interpretation interpretation = layoutCommandInterpreter.interpret(message, bounds(project));
         if (interpretation.requiresConfirmation()) {
@@ -247,9 +406,9 @@ public class ProjectService {
             Instant expiresAt = now.plus(PROPOSAL_TTL);
             String proposalId = UUID.randomUUID().toString();
             layoutProposalRepository.insert(new LayoutProposal(proposalId, id, currentUser.id(),
-                    project.updatedAt(), project.revision(), interpretation.commands(), now, expiresAt, null));
+                    project.updatedAt(), project.revision(), interpretation.commands(), now, expiresAt, null, floorId));
             return new ChatCommandResponse(interpretation.reply(), List.of(), interpretation.commands(), true,
-                    project, proposalId, expiresAt, interpretation.commands(), List.of());
+                    stored, proposalId, expiresAt, interpretation.commands(), List.of());
         }
 
         List<ResolvedCommand> resolved = new ArrayList<>();
@@ -272,7 +431,7 @@ public class ProjectService {
                 List<LayoutCandidate> candidates = matches.stream()
                         .map(item -> new LayoutCandidate(item.id(), item.name())).toList();
                 return new ChatCommandResponse("어떤 가구를 대상으로 할지 선택해 주세요.", List.of(),
-                        interpretation.commands(), false, project, null, null, List.of(), candidates);
+                        interpretation.commands(), false, stored, null, null, List.of(), candidates);
             }
             resolved.add(new ResolvedCommand(command, matches.get(0)));
         }
@@ -284,11 +443,11 @@ public class ProjectService {
         }
         if (actions.isEmpty()) {
             return new ChatCommandResponse(interpretation.reply(), List.of(), interpretation.commands(), false,
-                    project, null, null, List.of(), List.of());
+                    stored, null, null, List.of(), List.of());
         }
 
         furniturePlacementValidator.validate(project.dimensions(), project.room(), next);
-        RenovationProject updated = saveLayout(id, next, project.revision());
+        RenovationProject updated = saveFloorLayout(stored, floorId, next);
         return new ChatCommandResponse(
                 String.join(", ", actions) + "했습니다. 3D 공간에서 위치를 직접 조절할 수 있어요.",
                 actions, interpretation.commands(), false, updated, null, null, List.of(), List.of()
@@ -297,29 +456,30 @@ public class ProjectService {
 
     @Transactional
     public ChatCommandResponse confirmCommand(String id, String proposalId) {
-        RenovationProject project = lock(id, null);
+        RenovationProject stored = lock(id, null);
         LayoutProposal proposal = layoutProposalRepository.findById(proposalId)
                 .filter(candidate -> candidate.projectId().equals(id) && candidate.ownerId().equals(currentUser.id()))
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "확인할 제안을 찾을 수 없습니다."));
 
         if (proposal.consumedAt() != null) {
-            return alreadyProcessed(proposal, project);
+            return alreadyProcessed(proposal, stored);
         }
         if (Instant.now().isAfter(proposal.expiresAt())) {
             throw new ResponseStatusException(CONFLICT, "제안이 만료되었습니다. 다시 요청해 주세요.");
         }
-        if (proposal.baseRevision() == null || project.revision() != proposal.baseRevision()) {
+        if (proposal.baseRevision() == null || stored.revision() != proposal.baseRevision()) {
             throw new ResponseStatusException(CONFLICT, "그 사이 배치가 바뀌어 다시 요청해야 합니다.");
         }
         if (!layoutProposalRepository.tryConsume(proposalId, Instant.now())) {
             return alreadyProcessed(proposal, find(id));
         }
 
+        RenovationProject project = onFloor(stored, proposal.floorId());
         List<FurnitureItem> next = new ArrayList<>(project.furniture());
         List<String> actions = new ArrayList<>();
         applyProposalCommands(next, proposal.commands(), actions);
         furniturePlacementValidator.validate(project.dimensions(), project.room(), next);
-        RenovationProject updated = actions.isEmpty() ? project : saveLayout(id, next, project.revision());
+        RenovationProject updated = actions.isEmpty() ? stored : saveFloorLayout(stored, proposal.floorId(), next);
         return new ChatCommandResponse(String.join(", ", actions) + "했습니다.", actions, proposal.commands(),
                 false, updated, proposal.proposalId(), proposal.expiresAt(), List.of(), List.of());
     }
@@ -329,13 +489,19 @@ public class ProjectService {
      * confirm through {@link #confirmCommand}. Relative positions (MOVE, anchorQuery) wait for #62.
      */
     @Transactional
+    public ChatCommandResponse proposeIntents(String id, JsonNode intents, Map<String, String> selections, Long revision) {
+        return proposeIntents(id, intents, selections, revision, null);
+    }
+
+    @Transactional
     public ChatCommandResponse proposeIntents(String id, JsonNode intentJson, Map<String, String> selections,
-                                              Long expectedRevision) {
-        RenovationProject project = lock(id, expectedRevision);
+                                              Long expectedRevision, String floorId) {
+        RenovationProject stored = lock(id, expectedRevision);
+        RenovationProject project = onFloor(stored, floorId);
         LocalLayoutIntent.Parsed parsed = LocalLayoutIntent.parseRequest(intentJson);
         if (parsed.rejection() != null) {
             // The model declined: nothing to confirm and nothing stored.
-            return new ChatCommandResponse(parsed.rejection(), List.of(), List.of(), false, project, null, null,
+            return new ChatCommandResponse(parsed.rejection(), List.of(), List.of(), false, stored, null, null,
                     List.of(), List.of());
         }
         List<LocalLayoutIntent.Intent> intents = parsed.intents();
@@ -399,7 +565,7 @@ public class ProjectService {
                         List<LayoutCandidate> candidates = matches.stream()
                                 .map(item -> new LayoutCandidate(item.id(), item.name())).toList();
                         return new ChatCommandResponse((index + 1) + "번째 명령의 대상을 선택해 주세요.", List.of(), List.of(),
-                                false, project, null, null, List.of(), candidates);
+                                false, stored, null, null, List.of(), candidates);
                     } else {
                         target = matches.get(0);
                     }
@@ -439,9 +605,9 @@ public class ProjectService {
         Instant expiresAt = now.plus(PROPOSAL_TTL);
         String proposalId = UUID.randomUUID().toString();
         layoutProposalRepository.insert(new LayoutProposal(proposalId, id, currentUser.id(),
-                project.updatedAt(), project.revision(), commands, now, expiresAt, null));
+                project.updatedAt(), project.revision(), commands, now, expiresAt, null, floorId));
         return new ChatCommandResponse(String.join(", ", actions) + " 내용을 확인해 주세요.", List.of(), commands, true,
-                project, proposalId, expiresAt, commands, List.of());
+                stored, proposalId, expiresAt, commands, List.of());
     }
 
     private static final Map<String, double[]> DEFAULT_ADD_RATIOS = Map.of(

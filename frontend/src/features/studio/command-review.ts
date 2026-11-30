@@ -10,6 +10,7 @@ export class CommandReviewExpiredError extends Error {
 export function commandLayoutKey(project: Project) {
   return JSON.stringify([
     project.id,
+    project.activeFloorId ?? project.floors?.[0]?.id,
     project.dimensions,
     project.room,
     project.furniture,

@@ -1,3 +1,4 @@
+import { totalFurnitureCount } from "../floors"
 import { useQuery } from "@tanstack/react-query"
 import { useRef, useState } from "react"
 import { ActionButton, ContentDialog, ResponsivePair } from "@seed-design/react"
@@ -132,7 +133,7 @@ export function ProjectManagerDialog({
                           <strong>{item.name}</strong>
                           <small>
                             {modifiedDate.format(new Date(item.updatedAt))} 수정
-                            · 가구 {item.furniture.length}개
+                            · 가구 {totalFurnitureCount(item)}개
                           </small>
                         </span>
                         {item.id === project?.id && <span>열려 있음</span>}

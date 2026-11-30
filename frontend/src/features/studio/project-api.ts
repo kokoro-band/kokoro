@@ -1,3 +1,9 @@
+import {
+  canonicalProject,
+  floorList,
+  projectOnFloor,
+  isUpperFloorActive,
+} from "./floors"
 import { authRequired, currentSession } from "@/lib/auth-session"
 import { request, UPLOAD_TIMEOUT_MS } from "@/lib/http-client"
 
@@ -67,7 +73,10 @@ export function readSavedProjectWithRecovery(): {
 
 function persistProject(project: Project): Project {
   assertFurnitureWrite(project.furniture)
-  const validated = parseStoredProject(project)
+  const canonical = canonicalProject(project)
+  for (const floor of canonical.floors ?? [])
+    if (floor.furniture) assertFurnitureWrite(floor.furniture)
+  const validated = parseStoredProject(canonical)
   const raw = JSON.stringify(validated)
   if (raw.length > maxStoredProjectLength)
     throw new Error(
@@ -84,7 +93,7 @@ function persistProject(project: Project): Project {
       { cause }
     )
   }
-  return validated
+  return projectOnFloor(validated, project.activeFloorId)
 }
 
 /** Signed-in builds remember one project per account, so another account never inherits it. */
@@ -150,7 +159,10 @@ export async function renameServerProject(
     method: "PATCH",
     data: { name, expectedRevision: revision },
   })
-  return validateServerProject(result, project.id, revision + 1)
+  return projectOnFloor(
+    validateServerProject(result, project.id, revision + 1),
+    project.activeFloorId
+  )
 }
 
 export async function copyServerProject(
@@ -199,18 +211,49 @@ function validateServerProject(
   )
     throw new Error("다른 프로젝트의 응답이라 적용하지 않았어요.")
   const room = project.room && restoreSourceDefaults(project.room)
-  return room === project.room ? project : { ...project, room }
+  const floors = project.floors?.map((floor) => {
+    if (!floor.room) return floor
+    const restored = restoreSourceDefaults(floor.room)
+    return restored === floor.room ? floor : { ...floor, room: restored }
+  })
+  return room === project.room &&
+    floors?.every((floor, i) => floor === project.floors![i]) !== false
+    ? project
+    : { ...project, room, ...(floors ? { floors } : {}) }
 }
 
 function validateCommandResponse(response: CommandResponse, project: Project) {
   return {
     ...response,
-    project: validateServerProject(
-      response.project,
-      project.id,
-      project.revision
+    project: projectOnFloor(
+      validateServerProject(response.project, project.id, project.revision),
+      project.activeFloorId
     ),
   }
+}
+
+export async function saveFloors(project: Project): Promise<Project> {
+  const updated = { ...project, updatedAt: new Date().toISOString() }
+  if (!isServerMode) return persistProject(updated)
+  const canonical = canonicalProject(updated)
+  assertFurnitureWrite(canonical.furniture)
+  for (const floor of canonical.floors ?? [])
+    if (floor.furniture) assertFurnitureWrite(floor.furniture)
+  const revision = requireProjectRevision(project)
+  const saved = await request<Project>({
+    url: projectPath(project.id) + "/floors",
+    method: "PUT",
+    data: {
+      room: canonical.room ?? null,
+      furniture: canonical.furniture,
+      floors: canonical.floors ?? floorList(canonical),
+      expectedRevision: revision,
+    },
+  })
+  return projectOnFloor(
+    validateServerProject(saved, project.id, revision + 1),
+    project.activeFloorId
+  )
 }
 
 export async function saveProject(project: Project): Promise<Project> {
@@ -222,10 +265,16 @@ export async function saveProject(project: Project): Promise<Project> {
       method: "PUT",
       data: {
         furniture: project.furniture,
+        ...(isUpperFloorActive(project)
+          ? { floorId: project.activeFloorId }
+          : {}),
         expectedRevision: requireProjectRevision(project),
       },
     }).then((saved) =>
-      validateServerProject(saved, project.id, project.revision)
+      projectOnFloor(
+        validateServerProject(saved, project.id, project.revision),
+        project.activeFloorId
+      )
     )
   }
   return persistProject(updated)
@@ -240,9 +289,18 @@ export async function saveRoom(
     return request<Project>({
       url: `${projectPath(project.id)}/room`,
       method: "PUT",
-      data: { room, expectedRevision: requireProjectRevision(project) },
+      data: {
+        room,
+        expectedRevision: requireProjectRevision(project),
+        ...(isUpperFloorActive(project)
+          ? { floorId: project.activeFloorId }
+          : {}),
+      },
     }).then((saved) =>
-      validateServerProject(saved, project.id, project.revision)
+      projectOnFloor(
+        validateServerProject(saved, project.id, project.revision),
+        project.activeFloorId
+      )
     )
   }
   return persistProject(updated)
@@ -332,6 +390,9 @@ export async function sendCommand(
         message,
         expectedRevision: requireProjectRevision(project),
         ...(furnitureId ? { furnitureId } : {}),
+        ...(isUpperFloorActive(project)
+          ? { floorId: project.activeFloorId }
+          : {}),
       },
     }).then((response) => validateCommandResponse(response, project))
   }
@@ -786,17 +847,20 @@ export async function sendLayoutIntent(
   selections?: Record<string, string>,
   signal?: AbortSignal
 ): Promise<CommandResponse> {
-  const response = await request<CommandResponse>({
+  const raw = await request<CommandResponse>({
     url: `${projectPath(project.id)}/layout/intents`,
     signal,
     method: "POST",
     data: {
       intent,
       ...(selections ? { selections } : {}),
+      ...(isUpperFloorActive(project)
+        ? { floorId: project.activeFloorId }
+        : {}),
       expectedRevision: requireProjectRevision(project),
     },
   })
-  validateCommandResponse(response, project)
+  const response = validateCommandResponse(raw, project)
   // A model rejection comes back as guidance only: no proposal, no candidates, nothing changed.
   const declined = intent.reject !== undefined
   if (

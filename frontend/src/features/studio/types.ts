@@ -126,6 +126,17 @@ export type RoomSource = {
   preset: string
 }
 
+export type ProjectFloor = {
+  id: string
+  name: string
+  /** Height of this floor's base above the lowest floor, in meters. */
+  elevation: number
+  /** Floor-to-floor height in meters. Equals `room.wallHeight` when a room exists. */
+  height: number
+  room?: RoomModel
+  furniture?: Furniture[]
+}
+
 export type Project = {
   id: string
   /** Present only for server snapshots. Local projects have no server revision. */
@@ -142,6 +153,8 @@ export type Project = {
     uploadedAt: string | null
   }
   furniture: Furniture[]
+  floors?: ProjectFloor[]
+  activeFloorId?: string
   updatedAt: string
 }
 

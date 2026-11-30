@@ -159,6 +159,30 @@ public class JdbcProjectRepository implements ProjectRepository {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
+    public void replaceUpperFloors(RenovationProject project) {
+        int changed = jdbc.update("""
+                UPDATE projects SET floors = ?::jsonb, updated_at = ?, revision = ?
+                 WHERE id = ? AND revision = ?
+                """, objectMapper.writeValueAsString(project.floors()), timestamp(project.updatedAt()),
+                project.revision(), project.id(), project.revision() - 1);
+        if (changed != 1) throw new ResponseStatusException(CONFLICT, "프로젝트가 변경되었습니다. 최신 상태를 불러와 주세요.");
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void replaceFloors(RenovationProject project) {
+        int changed = jdbc.update("""
+                UPDATE projects SET room = ?::jsonb, floors = ?::jsonb, updated_at = ?, revision = ?
+                 WHERE id = ? AND revision = ?
+                """, writeRoom(project.room()), objectMapper.writeValueAsString(project.floors()),
+                timestamp(project.updatedAt()), project.revision(), project.id(), project.revision() - 1);
+        if (changed != 1) throw new ResponseStatusException(CONFLICT, "프로젝트가 변경되었습니다. 최신 상태를 불러와 주세요.");
+        jdbc.update("DELETE FROM furniture_items WHERE project_id = ?", project.id());
+        insertFurniture(project);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
     public void rename(String id, String name, Instant updatedAt) {
         jdbc.update("UPDATE projects SET name = ?, updated_at = ?, revision = revision + 1 WHERE id = ?",
                 name, timestamp(updatedAt), id);

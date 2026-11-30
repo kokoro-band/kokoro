@@ -62,6 +62,14 @@ async function renderStudio() {
 
 it("lists the saved alternatives and keeps the original editor when loading a project fails", async () => {
   const original = { ...sampleProject, room: undefined, revision: 2 }
+  localStorage.setItem(
+    "kokoro-project-v2:guest-only",
+    JSON.stringify({
+      ...original,
+      id: "guest-only",
+      name: "기기에서만 보이는 집",
+    })
+  )
   const alternative = { ...original, id: "alternative", name: "사본 배치안" }
   let offline = true
   vi.mocked(request).mockImplementation(async ({ url }) => {
@@ -80,6 +88,8 @@ it("lists the saved alternatives and keeps the original editor when loading a pr
   await click(original.name + " 프로젝트 메뉴")
   await click("내 프로젝트")
   await vi.waitFor(() => expect(byName("사본 배치안 열기")).toBeDefined())
+  expect(byName("기기에서만 보이는 집 열기")).toBeUndefined()
+  expect(byName("사본 배치안 삭제")).toBeUndefined()
   await click("사본 배치안 열기")
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
     "서버에 연결하지 못했어요."

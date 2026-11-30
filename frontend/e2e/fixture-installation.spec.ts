@@ -11,6 +11,7 @@ import {
 
 for (const scenario of [
   {
+    category: "설비",
     name: "three example fixtures",
     total: "₩1,298,000",
     items: [
@@ -18,23 +19,24 @@ for (const scenario of [
         id: "bath-compact-toilet",
         name: "소형 도기 변기",
         dimensions: "38 cm",
-        height: "78cm",
+        description: "78cm",
       },
       {
         id: "kitchen-sink-unit",
         name: "컴팩트 일자 싱크대",
         dimensions: "88 cm",
-        height: "114cm",
+        description: "114cm",
       },
       {
         id: "kitchen-fridge",
         name: "슬림 냉장고",
         dimensions: "59 cm",
-        height: "172cm",
+        description: "172cm",
       },
     ],
   },
   {
+    category: "설비",
     name: "the compact bathroom and induction fixtures",
     total: "₩1,387,000",
     items: [
@@ -42,19 +44,38 @@ for (const scenario of [
         id: "bath-slim-vanity",
         name: "슬림 서랍 세면대",
         dimensions: "55 cm",
-        height: "98cm",
+        description: "98cm",
       },
       {
         id: "bath-glass-shower",
         name: "소형 유리 샤워부스",
         dimensions: "80 cm",
-        height: "202cm",
+        description: "202cm",
       },
       {
         id: "kitchen-induction-base",
         name: "3구 인덕션 하부장",
         dimensions: "90 cm",
-        height: "90cm",
+        description: "90cm",
+      },
+    ],
+  },
+  {
+    category: "장식",
+    name: "two woven rugs",
+    total: "₩218,000",
+    items: [
+      {
+        id: "rug-stripe",
+        name: "직조 스트라이프 러그",
+        dimensions: "200 cm",
+        description: "200×140cm",
+      },
+      {
+        id: "rug-round",
+        name: "세이지 원형 러그",
+        dimensions: "140 cm",
+        description: "지름 140cm",
       },
     ],
   },
@@ -91,7 +112,9 @@ for (const scenario of [
       await openFurniture(page, narrow)
       const fixtures = scenario.items
       for (const [i, fixture] of fixtures.entries()) {
-        await page.getByRole("tab", { name: "설비", exact: true }).click()
+        await page
+          .getByRole("tab", { name: scenario.category, exact: true })
+          .click()
         await page
           .getByRole("searchbox", { name: "가구 검색" })
           .fill(fixture.name)
@@ -102,7 +125,7 @@ for (const scenario of [
           name: `${fixture.name} 상세`,
         })
         await expect(detail).toContainText(fixture.dimensions)
-        await expect(detail).toContainText(fixture.height)
+        await expect(detail).toContainText(fixture.description)
         await expect(detail).toContainText("예제 가격")
         await expect(
           detail.getByRole("link", { name: "제조사 규격" })

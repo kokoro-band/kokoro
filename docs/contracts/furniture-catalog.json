@@ -805,6 +805,44 @@
         "modelAsset": "laundry-drying-rack.glb",
         "modelSha256": "68643ff111fffb9e25db5cdccec7018a645a9accaeb9abb51b96c6d96333e508"
       }
+    },
+    {
+      "id": "rug-stripe",
+      "name": "직조 스트라이프 러그",
+      "category": "장식",
+      "description": "200×140cm 오트밀 바탕에 테라코타 줄과 짧은 술을 짠 코코로 예제 러그",
+      "price": 129000,
+      "width": 2,
+      "depth": 1.4,
+      "color": "#CDBA99",
+      "floorCovering": "rectangular",
+      "modelUrl": "/models/rug-stripe.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "rug-stripe.glb",
+        "modelSha256": "03e748296159c87974f4f83b3a72c0b35b260b19bcd62f88a1265af86919c70e"
+      }
+    },
+    {
+      "id": "rug-round",
+      "name": "세이지 원형 러그",
+      "category": "장식",
+      "description": "지름 140cm의 세이지 바탕에 크림색 원을 두른 코코로 예제 러그",
+      "price": 89000,
+      "width": 1.4,
+      "depth": 1.4,
+      "color": "#899884",
+      "floorCovering": "round",
+      "modelUrl": "/models/rug-round.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "rug-round.glb",
+        "modelSha256": "873fc89e55b08faf945f83dd5a070df1f1f20348f47342de3be9c275c1b41666"
+      }
     }
   ],
   "dimensionKind": "mixed",

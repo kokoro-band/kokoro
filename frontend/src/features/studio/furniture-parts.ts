@@ -1,6 +1,7 @@
 import * as THREE from "three"
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
 
+import rugs from "./rug-parts.json"
 import fixtures from "./fixture-parts.json"
 import partsById from "./retail-table-parts.json"
 
@@ -23,7 +24,7 @@ interface FurniturePart {
 }
 
 const recipes = new Map<string, FurniturePart[]>(
-  Object.entries({ ...partsById, ...fixtures })
+  Object.entries({ ...partsById, ...fixtures, ...rugs })
 )
 
 function partGeometry(part: FurniturePart) {

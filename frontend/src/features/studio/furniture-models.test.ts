@@ -64,6 +64,8 @@ const modelHeights: Record<string, number> = {
   "bath-compact-toilet": 0.78,
   "kitchen-sink-unit": 1.14,
   "kitchen-fridge": 1.72,
+  "rug-stripe": 0.0118,
+  "rug-round": 0.014,
   "bath-slim-vanity": 0.98,
   "bath-glass-shower": 2.02,
   "kitchen-induction-base": 0.9,

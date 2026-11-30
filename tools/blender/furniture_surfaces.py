@@ -12,6 +12,14 @@ import numpy as np
 # These names come from the original material recipes. A grey or brown paint is
 # not sufficient evidence that a part is cloth or solid wood.
 LINEN = {
+    "Rug field",
+    "Terracotta weft",
+    "Bound oat stripe",
+    "Woven fringe",
+    "Braided sage field",
+    "Cream braided binding",
+    "Dark braided detail",
+    "Inner cream stitch",
     "Oat linen",
     "Oat seam",
     "Clay cotton throw",

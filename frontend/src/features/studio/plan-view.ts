@@ -1,4 +1,5 @@
 import * as THREE from "three"
+import { makeFurnitureFromParts } from "./furniture-parts"
 import type { CatalogItem, Furniture, Point2, RoomLabel } from "./types"
 import { insideRoom, overlaps, type Box } from "./placement-issues"
 import { labelPoint } from "./room-builder"
@@ -78,6 +79,17 @@ export function planLabelAnchor(
 /** Layered plan symbols lie flat in the same local X/Z coordinates as the GLB footprint. */
 export function planFurnitureSymbol(item: Furniture, entry?: CatalogItem) {
   const { width, depth } = item.size ?? entry ?? { width: 0.6, depth: 0.6 }
+  if (entry?.floorCovering) {
+    const rug = makeFurnitureFromParts(entry.id, item.color)!
+    rug.position.y = 0.006
+    rug.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return
+      const material = object.material as THREE.MeshStandardMaterial
+      object.material = new THREE.MeshBasicMaterial({ color: material.color })
+      material.dispose()
+    })
+    return rug
+  }
   const group = new THREE.Group()
   const ink = new THREE.Color(item.color).lerp(new THREE.Color("#283931"), 0.64)
   const fill = new THREE.Color(item.color).lerp(new THREE.Color("#fbf7ee"), 0.4)

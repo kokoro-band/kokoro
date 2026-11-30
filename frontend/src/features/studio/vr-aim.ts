@@ -31,7 +31,11 @@ export function createVrAim(
         owner = owner.parent
       }
       if (owner?.userData.furnitureId) {
-        if (owner.userData.furnitureId === heldId) continue
+        if (
+          owner.userData.floorCovering ||
+          owner.userData.furnitureId === heldId
+        )
+          continue
         return {
           kind: "furniture",
           id: owner.userData.furnitureId,

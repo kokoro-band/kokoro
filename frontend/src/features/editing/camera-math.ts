@@ -34,7 +34,7 @@ export function walkingSurface(
       previous = items
       boxes = items.flatMap((item) => {
         const box = footprint(item)
-        return box ? [{ id: item.id, box }] : []
+        return box && !box.floorCovering ? [{ id: item.id, box }] : []
       })
     }
     return boxes.every(({ id, box }) => {

@@ -99,6 +99,10 @@ export function parseFurnitureCatalog(value: unknown): CatalogItem[] {
       }
     }
     if (
+      (item.floorCovering !== undefined &&
+        item.floorCovering !== "rectangular" &&
+        item.floorCovering !== "round") ||
+      (item.floorCovering === "round" && item.width !== item.depth) ||
       typeof item.category !== "string" ||
       !furnitureCategories.some((category) => category === item.category) ||
       typeof item.color !== "string" ||

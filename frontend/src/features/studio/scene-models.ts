@@ -20,10 +20,12 @@ export function makeFurnitureModel(
   if (catalogItem) {
     const box = new THREE.Box3().setFromObject(fallback)
     const center = box.getCenter(new THREE.Vector3())
-    fallback.position.set(-center.x, 0, -center.z)
+    fallback.position.x = -center.x
+    fallback.position.z = -center.z
   }
   group.add(fallback)
   group.userData.furnitureId = item.id
+  group.userData.floorCovering = catalogItem?.floorCovering
   placeFurnitureModel(group, item, bounds)
   return { group, catalogItem }
 }

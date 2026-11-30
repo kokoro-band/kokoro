@@ -1,3 +1,4 @@
+import { floorCoveringOf } from "./data"
 import {
   doorClearances,
   footprint,
@@ -16,9 +17,20 @@ const SKIN = 1e-6
 const SNAP_DISTANCE = 0.1
 const dot = (a: Point2, b: Point2) => a[0] * b[0] + a[1] * b[1]
 const subtract = (a: Point2, b: Point2): Point2 => [a[0] - b[0], a[1] - b[1]]
+function neighbourFootprint(item: Furniture, other: Furniture) {
+  if (
+    item.id === other.id ||
+    Boolean(floorCoveringOf(item)) !== Boolean(floorCoveringOf(other))
+  )
+    return null
+  return footprint(other)
+}
+
 const radius = (box: Box, axis: Point2) =>
-  Math.abs(dot(box.x, axis)) * box.width +
-  Math.abs(dot(box.z, axis)) * box.depth
+  box.floorCovering === "round"
+    ? box.width
+    : Math.abs(dot(box.x, axis)) * box.width +
+      Math.abs(dot(box.z, axis)) * box.depth
 
 /** `clearOf` also keeps the item off other furniture and door clearances. */
 function constraints(
@@ -75,7 +87,7 @@ function constraints(
     ? [
         ...doorClearances(project),
         ...project.furniture.flatMap((other) => {
-          const box = other.id === clearOf.id ? null : footprint(other)
+          const box = neighbourFootprint(clearOf, other)
           return box ? [box] : []
         }),
       ]
@@ -203,7 +215,7 @@ function snap(
  */
 function furnitureFaces(project: Project, item: Furniture): Box[] {
   return project.furniture.flatMap((other) => {
-    const box = other.id === item.id ? null : footprint(other)
+    const box = neighbourFootprint(item, other)
     return box
       ? [
           box,
@@ -241,7 +253,7 @@ export function turnBlocker(
   if (!before || !after) return null
   return (
     project.furniture.find((other) => {
-      const box = other.id === current.id ? null : footprint(other)
+      const box = neighbourFootprint(current, other)
       return box && overlaps(after, box) && !overlaps(before, box)
     }) ?? null
   )

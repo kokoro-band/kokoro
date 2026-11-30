@@ -63,6 +63,22 @@ it("moves the focused visitor without sending furniture shortcuts and clears hel
     expect(camera.position.z).toBeCloseTo(0.6)
     visitor.zoom(0.8)
     expect(camera.fov).toBe(52)
+    const beforeLens = camera.position.clone()
+    const direction = camera.quaternion.clone()
+    const projection = camera.projectionMatrix.clone()
+    visitor.setWalkLens({ heightCm: 125, fov: 82 })
+    expect(camera.position.toArray()).toEqual([
+      beforeLens.x,
+      1.25,
+      beforeLens.z,
+    ])
+    expect(camera.quaternion.angleTo(direction)).toBeLessThan(1e-7)
+    expect(camera.fov).toBe(82)
+    expect(camera.projectionMatrix.equals(projection)).toBe(false)
+    visitor.step(1)
+    expect(camera.position.y).toBe(1.25)
+    visitor.setWalkLens({ heightCm: 300, fov: 90 })
+    expect(camera.position.y).toBe(2.3)
     visitor.setView("top")
     expect(controls.enabled).toBe(true)
     expect(controls.enableRotate).toBe(false)

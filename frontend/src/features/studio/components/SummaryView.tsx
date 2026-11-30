@@ -1,5 +1,5 @@
 import { floorEntries } from "../floors"
-import { FinishEstimate } from "./RoomFinishes"
+import { HouseFinishEstimate, FinishEstimate } from "./RoomFinishes"
 import { IconReceiptLine } from "@karrotmarket/react-monochrome-icon"
 import { ActionButton, Icon } from "@seed-design/react"
 import { List, ListItem } from "seed-design/ui/list"
@@ -55,6 +55,7 @@ export function SummaryView({
 
   const floors =
     (project.floors?.length ?? 0) > 1 ? floorEntries(project) : null
+  const activeName = floors?.find((entry) => entry.active)?.floor.name
   const houseTotal = floors && (
     <dl
       className="summary-group summary-group-header"
@@ -76,8 +77,9 @@ export function SummaryView({
     return (
       <div className="summary">
         {houseTotal}
+        {floors && <HouseFinishEstimate floors={floors} />}
         {project.room && rooms.length > 0 && (
-          <FinishEstimate model={project.room} />
+          <FinishEstimate model={project.room} floorName={activeName} />
         )}
         <ResultSection
           asset={
@@ -122,9 +124,10 @@ export function SummaryView({
         </dl>
       </header>
       {houseTotal}
+      {floors && <HouseFinishEstimate floors={floors} />}
 
       {project.room && rooms.length > 0 && (
-        <FinishEstimate model={project.room} />
+        <FinishEstimate model={project.room} floorName={activeName} />
       )}
       {groups.map((group) => (
         <section

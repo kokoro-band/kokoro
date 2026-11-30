@@ -1,3 +1,5 @@
+import { activeFloorId } from "../floors"
+import type { FinishScope } from "../floor-finishes"
 import { FinishPalette } from "./RoomFinishes"
 import type { Surface } from "../room-finishes"
 import { useState } from "react"
@@ -55,7 +57,12 @@ export function RoomNavigator({
   onRoomChange: (index: number | null) => void
   onTabChange: (tab: "furniture" | "placed") => void
   onImportFinishes?: () => void
-  onSetFinish?: (index: number | null, surface: Surface, id: string) => void
+  onSetFinish?: (
+    index: number | null,
+    surface: Surface,
+    id: string,
+    scope: FinishScope
+  ) => void
   onCategoryChange: (category: Category) => void
   onAddFurniture: (catalogId: string) => void
   /** 사진으로 크기를 재서 가구를 추가합니다. 없으면 버튼을 숨깁니다. */
@@ -72,6 +79,10 @@ export function RoomNavigator({
   const [houseTab, setHouseTab] = useState<"rooms" | typeof tab>("rooms")
   const rooms = project.room?.rooms ?? []
   const room = roomIndex === null ? null : rooms[roomIndex]
+  const overviewName =
+    project.floors && project.floors.length > 1
+      ? `${project.floors.find((floor) => floor.id === activeFloorId(project))!.name} 전체`
+      : "집 전체"
   const issueList = (
     <PlacementIssueList
       furniture={project.furniture}
@@ -101,7 +112,7 @@ export function RoomNavigator({
       {!room && (
         <header className="panel-header">
           <Type variant="title" as="h2">
-            집 전체
+            {overviewName}
           </Type>
           <Type variant="caption">
             방 {rooms.length}개 · 가구 {project.furniture.length}개
@@ -114,7 +125,7 @@ export function RoomNavigator({
             variant="ghost"
             size="small"
             layout="iconOnly"
-            aria-label="집 전체로 돌아가기"
+            aria-label={overviewName + "로 돌아가기"}
             onClick={() => onRoomChange(null)}
           >
             <Icon svg={<IconChevronLeftLine />} size="x5" />
@@ -153,6 +164,8 @@ export function RoomNavigator({
       </TabsRoot>
       {finishesOpen && project.room && onSetFinish ? (
         <FinishPalette
+          key={activeFloorId(project) + ":" + (room ? roomIndex : "all")}
+          project={project}
           model={project.room}
           index={room ? roomIndex : null}
           onSelect={onSetFinish}

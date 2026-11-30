@@ -70,6 +70,11 @@ export function finishSelection(
     changed = true
     const next = { ...room }
     if (Object.hasOwn(sourceCatalog[surface], id)) {
+      // Entering the source catalog otherwise turns an implicit native finish into an unselected surface.
+      const otherSurface =
+        surface === "floorFinish" ? "wallFinish" : "floorFinish"
+      if (!room.finish && !room[otherSurface])
+        next[otherSurface] = defaultFinishes[otherSurface]
       delete next[surface]
       next.finish = { ...room.finish, [kind]: id }
     } else {

@@ -71,8 +71,10 @@ export function serverTestSetup(args, frontend, source = process.env) {
   const ollama = live || args[0] === "--ollama"
   const command = playwrightArguments(ollama ? args.slice(1) : args)
   if (!ollama) {
-    // Both projects share one worker, Spring instance and database in the complete run.
-    const timeoutMs = (args.length === 0 ? 20 : 15) * 60_000
+    const fullDesktopSuite =
+      args.length === 0 ||
+      (args.length === 1 && args[0] === "--project=desktop")
+    const timeoutMs = (fullDesktopSuite ? 20 : 15) * 60_000
     return {
       backend: resolve(frontend, "../backend"),
       args: command,

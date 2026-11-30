@@ -135,6 +135,33 @@ for (const scenario of [
     ],
   },
   {
+    name: "three entryway pieces",
+    total: "₩297,000",
+    items: [
+      {
+        id: "storage-entry-shoe-cabinet",
+        name: "슬림 틸트 신발장",
+        category: "수납",
+        dimensions: "64 cm",
+        description: "99cm",
+      },
+      {
+        id: "chair-entry-shoe-bench",
+        name: "신발 선반 벤치",
+        category: "의자",
+        dimensions: "76 cm",
+        description: "46cm",
+      },
+      {
+        id: "storage-entry-coat-rack",
+        name: "가지형 자립 옷걸이",
+        category: "수납",
+        dimensions: "40 cm",
+        description: "167cm",
+      },
+    ],
+  },
+  {
     name: "the single bedroom set",
     total: "₩577,000",
     items: [

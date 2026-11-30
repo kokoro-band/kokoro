@@ -414,6 +414,8 @@ def quilted_profile(profile, pattern):
 
 def furniture_from_parts(item):
     filename = "fixture-parts.json" if item["category"] == "설비" else "retail-table-parts.json"
+    if item.get("floorCovering"):
+        filename = "rug-parts.json"
     recipes = Path(__file__).resolve().parents[2] / "frontend/src/features/studio" / filename
     parts = json.loads(recipes.read_text())[item["id"]]
     for part in parts:
@@ -1415,6 +1417,8 @@ builders = {
     "ikea-90534003": (furniture_from_parts, 0.53),
     "bath-compact-toilet": (furniture_from_parts, 0.78),
     "kitchen-sink-unit": (furniture_from_parts, 1.14),
+    "rug-stripe": (furniture_from_parts, 0.0118),
+    "rug-round": (furniture_from_parts, 0.014),
     "kitchen-fridge": (furniture_from_parts, 1.72),
     "bath-slim-vanity": (furniture_from_parts, 0.98),
     "bath-glass-shower": (furniture_from_parts, 2.02),

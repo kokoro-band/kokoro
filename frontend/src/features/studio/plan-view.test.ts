@@ -79,3 +79,31 @@ it("draws the toilet bowl outline, sink basin and front of the refrigerator", ()
     surface("kitchen-sink-unit", 0.3, 0.05)
   )
 })
+
+it("selects the chair over a rug in either insertion order and only the painted rug beyond it", () => {
+  const entries = ["chair-shell", "rug-round"].map((id) =>
+    catalog.find((item) => item.id === id)!
+  )
+  const [seat, rug] = entries.map((entry) => {
+    const group = planFurnitureSymbol(
+      { ...entry, id: entry.id, catalogId: entry.id, x: 0, z: 0, rotation: 0 },
+      entry
+    )
+    group.updateMatrixWorld(true)
+    group.name = entry.id
+    return group
+  })
+  for (const groups of [
+    [seat, rug],
+    [rug, seat],
+  ]) {
+    const pick = (x: number, z: number) =>
+      new THREE.Raycaster(
+        new THREE.Vector3(x, 1, z),
+        new THREE.Vector3(0, -1, 0)
+      ).intersectObjects(groups)[0]?.object.parent?.name
+    expect(pick(0, 0)).toBe("chair-shell")
+    expect(pick(0.61, 0.1)).toBe("rug-round")
+    expect(pick(0.56, 0.56)).toBeUndefined()
+  }
+})

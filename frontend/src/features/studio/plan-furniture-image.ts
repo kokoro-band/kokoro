@@ -63,7 +63,7 @@ export async function upgradePlanFurniture(
         toneMapped: false,
       })
     )
-    plane.position.y = 0.04
+    plane.position.y = item.floorCovering ? 0.02 : 0.04
     plane.rotation.x = -Math.PI / 2
     plane.raycast = function hitPaintedPixels(ray, hits) {
       const start = hits.length

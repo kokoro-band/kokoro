@@ -73,3 +73,29 @@ it("shows the floor from above in the VR preview and the ceiling from eye level 
   expect(ceiling?.kind).toBe("blocked")
   expect(ceiling?.point.y).toBeCloseTo(sampleRoom.wallHeight)
 })
+
+it("teleports through an exposed rug while picking the chair above it", () => {
+  const room = new THREE.Group()
+  const slab = new THREE.Mesh(new THREE.PlaneGeometry(5, 5))
+  slab.name = "room-floor"
+  slab.rotation.x = -Math.PI / 2
+  room.add(slab)
+  const furniture = new THREE.Group()
+  const rug = new THREE.Group()
+  rug.userData.furnitureId = "rug"
+  rug.userData.floorCovering = "rectangular"
+  rug.add(new THREE.Mesh(new THREE.BoxGeometry(2, 0.012, 1.4)))
+  furniture.add(rug)
+  const chair = new THREE.Group()
+  chair.userData.furnitureId = "seat"
+  chair.position.y = 0.4
+  chair.add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.8, 0.5)))
+  furniture.add(chair)
+  room.updateMatrixWorld(true)
+  furniture.updateMatrixWorld(true)
+  const aim = createVrAim(room, furniture, () => true)
+  const down = (x: number) =>
+    new THREE.Ray(new THREE.Vector3(x, 2, 0), new THREE.Vector3(0, -1, 0))
+  expect(aim(down(0), null)).toMatchObject({ kind: "furniture", id: "seat" })
+  expect(aim(down(0.8), null)).toMatchObject({ kind: "floor" })
+})

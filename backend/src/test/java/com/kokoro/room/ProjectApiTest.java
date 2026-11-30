@@ -70,7 +70,8 @@ class ProjectApiTest {
                 .andExpect(jsonPath("$.room.rooms", hasSize(10)))
                 .andExpect(jsonPath("$.furniture[?(@.catalogId == 'kitchen-sink-unit')]", hasSize(1)))
                 .andExpect(jsonPath("$.furniture[?(@.catalogId == 'bath-compact-toilet')]", hasSize(1)))
-                .andExpect(jsonPath("$.furniture", hasSize(12)))
+                .andExpect(jsonPath("$.furniture[?(@.catalogId == 'rug-stripe')]", hasSize(1)))
+                .andExpect(jsonPath("$.furniture", hasSize(13)))
                 .andExpect(jsonPath("$.room.rooms[?(@.name == '화장실')].floorFinish").value(contains("stone")))
                 .andExpect(jsonPath("$.room.rooms[?(@.name == '현관')].floorFinish").value(contains("stone")))
                 .andExpect(jsonPath("$.furniture[?(@.catalogId == 'bed-linen')].x").value(contains(1.18)));
@@ -97,7 +98,7 @@ class ProjectApiTest {
         mockMvc.perform(get("/api/projects/living-room-01"))
                 .andExpect(jsonPath("$.room.rooms[?(@.name == '현관')].floorFinish").value(contains("walnut")))
                 .andExpect(jsonPath("$.room.rooms[?(@.name == '화장실')].floorFinish").value(contains("stone")))
-                .andExpect(jsonPath("$.furniture", hasSize(12)));
+                .andExpect(jsonPath("$.furniture", hasSize(13)));
     }
 
     @Test
@@ -112,6 +113,12 @@ class ProjectApiTest {
     @Test
     @Transactional
     void restartingPreservesAnEditedOrOlderExample(@Autowired StarterHomeInitializer starter) throws Exception {
+        jdbc.update("DELETE FROM furniture_items WHERE project_id = ? AND catalog_id = ?", "living-room-01", "rug-stripe");
+        starter.ensureExample();
+        mockMvc.perform(post("/api/projects/living-room-01/duplicate"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.furniture", hasSize(12)))
+                .andExpect(jsonPath("$.furniture[?(@.catalogId == 'rug-stripe')]").isEmpty());
         jdbc.update("UPDATE projects SET name = ?, room = NULL WHERE id = ?", "내가 저장한 예전 거실", "living-room-01");
         jdbc.update("DELETE FROM furniture_items WHERE project_id = ? AND id IN (?, ?, ?)", "living-room-01", "sofa-01", "sink-01", "toilet-01");
         starter.ensureExample();

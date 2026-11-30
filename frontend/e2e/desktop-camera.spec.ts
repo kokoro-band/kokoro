@@ -96,6 +96,10 @@ suite(
     const fit = await page
       .getByRole("button", { name: "화면에 맞추기" })
       .boundingBox()
+    const toggle = await page
+      .getByRole("button", { name: "미니맵 닫기" })
+      .boundingBox()
+    expect(toggle!.x).toBeGreaterThanOrEqual(fit!.x + fit!.width)
     expect(panel!.x).toBeGreaterThanOrEqual(names!.x + names!.width)
     expect(panel!.y).toBeGreaterThanOrEqual(fit!.y + fit!.height)
   }

@@ -231,6 +231,13 @@
   box-shadow: var(--seed-shadow-s1);
 }
 
+@media (max-width: 360px) {
+  .viewport-canvas:has(.overview-room-names)
+    .viewport-minimap-mobile
+    .viewport-minimap-toggle {
+    padding-inline: var(--seed-dimension-x1_5);
+  }
+}
 .viewport-minimap-mobile
   .seed-action-button.viewport-minimap-toggle:is(:hover, :active) {
   background: var(--seed-color-bg-layer-floating-pressed);

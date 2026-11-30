@@ -155,6 +155,18 @@ function Studio() {
     setView("arrange")
   }
 
+  const changeShopRoom = (index: number | null) => {
+    if (
+      index !== null &&
+      studio.selected &&
+      roomForFurniture(studio.project.room?.rooms ?? [], studio.selected) !==
+        index
+    ) {
+      studio.selectFurniture(null)
+    }
+    setRoomIndex(index)
+  }
+
   const resetNavigation = (next: StudioView) => {
     setRoomIndex(null)
     setView(next)
@@ -288,7 +300,7 @@ function Studio() {
                   key={studio.project.id}
                   rooms={studio.project.room?.rooms ?? []}
                   roomIndex={roomIndex}
-                  onRoomChange={setRoomIndex}
+                  onRoomChange={changeShopRoom}
                   floorName={
                     studio.floors.find(
                       (floor) => floor.id === studio.activeFloorId

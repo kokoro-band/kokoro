@@ -61,7 +61,7 @@
     ]
   },
   "furniture": [
-    {"id": "sofa-01", "catalogId": "sofa-cloud", "x": 4.5, "z": 5.6, "rotation": 0},
+    {"id": "sofa-01", "catalogId": "sofa-cloud", "x": 4.5, "z": 5.6, "rotation": 180},
     {"id": "table-01", "catalogId": "table-oak", "x": 4.8, "z": 4.2, "rotation": 0},
     {"id": "chair-01", "catalogId": "chair-shell", "x": 4.5, "z": 3.1, "rotation": 25},
     {"id": "plant-01", "catalogId": "plant-olive", "x": 6, "z": 5.9, "rotation": 0},

@@ -86,7 +86,7 @@ public final class ProjectModels {
     ) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record RoomLabel(String name, List<Point> polygon, String floorFinish, String wallFinish, RoomFinish finish) {}
+    public record RoomLabel(String name, List<Point> polygon, String floorFinish, String wallFinish, String ceilingFinish, RoomFinish finish) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record RoomFinish(String floor, String wall) {}

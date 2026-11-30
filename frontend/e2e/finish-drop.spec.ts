@@ -30,3 +30,38 @@ suite(
     await expect(estimate).toContainText("월넛 마루")
   }
 )
+
+suite(
+  "restores the selected ceiling paint and quote after reopening @narrow",
+  async ({ page, projectIds }, info) => {
+    const original = await createRoom(page, (id) => projectIds.push(id))
+    if (info.project.name === "narrow")
+      await page.getByRole("button", { name: "방과 가구", exact: true }).click()
+    await page.getByRole("tab", { name: "마감재", exact: true }).click()
+    const update = async (action: () => Promise<void>) => {
+      const saving = savedResponse(page, `/projects/${original.id}/room`)
+      await action()
+      return projectResponse(await saving)
+    }
+    const painted = await update(() =>
+      page
+        .getByRole("button", { name: "미스트 그린 도장", exact: true })
+        .click()
+    )
+    expect(painted.room?.rooms[0].ceilingFinish).toBe("ceiling-mist")
+    if (info.project.name === "narrow") await page.keyboard.press("Escape")
+    const reverted = await update(() =>
+      page.getByRole("button", { name: "실행 취소", exact: true }).click()
+    )
+    expect(reverted.room?.rooms[0].ceilingFinish).toBeFalsy()
+    const restored = await update(() =>
+      page.getByRole("button", { name: "다시 실행", exact: true }).click()
+    )
+    await reloadProject(page, restored)
+    await page.getByRole("button", { name: "내역", exact: true }).click()
+    const estimate = page.getByRole("region", { name: "마감재 예제 견적" })
+    await estimate.locator("summary").first().click()
+    await expect(estimate).toContainText("미스트 그린 도장")
+    await expect(estimate).toContainText("천장")
+  }
+)

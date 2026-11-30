@@ -534,7 +534,7 @@ export function RoomScene({
         measures?.update()
       }
       let disposeFinishDrop: (() => void) | undefined
-      if (room && mode !== "vr" && !walking && canDropFinish) {
+      if (room && mode !== "vr" && canDropFinish) {
         const pick = createFinishPicker(room, roomGroup, furnitureGroup)
         disposeFinishDrop = bindFinishDrop(
           renderer.domElement,

@@ -67,6 +67,9 @@ const modelHeights: Record<string, number> = {
   "laundry-drum-washer": 0.8,
   "laundry-woven-basket": 0.52,
   "laundry-drying-rack": 0.95,
+  "storage-entry-shoe-cabinet": 0.99,
+  "chair-entry-shoe-bench": 0.46,
+  "storage-entry-coat-rack": 1.67,
 }
 
 it("publishes the complete furniture collection", () => {
@@ -715,6 +718,9 @@ it.each([
   { id: "bed-single-storage", maxDraws: 13 },
   { id: "table-reading-nightstand", maxDraws: 13 },
   { id: "decor-standing-mirror", maxDraws: 9 },
+  { id: "storage-entry-shoe-cabinet", maxDraws: 10 },
+  { id: "chair-entry-shoe-bench", maxDraws: 10 },
+  { id: "storage-entry-coat-rack", maxDraws: 10 },
 ])("keeps $id within the indoor VR asset budget", async ({ id, maxDraws }) => {
   const bytes = readFileSync(
     new URL(`../../../public/models/${id}.glb`, import.meta.url)
@@ -772,5 +778,35 @@ it.each(["published", "fallback"])(
     expect(surface.metalness).toBeGreaterThan(0.35)
     expect(surface.roughness).toBeGreaterThanOrEqual(0.2)
     expect(surface.roughness).toBeLessThan(0.4)
+  }
+)
+
+it.each(["published", "fallback"])(
+  "preserves distinct fronts and open space on three entryway pieces in %s",
+  async (variant) => {
+    const front = (model: THREE.Object3D, x: number, y: number) =>
+      new THREE.Raycaster(
+        new THREE.Vector3(x, y, 2),
+        new THREE.Vector3(0, 0, -1)
+      ).intersectObject(model)[0]
+
+    const cabinet = await fixtureSurface("storage-entry-shoe-cabinet", variant)
+    // Both tilt door pulls project toward +Z from the face of their doors.
+    expect(front(cabinet.model, 0, 0.405).point.z).toBeGreaterThan(
+      front(cabinet.model, 0, 0.32).point.z + 0.01
+    )
+    expect(front(cabinet.model, 0, 0.825).point.z).toBeGreaterThan(
+      front(cabinet.model, 0, 0.72).point.z + 0.01
+    )
+
+    const bench = await fixtureSurface("chair-entry-shoe-bench", variant)
+    expect(bench.top(0, 0)!.point.y).toBeCloseTo(0.46, 3)
+    expect(front(bench.model, 0, 0.245)).toBeUndefined()
+    expect(front(bench.model, 0, 0.125).point.z).toBeGreaterThan(0.1)
+
+    const rack = await fixtureSurface("storage-entry-coat-rack", variant)
+    expect(rack.top(0.18, 0.18)).toBeUndefined()
+    expect(front(rack.model, 0, 1.51).point.z).toBeGreaterThan(0.13)
+    expect(front(rack.model, 0, 1.22).point.z).toBeLessThan(0.03)
   }
 )

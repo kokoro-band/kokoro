@@ -1,0 +1,190 @@
+{
+  "storage-entry-shoe-cabinet": [
+    {
+      "label": "Sage cabinet carcass",
+      "box": [0.02, 0.915, 0.22],
+      "color": "#82927F",
+      "x": [-0.31, 0.31],
+      "y": [0.5125],
+      "z": [-0.01]
+    },
+    {
+      "label": "Sage cabinet back",
+      "box": [0.6, 0.895, 0.016],
+      "color": "#687D6D",
+      "y": [0.5025],
+      "z": [-0.112]
+    },
+    {
+      "label": "Sage cabinet divider",
+      "box": [0.6, 0.02, 0.207],
+      "color": "#687D6D",
+      "y": [0.07, 0.485],
+      "z": [-0.0065]
+    },
+    {
+      "label": "Ash top cap",
+      "box": [0.64, 0.02, 0.22],
+      "color": "#D9B387",
+      "y": [0.98],
+      "z": [-0.01],
+      "bevel": 0.003
+    },
+    {
+      "label": "Sage tilt door",
+      "box": [0.594, 0.394, 0.024],
+      "color": "#82927F",
+      "y": [0.2775, 0.6975],
+      "z": [0.096],
+      "bevel": 0.004
+    },
+    {
+      "label": "Recessed oak pull",
+      "box": [0.22, 0.032, 0.016],
+      "color": "#C59B70",
+      "y": [0.405, 0.825],
+      "z": [0.112],
+      "bevel": 0.003
+    },
+    {
+      "label": "Charcoal floor plinth",
+      "box": [0.58, 0.055, 0.19],
+      "color": "#363C3A",
+      "y": [0.0275],
+      "z": [-0.01],
+      "bevel": 0.003
+    }
+  ],
+  "chair-entry-shoe-bench": [
+    {
+      "label": "Rounded ash seat",
+      "box": [0.76, 0.052, 0.31],
+      "color": "#D9B387",
+      "y": [0.434],
+      "bevel": 0.012
+    },
+    {
+      "label": "Charcoal legs",
+      "box": [0.04, 0.411, 0.04],
+      "color": "#363C3A",
+      "x": [-0.335, 0.335],
+      "y": [0.2055],
+      "z": [-0.12, 0.12],
+      "bevel": 0.003
+    },
+    {
+      "label": "Charcoal seat rails",
+      "box": [0.67, 0.038, 0.026],
+      "color": "#363C3A",
+      "y": [0.389],
+      "z": [-0.122, 0.122],
+      "bevel": 0.002
+    },
+    {
+      "label": "Charcoal shelf supports",
+      "box": [0.03, 0.024, 0.282],
+      "color": "#363C3A",
+      "x": [-0.326, 0.326],
+      "y": [0.101],
+      "bevel": 0.002
+    },
+    {
+      "label": "Ash ventilated shelf",
+      "box": [0.686, 0.025, 0.034],
+      "color": "#C59B70",
+      "y": [0.125],
+      "z": [-0.126, -0.063, 0, 0.063, 0.126],
+      "bevel": 0.003
+    }
+  ],
+  "storage-entry-coat-rack": [
+    {
+      "label": "Walnut cross foot",
+      "box": [0.4, 0.056, 0.055],
+      "color": "#7F583D",
+      "y": [0.028],
+      "bevel": 0.008
+    },
+    {
+      "label": "Walnut cross foot",
+      "box": [0.055, 0.056, 0.1725],
+      "color": "#7F583D",
+      "y": [0.028],
+      "z": [-0.11375, 0.11375],
+      "bevel": 0.008
+    },
+    {
+      "label": "Green tapered trunk",
+      "profile": [
+        [0, 0.044],
+        [0.044, 0.044],
+        [0.052, 0.064],
+        [0.031, 0.082],
+        [0.023, 0.12],
+        [0.018, 1.61],
+        [0.016, 1.657],
+        [0.009, 1.67],
+        [0, 1.67]
+      ],
+      "color": "#42645A",
+      "segments": 24
+    },
+    {
+      "label": "Green branch hooks",
+      "color": "#42645A",
+      "radius": 0.013,
+      "segments": 12,
+      "path": [
+        [0, 1.43, 0.012],
+        [0, 1.51, 0.15],
+        [0, 1.59, 0.166]
+      ]
+    },
+    {
+      "label": "Green branch hooks",
+      "color": "#42645A",
+      "radius": 0.011,
+      "segments": 12,
+      "path": [
+        [0.013, 1.51, 0],
+        [0.142, 1.56, 0.012],
+        [0.164, 1.64, 0.014]
+      ]
+    },
+    {
+      "label": "Green branch hooks",
+      "color": "#42645A",
+      "radius": 0.012,
+      "segments": 12,
+      "path": [
+        [-0.014, 1.36, 0.005],
+        [-0.138, 1.43, 0.014],
+        [-0.156, 1.499, 0.018]
+      ]
+    },
+    {
+      "label": "Green branch hooks",
+      "color": "#42645A",
+      "radius": 0.011,
+      "segments": 12,
+      "path": [
+        [0, 1.43, -0.014],
+        [0, 1.49, -0.116],
+        [0, 1.555, -0.135]
+      ]
+    },
+    {
+      "label": "Warm brass collar",
+      "profile": [
+        [0, 0.026],
+        [0.025, 0.026],
+        [0.025, 0.103],
+        [0.023, 0.106],
+        [0, 0.106]
+      ],
+      "color": "#A28256",
+      "metal": 0.55,
+      "segments": 24
+    }
+  ]
+}

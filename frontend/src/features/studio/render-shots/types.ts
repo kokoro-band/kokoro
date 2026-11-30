@@ -1,6 +1,7 @@
 export const cameraNames = {
   editor: "3D 편집기 시점",
   top: "집 전체 위에서",
+  plan: "2D 배치도",
   iso: "조감도",
   eye: "방 눈높이",
   panorama: "360° 파노라마",
@@ -25,6 +26,7 @@ export type ShotSettings = {
   resolution: number
   ratio: string
   room: number
+  planRoom?: number
   quality: "standard" | "high"
   time: "day" | "morning" | "sunset"
   lighting?: ShotLighting

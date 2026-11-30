@@ -118,19 +118,26 @@ describe("whole-house 3D presentation", () => {
       strokeText() {},
     } as unknown as CanvasRenderingContext2D)
     const labelsFor = (mode: ViewMode) =>
-      buildRoomGroup(sampleRoom, mode).children.filter(
+      buildRoomGroup(sampleRoom, mode, undefined, {
+        overview: mode === "3d",
+      }).children.filter(
         (object): object is THREE.Sprite => object instanceof THREE.Sprite
       )
     const desktop = labelsFor("3d")
     const vr = labelsFor("vr")
     expect(labelsFor("2d").every((label) => label.visible)).toBe(true)
-    expect(desktop.every((label) => label.visible)).toBe(true)
+    expect(
+      desktop.every(
+        (label) => label.visible && label.userData.overviewRoomArea > 0
+      )
+    ).toBe(true)
     expect(vr.every((label) => !label.visible)).toBe(true)
     expect(vr.length).toBe(sampleRoom.rooms.length)
     expect(desktop.every((label) => !label.material.depthTest)).toBe(true)
     for (const label of vr) {
       expect(label.material.depthTest).toBe(true)
       expect(label.scale.y).toBeCloseTo(0.15)
+      expect(label.userData.overviewRoomArea).toBeUndefined()
     }
   })
 

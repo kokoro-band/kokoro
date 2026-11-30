@@ -73,6 +73,91 @@ class ProjectFloorsIntegrationTest {
     }
 
     @Test
+    void photoAppearanceSurvivesLayoutSaveFloorCopyMoveAndProjectReopen() throws Exception {
+        String id = create();
+        var photo = photoFurniture("chair-shell");
+        mvc.perform(put("/api/projects/{id}/layout", id).contentType(MediaType.APPLICATION_JSON)
+                        .content(body(Map.of("furniture", List.of(photo), "expectedRevision", 0))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.furniture[0].modelCatalogId").value("chair-shell"));
+        assertEquals(mapper.valueToTree(photo), read(id).path("furniture").get(0));
+
+        var upperWithCopy = new HashMap<>(upper());
+        var copied = new HashMap<>(photo);
+        copied.put("id", "upper-copy");
+        upperWithCopy.put("furniture", List.of(copied));
+        assertEquals(200, saveFloors(id, 1, room(), List.of(photo), List.of(base(), upperWithCopy)).getResponse().getStatus());
+        assertEquals(mapper.valueToTree(copied), read(id).path("floors").get(1).path("furniture").get(0));
+
+        photo.put("x", 4.0);
+        upperWithCopy.put("furniture", List.of(copied, photo));
+        assertEquals(200, saveFloors(id, 2, room(), List.of(), List.of(base(), upperWithCopy)).getResponse().getStatus());
+        JsonNode moved = read(id);
+        assertTrue(moved.path("furniture").isEmpty());
+        assertEquals(mapper.valueToTree(photo), moved.path("floors").get(1).path("furniture").get(1));
+        JsonNode copy = json(mvc.perform(post("/api/projects/{id}/duplicate", id))
+                .andExpect(status().isCreated()).andReturn());
+        assertEquals(moved.path("floors"), read(copy.path("id").asText()).path("floors"));
+    }
+
+    @Test
+    void rejectsInvalidPhotoAppearancesWithoutSavingThem() throws Exception {
+        String id = create();
+        for (String model : List.of("https://example.com/model.glb", "sofa-cloud", "missing-chair")) {
+            mvc.perform(put("/api/projects/{id}/layout", id).contentType(MediaType.APPLICATION_JSON)
+                            .content(body(Map.of("furniture", List.of(photoFurniture(model))))))
+                    .andExpect(status().isBadRequest());
+        }
+        var ordinary = new HashMap<>(furniture("chair").get(0));
+        ordinary.put("modelCatalogId", "chair-shell");
+        mvc.perform(put("/api/projects/{id}/layout", id).contentType(MediaType.APPLICATION_JSON)
+                        .content(body(Map.of("furniture", List.of(ordinary)))))
+                .andExpect(status().isBadRequest());
+        var upperWithMismatch = new HashMap<>(upper());
+        upperWithMismatch.put("furniture", List.of(photoFurniture("sofa-cloud")));
+        assertEquals(400, saveFloors(id, 0, room(), List.of(), List.of(base(), upperWithMismatch)).getResponse().getStatus());
+        assertTrue(read(id).path("furniture").isEmpty());
+        assertFalse(read(id).has("floors"));
+    }
+
+    @Test
+    void readsLegacyAndRetiredPhotoModelsAsCustomBoxesAndAllowsAnotherSave() throws Exception {
+        String id = create();
+        var photo = photoFurniture("chair-shell");
+        var upperWithPhoto = new HashMap<>(upper());
+        upperWithPhoto.put("furniture", List.of(photo));
+        assertEquals(200, saveFloors(id, 0, room(), List.of(photo), List.of(base(), upperWithPhoto)).getResponse().getStatus());
+
+        jdbc.update("UPDATE furniture_items SET model_catalog_id = 'retired-chair' WHERE project_id = ?", id);
+        jdbc.update("""
+                UPDATE projects SET floors = jsonb_set(floors, '{1,furniture,0,modelCatalogId}', '"retired-chair"')
+                WHERE id = ?
+                """, id);
+
+        photo.remove("modelCatalogId");
+        JsonNode fallback = read(id);
+        assertEquals(mapper.valueToTree(photo), fallback.path("furniture").get(0));
+        assertEquals(mapper.valueToTree(photo), fallback.path("floors").get(1).path("furniture").get(0));
+
+        assertEquals(200, saveFloors(id, 1, room(), List.of(photo), List.of(base(), upperWithPhoto)).getResponse().getStatus());
+        JsonNode saved = read(id);
+        assertFalse(saved.path("furniture").get(0).has("modelCatalogId"));
+        assertFalse(saved.path("floors").get(1).path("furniture").get(0).has("modelCatalogId"));
+    }
+
+    private Map<String, Object> photoFurniture(String model) {
+        var item = new HashMap<>(furniture("photo-chair").get(0));
+        item.put("catalogId", "custom-box");
+        item.put("x", 3.0);
+        item.put("z", 3.0);
+        item.put("rotation", 0.0);
+        item.put("name", "사진 의자");
+        item.put("size", Map.of("width", 0.61, "depth", 0.54, "height", 0.88));
+        item.put("modelCatalogId", model);
+        return item;
+    }
+
+    @Test
     void rejectsAStaleFloorWriteWithoutChangingAnything() throws Exception {
         String id = create();
         saveFloors(id, 0, room(), furniture("base-chair"), twoFloors());

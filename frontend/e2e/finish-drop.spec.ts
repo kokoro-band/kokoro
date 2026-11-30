@@ -65,3 +65,34 @@ suite(
     await expect(estimate).toContainText("천장")
   }
 )
+
+suite(
+  "keeps looking at a ceiling when comparing two paints at the same point",
+  async ({ page, projectIds }, info) => {
+    suite.skip(info.project.name !== "desktop")
+    const project = await createRoom(page, (id) => projectIds.push(id))
+    await page.getByRole("tab", { name: "마감재", exact: true }).click()
+    await page
+      .getByRole("combobox", { name: "3D 카메라 시점" })
+      .selectOption("walk")
+    const canvas = page.locator(".room-renderer canvas")
+    const bounds = (await canvas.boundingBox())!
+    const x = bounds.x + bounds.width / 2
+    await page.mouse.move(x, bounds.y + bounds.height * 0.76)
+    await page.mouse.down()
+    await page.mouse.move(x, bounds.y + bounds.height * 0.28, { steps: 12 })
+    await page.mouse.up()
+    const at = { x: bounds.width * 0.5, y: bounds.height * 0.18 }
+    for (const [name, id] of [
+      ["오트 베이지 도장", "ceiling-sand"],
+      ["미스트 그린 도장", "ceiling-mist"],
+    ]) {
+      const saving = savedResponse(page, `/projects/${project.id}/room`)
+      await page
+        .getByRole("button", { name, exact: true })
+        .dragTo(canvas, { targetPosition: at })
+      const saved = await projectResponse(await saving)
+      expect(saved.room?.rooms[0].ceilingFinish).toBe(id)
+    }
+  }
+)

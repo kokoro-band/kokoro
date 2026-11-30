@@ -38,6 +38,7 @@ import {
 import { noWalkingSpace, type DesktopCamera } from "../../editing/camera-math"
 import type { ViewportCameraTools } from "../RoomScene"
 import { HelpBubbleAnchor } from "seed-design/ui/help-bubble"
+import { activeFloorId } from "../floors"
 import type { ApplyFinish } from "../finish-drag"
 import type { CatalogPlacement } from "../catalog-drag"
 import { ProgressCircle } from "seed-design/ui/progress-circle"
@@ -565,6 +566,11 @@ export function SceneEditor({
           }
         >
           <RoomScene
+            walkScope={JSON.stringify([
+              project.id,
+              activeFloorId(project),
+              focusIndex,
+            ])}
             cameraMode={mode === "3d" ? cameraMode : "orbit"}
             onWalkUnavailable={walkUnavailable}
             paused={renderOpen}

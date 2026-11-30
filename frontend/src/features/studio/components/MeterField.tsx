@@ -20,6 +20,7 @@ export function MeterField({
   step = 0.1,
   precision = 1,
   onCommit,
+  onDraftChange,
 }: {
   label: string
   value: number
@@ -29,18 +30,26 @@ export function MeterField({
   suffix?: string
   step?: number
   precision?: number
-  onCommit: (value: number) => void
-}) {
+} & (
+  | { onCommit: (value: number) => void; onDraftChange?: never }
+  | { onDraftChange: (value: number | null) => void; onCommit?: never }
+)) {
   const [draft, setDraft] = useState<string | null>(null)
   const shown = draft ?? (step >= 1 ? String(value) : value.toFixed(precision))
 
+  function readDraft(raw: string) {
+    const parsed = Number(raw.replace(",", "."))
+    if (!raw.trim() || !Number.isFinite(parsed)) return null
+    if (onDraftChange && (parsed < min || parsed > max)) return null
+    return clamp(parsed, min, max, precision)
+  }
+
   function commit() {
     if (draft === null) return
-    const parsed = Number(draft.replace(",", "."))
+    const next = readDraft(draft)
+    if (onDraftChange && next === null) return
     setDraft(null)
-    if (!Number.isFinite(parsed) || draft.trim() === "") return
-    const next = clamp(parsed, min, max, precision)
-    if (next !== value) onCommit(next)
+    if (next !== null && next !== value) onCommit?.(next)
   }
 
   return (
@@ -49,7 +58,10 @@ export function MeterField({
       size="medium"
       suffix={suffix}
       value={shown}
-      onValueChange={({ value: next }) => setDraft(next)}
+      onValueChange={({ value: next }) => {
+        setDraft(next)
+        onDraftChange?.(readDraft(next))
+      }}
     >
       <TextFieldInput
         disabled={disabled}
@@ -69,7 +81,8 @@ export function MeterField({
               precision
             )
             setDraft(null)
-            onCommit(next)
+            if (onCommit) onCommit(next)
+            else onDraftChange(next)
           }
         }}
       />

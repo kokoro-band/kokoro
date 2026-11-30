@@ -11,9 +11,14 @@ import { Callout } from "seed-design/ui/callout"
 import { Type } from "@/components/kokoro/Type"
 import { catalog } from "@/features/studio/data"
 import { formatPrice } from "@/features/studio/format"
-import type { Furniture } from "@/features/studio/types"
+import {
+  customFurnitureId,
+  type Furniture,
+  type FurnitureSize,
+} from "@/features/studio/types"
 
 import type { FurnitureArray } from "../furniture-motion"
+import { FurnitureSizeEditor } from "./FurnitureSizeEditor"
 import { FurnitureArrayForm } from "./FurnitureArrayForm"
 import { FurnitureRoomMenu } from "./FurnitureRoomMenu"
 import { ProductSources } from "./ProductSources"
@@ -23,6 +28,7 @@ import { MeterField } from "./MeterField"
 export function FurnitureInspector({
   selected,
   bounds,
+  onResize,
   onPlace,
   onPreview,
   onCommitPreview,
@@ -37,6 +43,7 @@ export function FurnitureInspector({
   onMoveToRoom,
   menuContainer,
 }: {
+  onResize?: (size: FurnitureSize) => string | null
   selected: Furniture
   bounds: { width: number; depth: number }
   /** 입력한 위치로 옮기고, 집 경계에 맞췄다면 true를 돌려줍니다. */
@@ -120,6 +127,17 @@ export function FurnitureInspector({
           </ActionButton>
         )}
       </header>
+
+      {selected.catalogId === customFurnitureId &&
+        selected.size &&
+        !selected.locked &&
+        onResize && (
+          <FurnitureSizeEditor
+            key={selected.id}
+            size={selected.size}
+            onApply={onResize}
+          />
+        )}
 
       {item?.commerce && (
         <details className="inspector-product-info">

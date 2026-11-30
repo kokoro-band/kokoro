@@ -14,7 +14,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function setup(measure: typeof measurePhoto) {
+function setup(measure: typeof measurePhoto, canPlace = true) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
   vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:photo")
   vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {})
@@ -33,8 +33,8 @@ function setup(measure: typeof measurePhoto) {
         open
         onOpenChange={openChange}
         onAdd={(item) => {
-          added.push(item)
-          return true
+          if (canPlace) added.push(item)
+          return canPlace
         }}
         measure={measure}
       />
@@ -133,6 +133,7 @@ describe("사진으로 가구 추가", () => {
     expect(sent).toBe(photo)
     expect(box).toEqual([0.1, 0.25, 0.9, 1])
     expect(app.dialog().textContent).toContain("±10%")
+    expect(app.dialog().textContent).toContain("사진 추정")
     expect(app.field("가로").value).toBe("56")
     expect(app.field("높이").value).toBe("108")
 
@@ -147,6 +148,49 @@ describe("사진으로 가구 추가", () => {
       size: { width: 0.5, depth: 0.52, height: 1.08 },
     })
     expect(app.openChange).toHaveBeenCalledWith(false)
+  })
+
+  it("후면 카메라와 앨범은 각각 독립된 사진 입력을 연다", () => {
+    const app = setup(vi.fn())
+    const capture = app
+      .dialog()
+      .querySelector<HTMLInputElement>('input[capture="environment"]')
+    const album = app
+      .dialog()
+      .querySelector<HTMLInputElement>('input[type="file"]:not([capture])')!
+    expect(capture).not.toBeNull()
+    const cameraClick = vi.spyOn(capture!, "click")
+    const albumClick = vi.spyOn(album, "click")
+    act(() => app.button("사진 찍기")!.click())
+    expect(cameraClick).toHaveBeenCalledOnce()
+    expect(albumClick).not.toHaveBeenCalled()
+    act(() => app.button("사진 고르기")!.click())
+    expect(albumClick).toHaveBeenCalledOnce()
+  })
+
+  it("측정 없이 입력한 가구가 방에 들어가지 않으면 수정할 수 있고 닫으면 집을 보존한다", () => {
+    const measure = vi.fn()
+    const app = setup(measure, false)
+    choose(app.dialog())
+    expect(app.button("종류와 치수 입력")?.disabled).toBe(true)
+    drawBox(app.dialog(), [30, 100], [270, 400])
+    act(() => app.button("종류와 치수 입력")!.click())
+    expect(app.button("추가하기")?.disabled).toBe(true)
+    type(app.field("가로"), "60")
+    type(app.field("세로"), "50")
+    type(app.field("높이"), "70")
+    act(() => app.button("추가하기")!.click())
+    expect(app.dialog().textContent).toContain("빈 공간")
+    expect(app.field("가로").value).toBe("60")
+    expect(app.openChange).not.toHaveBeenCalled()
+    act(() =>
+      app
+        .dialog()
+        .querySelector<HTMLButtonElement>('[aria-label="닫기"]')!
+        .click()
+    )
+    expect(app.added).toEqual([])
+    expect(measure).not.toHaveBeenCalled()
   })
 
   it("너무 작은 상자로는 재지 않는다", () => {
@@ -173,6 +217,19 @@ describe("사진으로 가구 추가", () => {
     expect(app.button("크기 재기")?.disabled).toBe(false)
     expect(app.button("추가하기")).toBeUndefined()
     expect(app.added).toEqual([])
+    act(() => app.button("종류와 치수 입력")!.click())
+    expect(app.field("가로").value).toBe("")
+    type(app.field("가로"), "64")
+    type(app.field("세로"), "54")
+    type(app.field("높이"), "86")
+    expect(app.dialog().textContent).toContain("직접 입력")
+    act(() => app.button("추가하기")!.click())
+    expect(app.added[0].size).toEqual({
+      width: 0.64,
+      depth: 0.54,
+      height: 0.86,
+    })
+    expect(measure).toHaveBeenCalledOnce()
   })
 
   it("바닥이 안 보였으면 높이가 덜 정확하다고 알린다", async () => {
@@ -189,6 +246,27 @@ describe("사진으로 가구 추가", () => {
     act(() => app.button("크기 재기")!.click())
     await flush()
     expect(app.dialog().textContent).toContain("높이가 덜 정확할 수 있어요")
+  })
+
+  it("측정을 기다리다 직접 입력하면 뒤늦은 결과가 보정값을 바꾸지 않는다", async () => {
+    let finish!: (value: Awaited<ReturnType<typeof measurePhoto>>) => void
+    const measure: typeof measurePhoto = () =>
+      new Promise((resolve) => {
+        finish = resolve
+      })
+    const app = setup(measure)
+    choose(app.dialog())
+    drawBox(app.dialog(), [30, 100], [270, 400])
+    act(() => app.button("크기 재기")!.click())
+    act(() => app.button("종류와 치수 입력")!.click())
+    type(app.field("가로"), "45")
+    await act(async () =>
+      finish({ widthCm: 200, depthCm: 150, heightCm: 100, floorFound: true })
+    )
+    expect(app.field("가로").value).toBe("45")
+    expect(app.field("세로").value).toBe("")
+    expect(app.button("추가하기")?.disabled).toBe(true)
+    expect(app.added).toEqual([])
   })
 
   it("재는 중에 닫으면 요청을 취소하고 추가하지 않는다", async () => {

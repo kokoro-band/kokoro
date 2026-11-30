@@ -82,6 +82,7 @@ type SceneRuntime = {
   scene: THREE.Scene
   furnitureGroup: THREE.Group
   bounds: Bounds
+  setInteriorRoomNames: (visible: boolean) => void
   refreshPlanLabels: (furniture: Furniture[]) => void
   interaction: ReturnType<typeof bindSceneInteraction> | null
   doors: DoorState[]
@@ -96,6 +97,7 @@ type Props = {
   onWalkUnavailable?: () => void
   onDropFinish?: ApplyFinish
   catalogPlacement?: CatalogPlacement
+  showInteriorRoomNames?: boolean
   showDimensions?: boolean
   onCameraTools?: (tools: ViewportCameraTools | null) => void
   paused?: boolean
@@ -169,6 +171,7 @@ export function RoomScene({
   xrEntryContainer,
   catalogPlacement,
   onDropFinish,
+  showInteriorRoomNames = false,
   showDimensions = true,
   onCameraTools,
 }: Props) {
@@ -182,6 +185,14 @@ export function RoomScene({
   )
   const hostRef = useRef<HTMLDivElement>(null)
   const runtimeRef = useRef<SceneRuntime | null>(null)
+  const interiorRoomNamesRef = useRef(showInteriorRoomNames)
+  useEffect(
+    function updateInteriorRoomNames() {
+      interiorRoomNamesRef.current = showInteriorRoomNames
+      runtimeRef.current?.setInteriorRoomNames(showInteriorRoomNames)
+    },
+    [showInteriorRoomNames]
+  )
   const dimensionsVisibleRef = useRef(showDimensions)
   useEffect(
     function updatePlanMeasurements() {
@@ -394,10 +405,13 @@ export function RoomScene({
           floorMaps.get("oak")
         )
       }
-      if (walking)
-        roomGroup.children.forEach((node) => {
-          if (node instanceof THREE.Sprite) node.visible = false
-        })
+      const interiorRoomNames = roomGroup.children.filter(
+        (node) => node.userData.interiorRoomName !== undefined
+      )
+      function setInteriorRoomNames(visible: boolean) {
+        for (const label of interiorRoomNames) label.visible = visible
+      }
+      setInteriorRoomNames(interiorRoomNamesRef.current)
       scene.add(roomGroup)
       const updateCut = () => updateFocusedRoomWalls(roomGroup, camera.position)
       if (mode === "3d" && focusRoom) {
@@ -697,6 +711,7 @@ export function RoomScene({
         scene,
         furnitureGroup,
         bounds,
+        setInteriorRoomNames,
         refreshPlanLabels,
         interaction,
         doors,

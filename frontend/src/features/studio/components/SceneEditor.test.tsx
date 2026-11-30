@@ -15,12 +15,14 @@ vi.mock("../RoomScene", () => ({
   RoomScene: ({
     tool,
     cameraMode,
+    showInteriorRoomNames,
     doorStates,
     highlightedDoorId,
     furniture,
   }: {
     tool: CursorTool
     cameraMode?: string
+    showInteriorRoomNames?: boolean
     doorStates: Record<string, boolean>
     highlightedDoorId: string | null
     furniture: Furniture[]
@@ -29,6 +31,7 @@ vi.mock("../RoomScene", () => ({
       aria-label="장면 입력"
       data-tool={tool}
       data-camera={cameraMode}
+      data-room-names={showInteriorRoomNames}
       data-furniture={JSON.stringify(furniture.map((item) => item.id))}
       data-doors={JSON.stringify(doorStates)}
       data-highlight={highlightedDoorId ?? ""}
@@ -163,6 +166,23 @@ async function setup(initialRoom: number | null = null, selected = false) {
   }
 }
 
+function roomNamesChoice(container: HTMLElement) {
+  return (
+    [...container.querySelectorAll("label")]
+      .find((label) => label.textContent?.trim() === "방 이름 표시")
+      ?.querySelector("input") ?? undefined
+  )
+}
+async function enableWalking(container: HTMLElement) {
+  const select = container.querySelector<HTMLSelectElement>(
+    'select[aria-label="3D 카메라 시점"]'
+  )!
+  await act(async () => {
+    select.value = "walk"
+    select.dispatchEvent(new Event("change", { bubbles: true }))
+  })
+}
+
 describe("scene tools wired to actual keyboard controls", () => {
   it("switches from orbit to walking and top view only in 3D and restores furniture tools", async () => {
     const app = await setup(null, true)
@@ -197,6 +217,46 @@ describe("scene tools wired to actual keyboard controls", () => {
     expect(picker()).toBeNull()
     await app.click("3D")
     expect(picker()?.value).toBe("orbit")
+  })
+  it("shares the interior room-name choice between walking and VR and remembers it on the next visit", async () => {
+    const app = await setup()
+    expect(roomNamesChoice(app.container)).toBeUndefined()
+    await enableWalking(app.container)
+    expect(roomNamesChoice(app.container)?.checked).toBe(false)
+    expect(app.scene().dataset.roomNames).toBe("false")
+    act(() => roomNamesChoice(app.container)!.click())
+    expect(app.scene().dataset.roomNames).toBe("true")
+    await app.click("2D")
+    expect(roomNamesChoice(app.container)).toBeUndefined()
+    expect(app.button("벽 치수")?.getAttribute("aria-pressed")).toBe("true")
+    await app.click("VR")
+    expect(roomNamesChoice(app.container)?.checked).toBe(true)
+    const next = await setup()
+    await next.click("VR")
+    expect(roomNamesChoice(next.container)?.checked).toBe(true)
+    act(() => roomNamesChoice(next.container)!.click())
+    await next.click("3D")
+    await enableWalking(next.container)
+    expect(roomNamesChoice(next.container)?.checked).toBe(false)
+    expect(next.scene().dataset.roomNames).toBe("false")
+  })
+  it("can switch room names for the visit when browser storage is unavailable", async () => {
+    vi.stubGlobal("localStorage", {
+      getItem() {
+        throw new Error("blocked")
+      },
+      setItem() {
+        throw new Error("blocked")
+      },
+    })
+    const app = await setup()
+    await app.click("VR")
+    expect(roomNamesChoice(app.container)?.checked).toBe(false)
+    act(() => roomNamesChoice(app.container)!.click())
+    await app.click("3D")
+    await enableWalking(app.container)
+    expect(roomNamesChoice(app.container)?.checked).toBe(true)
+    expect(app.scene().dataset.roomNames).toBe("true")
   })
   it("shows camera controls during editing and remembers the plan dimension switch across view changes", async () => {
     const app = await setup()

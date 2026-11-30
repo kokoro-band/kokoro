@@ -123,6 +123,9 @@ describe("whole-house 3D presentation", () => {
       )
     const desktop = labelsFor("3d")
     const vr = labelsFor("vr")
+    expect(labelsFor("2d").every((label) => label.visible)).toBe(true)
+    expect(desktop.every((label) => label.visible)).toBe(true)
+    expect(vr.every((label) => !label.visible)).toBe(true)
     expect(vr.length).toBe(sampleRoom.rooms.length)
     expect(desktop.every((label) => !label.material.depthTest)).toBe(true)
     for (const label of vr) {

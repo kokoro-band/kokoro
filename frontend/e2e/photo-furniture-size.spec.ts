@@ -19,7 +19,7 @@ suite(
       id: randomUUID(),
       name: "사진 의자",
       catalogId: "custom-box",
-      category: "기타",
+      category: mobile ? "기타" : "의자",
       x: 1.5,
       z: 2,
       rotation: 15,

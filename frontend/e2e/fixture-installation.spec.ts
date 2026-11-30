@@ -9,9 +9,16 @@ import {
   summary,
 } from "./helpers"
 
+type CatalogPlacement = {
+  id: string
+  name: string
+  category?: string
+  dimensions: string
+  description: string
+}
+
 for (const scenario of [
   {
-    category: "설비",
     name: "three example fixtures",
     total: "₩1,298,000",
     items: [
@@ -36,7 +43,6 @@ for (const scenario of [
     ],
   },
   {
-    category: "설비",
     name: "the compact bathroom and induction fixtures",
     total: "₩1,387,000",
     items: [
@@ -61,18 +67,19 @@ for (const scenario of [
     ],
   },
   {
-    category: "장식",
     name: "two woven rugs",
     total: "₩218,000",
     items: [
       {
         id: "rug-stripe",
+        category: "장식",
         name: "직조 스트라이프 러그",
         dimensions: "200 cm",
         description: "200×140cm",
       },
       {
         id: "rug-round",
+        category: "장식",
         name: "세이지 원형 러그",
         dimensions: "140 cm",
         description: "지름 140cm",
@@ -80,7 +87,6 @@ for (const scenario of [
     ],
   },
   {
-    category: "설비",
     name: "three utility room laundry fixtures",
     total: "₩557,000",
     items: [
@@ -105,7 +111,6 @@ for (const scenario of [
     ],
   },
   {
-    category: "설비",
     name: "three air appliances",
     total: "₩1,067,000",
     items: [
@@ -129,6 +134,33 @@ for (const scenario of [
       },
     ],
   },
+  {
+    name: "the single bedroom set",
+    total: "₩577,000",
+    items: [
+      {
+        id: "bed-single-storage",
+        name: "수납형 싱글 침대",
+        category: "침대",
+        dimensions: "106 cm",
+        description: "90cm",
+      },
+      {
+        id: "table-reading-nightstand",
+        name: "독서등 협탁",
+        category: "테이블",
+        dimensions: "40 cm",
+        description: "104cm",
+      },
+      {
+        id: "decor-standing-mirror",
+        name: "자립형 전신 거울",
+        category: "장식",
+        dimensions: "50 cm",
+        description: "166cm",
+      },
+    ],
+  },
 ]) {
   suite(
     `@narrow installs ${scenario.name} and reopens their estimate`,
@@ -136,10 +168,10 @@ for (const scenario of [
       const room = await createRoom(page, (id) => projectIds.push(id))
       const narrow = info.project.name === "narrow"
       await openFurniture(page, narrow)
-      const fixtures = scenario.items
+      const fixtures: CatalogPlacement[] = scenario.items
       for (const [i, fixture] of fixtures.entries()) {
         await page
-          .getByRole("tab", { name: scenario.category, exact: true })
+          .getByRole("tab", { name: fixture.category ?? "설비", exact: true })
           .click()
         await page
           .getByRole("searchbox", { name: "가구 검색" })

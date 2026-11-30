@@ -897,6 +897,60 @@
         "modelAsset": "air-pedestal-fan.glb",
         "modelSha256": "5c5fdec371dfe79bbcf9443f764995f39efb87cfc600a00198ad8781e3c5fbac"
       }
+    },
+    {
+      "id": "bed-single-storage",
+      "name": "수납형 싱글 침대",
+      "category": "침대",
+      "description": "높이 90cm의 1인용 수납 침대. 오크 헤드보드와 옆 서랍 두 개에 테라코타색 이불을 갖춘 코코로 예제 가구",
+      "price": 349000,
+      "width": 1.06,
+      "depth": 2.04,
+      "color": "#C7755C",
+      "modelUrl": "/models/bed-single-storage.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "bed-single-storage.glb",
+        "modelSha256": "e17347e25efd8ff72b2b79351557b1078e1d60a92c34ce57e54d4b387285a3c6"
+      }
+    },
+    {
+      "id": "table-reading-nightstand",
+      "name": "독서등 협탁",
+      "category": "테이블",
+      "description": "높이 104cm의 침대 옆 협탁. 하부 선반과 서랍과 황동 독서등을 한곳에 담은 코코로 예제 가구",
+      "price": 129000,
+      "width": 0.4,
+      "depth": 0.38,
+      "color": "#AD8B68",
+      "modelUrl": "/models/table-reading-nightstand.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "table-reading-nightstand.glb",
+        "modelSha256": "b7dadb1c9e02e6794d4c84910a615afdedc05aa1c11005b0e16f7a3ed6b2766a"
+      }
+    },
+    {
+      "id": "decor-standing-mirror",
+      "name": "자립형 전신 거울",
+      "category": "장식",
+      "description": "높이 166cm의 아치형 전신 거울. 뒤쪽 지지대로 세우며 은빛 무광 거울면을 갖춘 코코로 예제 가구",
+      "price": 99000,
+      "width": 0.5,
+      "depth": 0.4,
+      "color": "#A17852",
+      "modelUrl": "/models/decor-standing-mirror.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "decor-standing-mirror.glb",
+        "modelSha256": "52292a47e902c0426cd52933ca5c9b82e58146cb22dc81194ca387cf2beb6bb8"
+      }
     }
   ],
   "dimensionKind": "mixed",

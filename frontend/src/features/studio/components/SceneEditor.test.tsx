@@ -378,6 +378,38 @@ describe("scene tools wired to actual keyboard controls", () => {
     )
   })
 
+  it("shows the tool keys at rest and remembers dismissal of the first pan tip", async () => {
+    localStorage.removeItem("kokoro-pan-tip-v1")
+    try {
+      const app = await setup()
+      const choices = app.container.querySelector('[aria-label="커서 도구"]')!
+      expect(
+        [...choices.querySelectorAll("button kbd")].map(
+          (key) => key.textContent
+        )
+      ).toEqual(["1", "2", "3"])
+      expect(
+        [...choices.querySelectorAll('[role="radio"]')].map((button) =>
+          button.getAttribute("aria-keyshortcuts")
+        )
+      ).toEqual(["1", "2", "3"])
+      const tip = () =>
+        app.container.querySelector('[aria-label="화면 이동 안내"]')
+      expect(tip()?.textContent).toContain("Shift")
+      expect(tip()?.textContent).toContain("⌘")
+      const dismiss = tip()?.querySelector("button")
+      expect(dismiss).toBeDefined()
+      await act(async () => dismiss!.click())
+      expect(tip()).toBeNull()
+      const next = await setup()
+      expect(
+        next.container.querySelector('[aria-label="화면 이동 안내"]')
+      ).toBeNull()
+    } finally {
+      localStorage.removeItem("kokoro-pan-tip-v1")
+    }
+  })
+
   it("shows the focused room next to the view modes and returns to the whole house", async () => {
     const app = await setup(0)
     const scope = app.container.querySelector('[aria-label="공간 보기"]')

@@ -17,6 +17,7 @@ export function bindSceneInteraction({
   onPickFloor = () => {},
   zoomCamera = () => {},
   panAtEdge,
+  panCamera,
   setCameraEnabled,
   resetCameraGesture,
 }: {
@@ -36,6 +37,7 @@ export function bindSceneInteraction({
    */
   zoomCamera?: (factor: number) => void
   panAtEdge?: (pointer: PointerEvent, seconds: number) => boolean
+  panCamera?: (dx: number, dy: number) => void
   setCameraEnabled: (enabled: boolean) => void
   resetCameraGesture: () => void
 }) {
@@ -59,6 +61,7 @@ export function bindSceneInteraction({
     start: Point
     cancelled: boolean
   } | null = null
+  let modifierPan: { pointer: number; x: number; y: number } | null = null
   const cameraPointers = new Set<number>()
   // Fingers on empty floor. Two of them pinch; held furniture is never pinched.
   const touches = new Map<number, Point>()
@@ -66,7 +69,7 @@ export function bindSceneInteraction({
 
   function cursor() {
     element.style.cursor =
-      gesture || cameraPointers.size
+      gesture || modifierPan || cameraPointers.size
         ? "grabbing"
         : tool === "pan"
           ? "grab"
@@ -99,6 +102,14 @@ export function bindSceneInteraction({
     cursor()
   }
 
+  function finishModifierPan() {
+    if (!modifierPan) return
+    const id = modifierPan.pointer
+    modifierPan = null
+    release(id)
+    cursor()
+  }
+
   function finishCamera() {
     const pointers = [...cameraPointers]
     cameraPointers.clear()
@@ -113,6 +124,31 @@ export function bindSceneInteraction({
   }
 
   function down(event: PointerEvent) {
+    if (modifierPan) {
+      stop(event)
+      return
+    }
+    if (
+      panCamera &&
+      (event.metaKey || event.shiftKey) &&
+      event.pointerType === "mouse" &&
+      event.button === 0 &&
+      event.isPrimary &&
+      !gesture &&
+      !doorGesture &&
+      !cameraPointers.size &&
+      !touches.size
+    ) {
+      stop(event)
+      modifierPan = {
+        pointer: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+      }
+      element.setPointerCapture(event.pointerId)
+      cursor()
+      return
+    }
     if (tool === "pan") {
       cameraPointers.add(event.pointerId)
       cursor()
@@ -164,6 +200,18 @@ export function bindSceneInteraction({
   }
 
   function move(event: PointerEvent) {
+    if (modifierPan) {
+      stop(event)
+      if (modifierPan.pointer === event.pointerId) {
+        panCamera?.(
+          event.clientX - modifierPan.x,
+          event.clientY - modifierPan.y
+        )
+        modifierPan.x = event.clientX
+        modifierPan.y = event.clientY
+      }
+      return
+    }
     if (tool === "pan") return
     stop(event)
     const touched = touches.get(event.pointerId)
@@ -229,6 +277,11 @@ export function bindSceneInteraction({
   }
 
   function up(event: PointerEvent) {
+    if (modifierPan) {
+      stop(event)
+      if (modifierPan.pointer === event.pointerId) finishModifierPan()
+      return
+    }
     if (tool === "pan") {
       cameraPointers.delete(event.pointerId)
       cursor()
@@ -269,6 +322,7 @@ export function bindSceneInteraction({
   }
 
   function cancel(event: PointerEvent) {
+    if (modifierPan?.pointer === event.pointerId) finishModifierPan()
     if (floorGesture?.pointerId === event.pointerId) floorGesture = null
     touches.delete(event.pointerId)
     if (doorGesture?.pointerId === event.pointerId) finishDoor()
@@ -288,6 +342,7 @@ export function bindSceneInteraction({
   }
 
   function finish() {
+    finishModifierPan()
     floorGesture = null
     touches.clear()
     finishDoor()

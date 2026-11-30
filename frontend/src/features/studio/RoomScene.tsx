@@ -754,6 +754,7 @@ export function RoomScene({
                 onMoveEnd()
               },
               zoomCamera,
+              panCamera: (dx, dy) => controls.pan(dx, dy),
               setCameraEnabled(enabled) {
                 if (desktop) desktop.enablePan(enabled)
                 else controls.enabled = enabled

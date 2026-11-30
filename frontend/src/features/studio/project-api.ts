@@ -248,7 +248,7 @@ export async function createProject(name: string): Promise<Project> {
       uploadedAt: null,
     },
   }
-  if (!isServerMode) return project
+  if (!isServerMode) return { ...project, updatedAt: new Date().toISOString() }
   return request<Project>({
     url: "/projects",
     method: "POST",

@@ -9,10 +9,10 @@
   border-bottom: 1px solid var(--line);
 }
 .managed-project {
-  display: flex;
+  display: grid;
   width: 100%;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
   gap: 0.75rem;
   padding: 0.8rem 0.5rem;
   border: 0;
@@ -26,18 +26,28 @@
 .managed-project:focus-visible {
   background: var(--seed-color-bg-layer-basement);
 }
-.managed-project > span:first-child {
+.managed-project-name {
   min-width: 0;
+}
+.managed-project-title {
+  display: flex;
+  align-items: center;
+  gap: var(--seed-dimension-x2);
+}
+.managed-project-status {
+  flex: none;
 }
 .managed-project strong,
 .managed-project small {
   display: block;
 }
 .managed-project strong {
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .managed-project small,
-.managed-project > span:nth-child(2) {
+.managed-project-status {
   color: var(--seed-color-fg-neutral-subtle);
   font-size: 0.77rem;
   white-space: nowrap;
@@ -60,4 +70,13 @@
   color: inherit;
   text-decoration: underline;
   cursor: pointer;
+}
+
+.managed-project .room-outline-thumb path:first-child {
+  fill: var(--seed-color-bg-informative-weak);
+  stroke: var(--seed-color-fg-neutral-subtle);
+}
+.managed-project .room-outline-walls {
+  stroke: var(--seed-color-fg-neutral-subtle);
+  stroke-width: 0.8;
 }

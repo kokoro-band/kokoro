@@ -83,6 +83,18 @@ describe("local project read boundary", () => {
     expect((await createProject("빈 프로젝트")).furniture).toEqual([])
   })
 
+  it("timestamps a new guest house at creation so it appears before older edits", async () => {
+    const now = new Date("2030-01-20T14:11:00Z")
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(now)
+      expect((await createProject("새 설계안")).updatedAt).toBe(
+        now.toISOString()
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
   it("restores a valid project including repairable out-of-room furniture and old catalog IDs", () => {
     const saved = project()
     saved.furniture[0] = {

@@ -700,6 +700,13 @@ it.each(["published", "fallback"])(
     const outlet = front(ac.model, 0, 1.36),
       body = front(ac.model, 0, 0.72)
     expect(outlet.point.z).toBeGreaterThan(body.point.z + 0.001)
+    for (const y of [1.082, 1.194, 1.306, 1.418, 1.53]) {
+      for (const x of [-0.07, 0, 0.07]) {
+        const blade = front(ac.model, x, y)
+        const channel = front(ac.model, x, y + 0.025)
+        expect(blade.point.z - channel.point.z).toBeGreaterThan(0.002)
+      }
+    }
     const purifier = await fixtureSurface("air-cylinder-purifier", variant)
     expect(purifier.top(0.13, 0.13)).toBeUndefined()
     expect(purifier.top(0.144, 0)!.point.y).toBeGreaterThan(

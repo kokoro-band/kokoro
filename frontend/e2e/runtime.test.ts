@@ -37,13 +37,15 @@ describe("isolated E2E runtime", () => {
       expect(result.stderr).not.toContain("UNEXPECTED_CHILD_PROCESS")
     }
   )
-  it("gives the combined run time to finish both viewports while retaining the narrower deadline for a single suite", () => {
+  it("allows the full desktop suite to finish and keeps a shorter deadline for mobile and focused suites", () => {
     expect(serverTestSetup([], "/repo/frontend")).toHaveProperty(
       "timeoutMs",
       20 * 60_000
     )
+    expect(
+      serverTestSetup(["--project=desktop"], "/repo/frontend").timeoutMs
+    ).toBe(20 * 60_000)
     for (const args of [
-      ["--project=desktop"],
       ["--project=narrow"],
       ["--suite=uploads"],
       ["--ollama"],

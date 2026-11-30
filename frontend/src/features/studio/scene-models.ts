@@ -27,7 +27,11 @@ export function makeFurnitureModel(
   group.userData.furnitureId = item.id
   placeFurnitureModel(group, item, bounds)
   if (item.catalogId === customFurnitureId && item.size) {
-    const model = matchPhotoFurnitureModel(item.category, item.size)
+    const model = matchPhotoFurnitureModel(
+      item.category,
+      item.size,
+      item.modelCatalogId
+    )
     if (model) {
       const { width, depth, height } = item.size
       return {

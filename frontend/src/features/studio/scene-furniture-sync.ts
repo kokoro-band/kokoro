@@ -5,7 +5,7 @@ export function furnitureModelKey(item: Furniture) {
   const appearance = `${item.catalogId}|${item.category}|${item.color}`
   if (item.catalogId !== customFurnitureId || !item.size) return appearance
   const { width, depth, height } = item.size
-  return `${appearance}|${width}|${depth}|${height}`
+  return `${appearance}|${width}|${depth}|${height}|${item.modelCatalogId ?? ""}`
 }
 
 /**

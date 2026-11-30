@@ -17,6 +17,7 @@ interface FurniturePart {
   y?: number[]
   z?: number[]
   color?: string
+  opacity?: number
   metal?: number
 }
 
@@ -91,9 +92,13 @@ export function makeFurnitureFromParts(id: string, color: string) {
         color: part.color ?? color,
         roughness: part.metal ? 0.4 : 0.65,
         metalness: part.metal ?? 0,
+        transparent: part.opacity !== undefined,
+        opacity: part.opacity ?? 1,
+        depthWrite: part.opacity === undefined,
       })
     )
-    mesh.castShadow = mesh.receiveShadow = true
+    mesh.castShadow = part.opacity === undefined
+    mesh.receiveShadow = true
     model.add(mesh)
   }
   return model

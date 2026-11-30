@@ -15,10 +15,11 @@ import {
 } from "./runtime.mjs"
 
 const frontend = dirname(dirname(fileURLToPath(import.meta.url)))
-const { backend, args: testArguments } = serverTestSetup(
-  process.argv.slice(2),
-  frontend
-)
+const {
+  backend,
+  args: testArguments,
+  timeoutMs,
+} = serverTestSetup(process.argv.slice(2), frontend)
 const runId = `kokoro-e2e-${randomUUID()}`
 const env = isolatedEnvironment()
 const logs = join(frontend, ".e2e-artifacts", runId)
@@ -226,7 +227,7 @@ try {
       KOKORO_E2E_API: `${api}/api`,
       CI: process.env.CI ? "true" : "",
     },
-    900_000
+    timeoutMs
   )
 } catch (error) {
   failed = true

@@ -70,13 +70,21 @@ export function serverTestSetup(args, frontend, source = process.env) {
   const live = args[0] === "--ollama-live"
   const ollama = live || args[0] === "--ollama"
   const command = playwrightArguments(ollama ? args.slice(1) : args)
-  if (!ollama)
-    return { backend: resolve(frontend, "../backend"), args: command }
+  if (!ollama) {
+    // Both projects share one worker, Spring instance and database in the complete run.
+    const timeoutMs = (args.length === 0 ? 20 : 15) * 60_000
+    return {
+      backend: resolve(frontend, "../backend"),
+      args: command,
+      timeoutMs,
+    }
+  }
   const backend = source.KOKORO_E2E_BACKEND ?? resolve(frontend, "../backend")
   if (!isAbsolute(backend))
     throw new Error("Ollama integration requires an absolute backend path")
   return {
     backend,
+    timeoutMs: 15 * 60_000,
     args: [
       ...command,
       live

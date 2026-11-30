@@ -287,7 +287,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "table-dining.glb",
-        "modelSha256": "c01f6e5e7b0a4015fbc53d88e5e2a017f34f7f2fb4e8563895faa96e40421db1"
+        "modelSha256": "9da4f3e7253545d8efb62f1f35b481b8e9ff283b6a2d5032eaa59fa9e9d5d0dc"
       }
     },
     {
@@ -341,7 +341,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "chair-bench.glb",
-        "modelSha256": "4de0708d5ba9e4b4f720b9c89db4341ab167c0d272b63d6cd774f79854079598"
+        "modelSha256": "7041459dc601034042ddb20a131381966d50548c8fc5b3edeb8bfa4447dc71a6"
       }
     },
     {

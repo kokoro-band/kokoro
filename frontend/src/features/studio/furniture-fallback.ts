@@ -22,6 +22,47 @@ export function addBox(
   return mesh
 }
 
+function addTrestleTable(
+  group: THREE.Group,
+  width: number,
+  depth: number,
+  color: string
+) {
+  const oak = "#936943"
+  addBox(group, [width, 0.055, depth], [0, 0.7125, 0], color)
+  addBox(group, [width * 0.68, 0.092, 0.07], [0, 0.29, 0], oak)
+  for (const x of [-width * 0.33, width * 0.33]) {
+    addBox(group, [0.085, 0.082, depth * 0.59], [x, 0.29, 0], oak)
+    addBox(group, [0.133, 0.083, depth * 0.78], [x, 0.0415, 0], oak)
+    for (const side of [-1, 1]) {
+      const leg = addBox(
+        group,
+        [0.115, 0.66, 0.082],
+        [x, 0.377, side * depth * 0.245],
+        oak
+      )
+      leg.rotation.x = -side * 0.18
+    }
+  }
+}
+
+function addDiningBench(
+  group: THREE.Group,
+  width: number,
+  depth: number,
+  color: string
+) {
+  const oak = "#AD845E"
+  addBox(group, [width, 0.104, depth], [0, 0.408, 0], color)
+  addBox(group, [width - 0.045, 0.075, depth - 0.025], [0, 0.348, 0], oak)
+  addBox(group, [width * 0.79, 0.063, 0.055], [0, 0.144, 0], oak)
+  for (const x of [-width * 0.4, width * 0.4]) {
+    addBox(group, [0.057, 0.054, depth * 0.66], [x, 0.144, 0], oak)
+    for (const z of [-depth * 0.31, depth * 0.31])
+      addBox(group, [0.063, 0.347, 0.063], [x, 0.1735, z], oak)
+  }
+}
+
 export function makeFallbackModel(item: Furniture, catalogItem?: CatalogItem) {
   const group = new THREE.Group()
   if (item.size) {
@@ -36,6 +77,10 @@ export function makeFallbackModel(item: Furniture, catalogItem?: CatalogItem) {
   const authored = makeFurnitureFromParts(item.catalogId, item.color)
   if (authored) {
     group.add(authored)
+  } else if (item.catalogId === "table-dining") {
+    addTrestleTable(group, width, depth, item.color)
+  } else if (item.catalogId === "chair-bench") {
+    addDiningBench(group, width, depth, item.color)
   } else if (item.category === "소파") {
     addBox(group, [width, 0.35, depth], [0, 0.38, 0], item.color)
     addBox(group, [width, 0.5, 0.18], [0, 0.73, depth / 2 - 0.08], item.color)

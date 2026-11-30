@@ -785,3 +785,55 @@ it.each(["published", "fallback"])(
     expect(surface.roughness).toBeLessThan(0.4)
   }
 )
+
+it.each(["published", "fallback"])(
+  "joins both ends of the dining rails to the legs in %s",
+  async (variant) => {
+    for (const [id, endRatio, level, spread] of [
+      ["table-dining", 0.33, 0.29, 0.255],
+      ["chair-bench", 0.4, 0.145, 0.302],
+    ] as const) {
+      const item = catalog.find((entry) => entry.id === id)!
+      const model =
+        variant === "fallback"
+          ? fallback(item)
+          : (
+              await geometryLoader().parseAsync(
+                Uint8Array.from(
+                  readFileSync(
+                    new URL(`../../../public/models/${id}.glb`, import.meta.url)
+                  )
+                ).buffer,
+                ""
+              )
+            ).scene
+      model.updateMatrixWorld(true)
+      const ray = new THREE.Raycaster(
+        new THREE.Vector3(),
+        new THREE.Vector3(0, -1, 0),
+        0,
+        0.13
+      )
+      for (const side of [-1, 1]) {
+        const endX = side * endRatio * item.width
+        // Trace each end rail continuously from its front leg to the rear leg.
+        for (let step = 0; step <= 12; step++) {
+          const z = (step / 6 - 1) * spread * item.depth
+          ray.ray.origin.set(endX, level + 0.065, z)
+          expect(
+            ray.intersectObject(model).length,
+            `${id} end at ${endX}, ${z}`
+          ).toBeGreaterThan(0)
+        }
+        ray.ray.origin.set(endX * 0.75, level + 0.065, 0)
+        expect(ray.intersectObject(model).length).toBeGreaterThan(0)
+        ray.ray.origin.z = 0.12 * item.depth
+        expect(ray.intersectObject(model)).toHaveLength(0)
+      }
+      expect(new THREE.Box3().setFromObject(model).max.y).toBeCloseTo(
+        modelHeights[id],
+        3
+      )
+    }
+  }
+)

@@ -150,3 +150,18 @@ it("places furniture in the active upper floor without modifying the first floor
       ?.furniture?.map((f) => f.catalogId)
   ).toEqual(["chair-shell"])
 })
+
+it("keeps the just-placed selection in its room and clears it when the destination changes", async () => {
+  const ui = await open()
+  const rooms = sampleProject.room!.rooms
+  await ui.choose(String(rooms.findIndex((room) => room.name === "거실")))
+  await ui.click("포엥 암체어 라이트베이지 추가")
+  await ui.click("배치 화면")
+  expect(document.querySelector(".inspector-identity h2")?.textContent).toBe(
+    "포엥 암체어 라이트베이지"
+  )
+  await ui.click("가구 상품")
+  await ui.choose(String(rooms.findIndex((room) => room.name === "안방")))
+  await ui.click("배치 화면")
+  expect(document.querySelector(".inspector-identity h2")).toBeNull()
+})

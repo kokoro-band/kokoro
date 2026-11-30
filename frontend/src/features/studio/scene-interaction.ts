@@ -16,6 +16,7 @@ export function bindSceneInteraction({
   onToggleDoor = () => {},
   onPickFloor = () => {},
   zoomCamera = () => {},
+  panAtEdge,
   setCameraEnabled,
   resetCameraGesture,
 }: {
@@ -34,6 +35,7 @@ export function bindSceneInteraction({
    * controls off so a drag never pans, so their zoom gestures arrive here.
    */
   zoomCamera?: (factor: number) => void
+  panAtEdge?: (pointer: PointerEvent, seconds: number) => boolean
   setCameraEnabled: (enabled: boolean) => void
   resetCameraGesture: () => void
 }) {
@@ -43,6 +45,7 @@ export function bindSceneInteraction({
     id: string
     start: [number, number]
     offset: Point
+    pointer: PointerEvent
     moved: boolean
   } | null = null
   let doorGesture: {
@@ -153,6 +156,7 @@ export function bindSceneInteraction({
       id: hit.id,
       start: [event.clientX, event.clientY],
       offset: [hit.center[0] - point[0], hit.center[1] - point[1]],
+      pointer: event,
       moved: false,
     }
     element.setPointerCapture(event.pointerId)
@@ -211,15 +215,17 @@ export function bindSceneInteraction({
       ) < 3
     )
       return
-    const point = pointAt(event)
+    gesture.pointer = event
+    placeDraggedFurniture(gesture)
+  }
+
+  function placeDraggedFurniture(drag: NonNullable<typeof gesture>) {
+    const point = pointAt(drag.pointer)
     if (
       point &&
-      onMove(gesture.id, [
-        point[0] + gesture.offset[0],
-        point[1] + gesture.offset[1],
-      ])
+      onMove(drag.id, [point[0] + drag.offset[0], point[1] + drag.offset[1]])
     )
-      gesture.moved = true
+      drag.moved = true
   }
 
   function up(event: PointerEvent) {
@@ -313,6 +319,10 @@ export function bindSceneInteraction({
   window?.addEventListener("keydown", escape)
   return {
     setTool,
+    advanceDrag(seconds: number) {
+      if (gesture?.moved && panAtEdge?.(gesture.pointer, seconds))
+        placeDraggedFurniture(gesture)
+    },
     dispose() {
       element.removeEventListener("pointerdown", down, true)
       element.removeEventListener("pointermove", move, true)

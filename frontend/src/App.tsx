@@ -1,4 +1,8 @@
-import { roomForFurniture } from "./features/studio/house-navigation"
+import {
+  roomCenter,
+  roomForFurniture,
+} from "./features/studio/house-navigation"
+import { FurnitureShop } from "./features/studio/components/FurnitureShop"
 import { FloorManager } from "./features/studio/components/FloorManager"
 import {
   useEffect,
@@ -111,6 +115,7 @@ function Studio() {
   const [view, setView] = useState<StudioView>(() =>
     hasRooms ? "arrange" : "structure"
   )
+  const [shopVisited, setShopVisited] = useState(false)
   const [roomIndex, setRoomIndex] = useState<number | null>(null)
   const [structureDirty, setStructureDirty] = useState(false)
   const [manager, setManager] = useState<ProjectManagerMode | null>(null)
@@ -198,7 +203,10 @@ function Studio() {
         saveConflict={Boolean(studio.conflict)}
         onReviewConflict={studio.reviewConflict}
         saveBusy={studio.busy === "save"}
-        onViewChange={setView}
+        onViewChange={(next) => {
+          if (next === "shop") setShopVisited(true)
+          setView(next)
+        }}
         onSave={studio.saveProject}
         onRestoreSaved={() => studio.restoreSavedProject()}
         onCreateProject={() => openTarget("create")}
@@ -257,6 +265,31 @@ function Studio() {
                   isMobile={compactArrange}
                   onRoomChange={setRoomIndex}
                   onOpenStructure={() => setView("structure")}
+                />
+              </div>
+            )}
+            {shopVisited && (
+              <div
+                className="workspace-view workspace-scroll"
+                hidden={view !== "shop"}
+              >
+                <FurnitureShop
+                  key={studio.project.id}
+                  rooms={studio.project.room?.rooms ?? []}
+                  roomIndex={roomIndex}
+                  onRoomChange={setRoomIndex}
+                  floorName={
+                    studio.floors.find(
+                      (floor) => floor.id === studio.activeFloorId
+                    )?.name ?? ""
+                  }
+                  onAdd={(id, room) =>
+                    studio.addFurniture(id, roomCenter(room), room)
+                  }
+                  onOpenStructure={() => setView("structure")}
+                  onArrange={() => setView("arrange")}
+                  canUndo={studio.canUndo}
+                  onUndo={studio.undo}
                 />
               </div>
             )}

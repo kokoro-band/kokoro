@@ -2,6 +2,7 @@
 import * as THREE from "three"
 import { afterEach, expect, it, vi } from "vite-plus/test"
 import { catalog } from "./data"
+import { placeFurnitureModel } from "./scene-models"
 import { upgradePlanFurniture } from "./plan-furniture-image"
 
 afterEach(() => vi.restoreAllMocks())
@@ -76,4 +77,30 @@ it("keeps the editable symbol after a failed request and skips a detached scene 
     await upgradePlanFurniture(group, item, () => true, release, ready)
   ).toBe(true)
   expect(loader).toHaveBeenCalledTimes(2)
+})
+
+it("mirrors a rotated image and its transparent click area in the local furniture axes", async () => {
+  imageWithTransparentLeftHalf()
+  const entry = catalog.find((item) => item.id === "chair-sand")!
+  const piece = { ...entry, catalogId: entry.id, x: 2, z: 2, rotation: 90 }
+  const { group, release, ready } = placement()
+  await upgradePlanFurniture(group, entry, () => true, release, ready)
+  const hit = (z: number) =>
+    new THREE.Raycaster(
+      new THREE.Vector3(0, 1, z),
+      new THREE.Vector3(0, -1, 0)
+    ).intersectObject(group).length > 0
+  const apply = (flipX: boolean, flipZ: boolean) => {
+    const updated = { ...piece, flipX, flipZ }
+    placeFurnitureModel(group, updated, { width: 4, depth: 4 })
+    group.updateMatrixWorld(true)
+  }
+  apply(false, false)
+  expect([hit(0.1), hit(-0.1)]).toEqual([true, false])
+  apply(true, false)
+  expect([hit(0.1), hit(-0.1)]).toEqual([false, true])
+  apply(true, true)
+  expect(group.localToWorld(new THREE.Vector3(0, 0, 0.1)).x).toBeCloseTo(0.1)
+  apply(false, false)
+  expect([hit(0.1), hit(-0.1)]).toEqual([true, false])
 })

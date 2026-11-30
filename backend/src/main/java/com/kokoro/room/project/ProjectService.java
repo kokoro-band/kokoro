@@ -235,15 +235,19 @@ public class ProjectService {
                 previous.put(stored.path("id").asText(), parsed);
             }
         }
+        var requestedFloors = new ArrayList<List<FurnitureItem>>();
+        requestedFloors.add(furniture);
+        for (int i = 1; i < checked.size(); i++) requestedFloors.add(checked.get(i).furniture());
+        var transferSources = uniqueTransferSources(previous, requestedFloors);
         ArrayNode savedFloors = objectMapper.createArrayNode();
-        var baseFurniture = preserveStoredOptions(previous.getOrDefault(checked.get(0).id(), List.of()), furniture);
+        var baseFurniture = preserveStoredOptions(previous.getOrDefault(checked.get(0).id(), List.of()), furniture, transferSources);
         previous.remove(checked.get(0).id());
         savedFloors.add(objectMapper.valueToTree(checked.get(0)));
         for (var floor : checked.subList(1, checked.size())) {
             if (floor.room() != null) roomModelValidator.validate(floor.room());
             furniturePlacementValidator.validateData(floor.furniture());
             var oldFurniture = previous.getOrDefault(floor.id(), List.of());
-            var kept = preserveStoredOptions(oldFurniture, floor.furniture());
+            var kept = preserveStoredOptions(oldFurniture, floor.furniture(), transferSources);
             previous.remove(floor.id());
             ObjectNode encoded = objectMapper.valueToTree(new ProjectFloor(floor.id(), floor.name(),
                     floor.elevation(), floor.height(), floor.room(), kept));
@@ -305,27 +309,50 @@ public class ProjectService {
         return checked;
     }
 
+    // IDs are unique within a floor. A legacy transfer can inherit options only when
+    // the same ID identifies exactly one original and one destination in the house.
+    private Map<String, FurnitureItem> uniqueTransferSources(Map<String, List<FurnitureItem>> previous,
+                                                               List<List<FurnitureItem>> requested) {
+        var sources = new HashMap<String, FurnitureItem>();
+        var ambiguous = new HashSet<String>();
+        for (var floor : previous.values()) for (var item : floor)
+            if (sources.put(item.id(), item) != null) ambiguous.add(item.id());
+        var destinations = new HashSet<String>();
+        for (var floor : requested) for (var item : floor)
+            if (!destinations.add(item.id())) ambiguous.add(item.id());
+        sources.keySet().removeAll(ambiguous);
+        return sources;
+    }
+
     private List<FurnitureItem> preserveStoredOptions(List<FurnitureItem> previous, List<FurnitureItem> requested) {
+        return preserveStoredOptions(previous, requested, Map.of());
+    }
+
+    private List<FurnitureItem> preserveStoredOptions(List<FurnitureItem> previous, List<FurnitureItem> requested,
+                                                       Map<String, FurnitureItem> transferSources) {
         var remaining = new HashMap<String, FurnitureItem>();
         for (var item : previous) remaining.put(item.id(), item);
         var next = new ArrayList<FurnitureItem>(requested.size());
-        for (var item : requested) {
-            var original = remaining.remove(item.id());
+        for (var request : requested) {
+            var original = remaining.remove(request.id());
+            var item = request.withStoredReflections(original != null ? original : transferSources.get(request.id()));
             if (original == null) {
                 next.add(item);
                 continue;
             }
             boolean sameModel = original.catalogId().equals(item.catalogId()) && Objects.equals(original.size(), item.size());
-            if (original.lockEnabled() && (!sameModel || !original.x().equals(item.x())
+            boolean flipped = Boolean.TRUE.equals(item.flipX()) != Boolean.TRUE.equals(original.flipX())
+                    || Boolean.TRUE.equals(item.flipZ()) != Boolean.TRUE.equals(original.flipZ());
+            if (original.lockEnabled() && (flipped || !sameModel || !original.x().equals(item.x())
                     || !original.z().equals(item.z()) || !original.rotation().equals(item.rotation()))) {
                 throw new ResponseStatusException(BAD_REQUEST, "잠긴 가구는 먼저 잠금을 풀고 이동하거나 회전해 주세요.");
             }
-            // Older clients send neither field when saving a neighboring item.
+            // Older clients omit options when saving a neighboring item.
             Boolean locked = item.locked() != null ? item.locked() : original.locked();
             String variant = item.variantId();
             if (variant == null && sameModel && original.color().equalsIgnoreCase(item.color())) variant = original.variantId();
             next.add(new FurnitureItem(item.id(), item.catalogId(), item.name(), item.category(), item.x(), item.z(),
-                    item.rotation(), item.color(), locked, variant, item.size()));
+                    item.rotation(), item.color(), locked, variant, item.size(), item.flipX(), item.flipZ()));
         }
         if (remaining.values().stream().anyMatch(FurnitureItem::lockEnabled)) {
             throw new ResponseStatusException(BAD_REQUEST, "잠긴 가구는 먼저 잠금을 풀고 삭제해 주세요.");

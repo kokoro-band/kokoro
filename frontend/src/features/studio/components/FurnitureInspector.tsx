@@ -15,6 +15,7 @@ import type { Furniture } from "@/features/studio/types"
 
 import type { FurnitureArray } from "../furniture-motion"
 import { FurnitureArrayForm } from "./FurnitureArrayForm"
+import { FurnitureMirrorButtons } from "./FurnitureMirrorButtons"
 import { FurnitureRoomMenu } from "./FurnitureRoomMenu"
 import { ProductSources } from "./ProductSources"
 import { FurnitureThumb } from "./FurnitureThumb"
@@ -27,6 +28,7 @@ export function FurnitureInspector({
   onPreview,
   onCommitPreview,
   onDuplicate,
+  onFlip,
   onArray,
   onDelete,
   onToggleLock,
@@ -44,6 +46,7 @@ export function FurnitureInspector({
   onPreview: (update: Partial<Furniture>) => void
   onCommitPreview: () => void
   onDuplicate: () => void
+  onFlip: (axis: "flipX" | "flipZ") => void
   onArray: (options: FurnitureArray) => string | null
   onDelete: () => void
   onToggleLock: () => void
@@ -235,6 +238,13 @@ export function FurnitureInspector({
           />
         </section>
       )}
+      <div
+        className="furniture-mirror-options"
+        role="group"
+        aria-label="가구 반전"
+      >
+        <FurnitureMirrorButtons item={selected} onFlip={onFlip} />
+      </div>
       <footer className="inspector-footer">
         <div className="field-pair">
           <ActionButton

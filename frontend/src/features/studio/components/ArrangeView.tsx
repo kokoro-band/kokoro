@@ -382,6 +382,7 @@ export function ArrangeView({
       onPreview={(update) => studio.previewSelected(update)}
       onCommitPreview={commitMove}
       onDuplicate={studio.duplicateSelected}
+      onFlip={studio.flipSelected}
       onArray={studio.arraySelected}
       onDelete={deleteSelected}
       onToggleLock={studio.toggleSelectedLock}
@@ -475,6 +476,7 @@ export function ArrangeView({
       selectionActions={{
         rotate: () => rotate(90),
         duplicate: studio.duplicateSelected,
+        flip: studio.flipSelected,
       }}
       mode={studio.mode}
       isMobile={isMobile}

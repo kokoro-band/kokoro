@@ -48,7 +48,14 @@ describe("server revision contract", () => {
     expect(
       vi.mocked(request).mock.calls.map(([config]) => config.data)
     ).toEqual([
-      { furniture: base.furniture, expectedRevision: 7 },
+      {
+        furniture: base.furniture.map((item) => ({
+          ...item,
+          flipX: false,
+          flipZ: false,
+        })),
+        expectedRevision: 7,
+      },
       { room: sampleRoom, expectedRevision: 7 },
       { message: "의자를 이동해줘", expectedRevision: 7 },
     ])

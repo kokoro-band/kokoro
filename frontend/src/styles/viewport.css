@@ -216,6 +216,14 @@
   overflow: auto;
 }
 
+.viewport-canvas:has(.overview-room-names) .viewport-minimap-mobile {
+  flex-direction: column-reverse;
+}
+.viewport-canvas:has(.overview-room-names)
+  .viewport-minimap-mobile
+  .viewport-minimap {
+  max-width: calc(100vw - 7rem);
+}
 .viewport-minimap-mobile .seed-action-button.viewport-minimap-toggle {
   min-width: 44px;
   min-height: 44px;

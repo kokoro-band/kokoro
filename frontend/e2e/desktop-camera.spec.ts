@@ -56,3 +56,22 @@ suite(
     await expect(roomNames).not.toBeChecked()
   }
 )
+
+suite(
+  "the small-screen minimap clears the names and camera controls @narrow",
+  async ({ page }, info) => {
+    await page.setViewportSize({
+      width: info.project.name === "narrow" ? 320 : 390,
+      height: 844,
+    })
+    await page.goto("/")
+    await page.getByRole("button", { name: "미니맵 열기" }).click()
+    const panel = await page.locator("#viewport-minimap-panel").boundingBox()
+    const names = await page.getByText("방 이름", { exact: true }).boundingBox()
+    const fit = await page
+      .getByRole("button", { name: "화면에 맞추기" })
+      .boundingBox()
+    expect(panel!.x).toBeGreaterThanOrEqual(names!.x + names!.width)
+    expect(panel!.y).toBeGreaterThanOrEqual(fit!.y + fit!.height)
+  }
+)

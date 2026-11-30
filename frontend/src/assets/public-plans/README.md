@@ -21,4 +21,6 @@
 - [부산기장 A-2블록 공급 공고](https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?aisTpCd=39&ccrCnntSysDsCd=02&mi=1027&panId=0000059284&srchUppAisTpCd=39&uppAisTpCd=39)
 - [부산만덕5 2블록 공급 공고](https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?aisTpCd=08&ccrCnntSysDsCd=02&mi=1027&panId=0000061163&srchUppAisTpCd=06&uppAisTpCd=06)
 
-편집기가 만드는 방 배치는 도면을 분석한 초안입니다. 확정 전 구조 화면에서 벽과 방을 조정할 수 있습니다.
+구리갈매 74A형 전체를 선택하면 팸플릿 26쪽의 평면과 입체도를 대조해 작성한 가구 배치용 초안을 사용합니다. 거실과 주방 사이 및 복도의 열린 통로를 유지했습니다. 방의 모양은 직사각형으로 단순화했고 문과 창의 위치와 폭은 원본 그림에서 읽은 근삿값입니다. 초안에는 실내 공간만 포함합니다. 발코니와 대피공간은 원본 그림에서 확인할 수 있습니다.
+
+이미지를 직접 올리거나 영역을 끌어 선택하면 해당 부분을 자동으로 분석합니다. 확정 전 구조 화면에서 벽과 방을 조정할 수 있습니다.

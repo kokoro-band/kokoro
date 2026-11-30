@@ -597,12 +597,13 @@ function makeLabelSprite(text: string, mode: ViewMode, area?: string) {
   const canvas = document.createElement("canvas")
   const context = canvas.getContext("2d")
   const scale = 4
-  // DOM과 같은 SEED 글꼴을 쓰고, Type의 label 역할처럼 medium 두께로 표시합니다.
+  // Use the same font family as the editor controls.
   const family =
     typeof document === "undefined"
       ? "sans-serif"
       : getComputedStyle(document.body).fontFamily || "sans-serif"
-  const font = `${area ? 600 : 500} ${14 * scale}px ${family}`
+  const weight = mode === "3d" ? 700 : area ? 600 : 500
+  const font = `${weight} ${14 * scale}px ${family}`
   if (!context) return null
   context.font = font
   const padding = (area ? 2 : 10) * scale
@@ -619,7 +620,7 @@ function makeLabelSprite(text: string, mode: ViewMode, area?: string) {
     context.roundRect(0, 0, canvas.width, canvas.height, canvas.height / 2)
     context.fill()
   }
-  context.fillStyle = colors.label
+  context.fillStyle = mode === "3d" ? "#28372E" : colors.label
   context.textBaseline = "middle"
   if (area) {
     context.textAlign = "center"
@@ -1121,6 +1122,8 @@ export function buildRoomGroup(
       mode === "2d" ? `${roomArea(room).toFixed(1)} m²` : undefined
     )
     if (!sprite) continue
+    if (mode === "3d" && overview)
+      sprite.userData.overviewRoomArea = roomArea(room)
     const [x, z] = labelPoint(room.polygon)
     if (mode === "vr") {
       sprite.userData.interiorRoomName = room.name

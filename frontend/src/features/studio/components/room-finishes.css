@@ -100,3 +100,30 @@
   margin: 0.3rem 0;
   font-size: 0.85rem;
 }
+
+.finish-scope {
+  display: grid;
+  gap: 0.4rem;
+  font-weight: 650;
+}
+.finish-scope select {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: var(--seed-radius-r2);
+  background: var(--seed-color-bg-layer-default);
+  color: inherit;
+  font: inherit;
+}
+.floor-finish-costs {
+  margin: 0;
+}
+.floor-finish-costs div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.25rem 0;
+}
+.floor-finish-costs dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}

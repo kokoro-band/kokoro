@@ -1,3 +1,9 @@
+import {
+  applyFloorFinishes,
+  restoreFloorFinishes,
+  type FloorFinishEdit,
+  type FinishScope,
+} from "../floor-finishes"
 import { transferFurniture, type FloorFurnitureMove } from "../floor-furniture"
 import {
   activeFloorId,
@@ -233,7 +239,7 @@ export function useStudioController() {
   >(null)
   const [uploadAttempt, setUploadAttempt] = useState<UploadAttempt | null>(null)
   type LocalEdit = Furniture[] | { room: RoomModel }
-  type Edit = LocalEdit | FloorFurnitureMove
+  type Edit = LocalEdit | FloorFurnitureMove | FloorFinishEdit
   const [past, setPast] = useState<Edit[]>([])
   const [future, setFuture] = useState<Edit[]>([])
   const [dirty, setDirty] = useState(false)
@@ -819,10 +825,20 @@ export function useStudioController() {
     return placed
   }
 
+  function recordFloorEdit(inverse: Edit, history: "record" | "undo" | "redo") {
+    if (history === "undo") {
+      setPast((entries) => entries.slice(0, -1))
+      setFuture((entries) => [inverse, ...entries])
+    } else {
+      setPast((entries) => [...entries.slice(-29), inverse])
+      setFuture((entries) => (history === "redo" ? entries.slice(1) : []))
+    }
+  }
+
   async function moveAcrossFloors(
     id: string,
     target: Parameters<typeof transferFurniture>[2],
-    history: "move" | "undo" | "redo"
+    history: "record" | "undo" | "redo"
   ) {
     let inverse: FloorFurnitureMove
     return changeFloor(
@@ -834,13 +850,7 @@ export function useStudioController() {
       true,
       () => {
         setSelectedId(id)
-        if (history === "undo") {
-          setPast((entries) => entries.slice(0, -1))
-          setFuture((entries) => [inverse, ...entries])
-        } else {
-          setPast((entries) => [...entries.slice(-29), inverse])
-          setFuture((entries) => (history === "redo" ? entries.slice(1) : []))
-        }
+        recordFloorEdit(inverse, history)
       }
     )
   }
@@ -850,7 +860,7 @@ export function useStudioController() {
     const moved = await moveAcrossFloors(
       selectedId,
       { floorId, roomIndex },
-      "move"
+      "record"
     )
     if (moved) {
       const current = projectRef.current
@@ -1020,6 +1030,13 @@ export function useStudioController() {
       return
     const previous = past.at(-1)
     if (!previous) return
+    if ("roomFinishes" in previous) {
+      void saveFinishEdit(
+        (current) => restoreFloorFinishes(current, previous),
+        "undo"
+      )
+      return
+    }
     if ("slot" in previous) {
       void moveAcrossFloors(previous.id, previous.slot, "undo")
       return
@@ -1039,6 +1056,13 @@ export function useStudioController() {
       return
     const next = future[0]
     if (!next) return
+    if ("roomFinishes" in next) {
+      void saveFinishEdit(
+        (current) => restoreFloorFinishes(current, next),
+        "redo"
+      )
+      return
+    }
     if ("slot" in next) {
       void moveAcrossFloors(next.id, next.slot, "redo")
       return
@@ -1067,6 +1091,36 @@ export function useStudioController() {
 
   function setFinish(index: number | null, surface: Surface, id: string) {
     return editFinishes((room) => finishSelection(room, index, surface, id))
+  }
+
+  function saveFinishEdit(
+    edit: (current: Project) => { project: Project; original: FloorFinishEdit },
+    history: "record" | "undo" | "redo"
+  ) {
+    let inverse: FloorFinishEdit
+    return changeFloor(
+      (current) => {
+        const result = edit(current)
+        inverse = result.original
+        return result.project
+      },
+      true,
+      () => recordFloorEdit(inverse, history)
+    )
+  }
+
+  function setPaletteFinish(
+    index: number | null,
+    surface: Surface,
+    id: string,
+    scope: FinishScope
+  ) {
+    if ((projectRef.current.floors?.length ?? 0) < 2)
+      return setFinish(scope === "room" ? index : null, surface, id)
+    return saveFinishEdit(
+      (current) => applyFloorFinishes(current, scope, index, surface, id),
+      "record"
+    )
   }
 
   function importLocalFinishes() {
@@ -2218,6 +2272,7 @@ export function useStudioController() {
     setLeftTab,
     setCategory,
     setFinish,
+    setPaletteFinish,
     importLocalFinishes: isServerMode ? undefined : importLocalFinishes,
     addFurniture,
     dropFurniture,

@@ -1130,3 +1130,144 @@ it("최근 도면에서 마감만 가져오고 다층 원본과 현재 가구는
   )
   expect(localStorage.getItem(key)).toBe(JSON.stringify(source))
 })
+
+it("selected room, current floor and every floor receive distinct finishes in one undoable guest save", async () => {
+  const plan = buildRoomModel({
+    wallHeight: 2.4,
+    rooms: [
+      { id: "a", name: "거실", x: 0, z: 0, width: 3, depth: 2 },
+      { id: "b", name: "침실", x: 3, z: 0, width: 3, depth: 2 },
+    ],
+  })
+  const upper = structuredClone(plan)
+  upper.rooms[0].finish = { floor: "walnut-plank" }
+  upper.rooms[1].finish = {}
+  const item = structuredClone(sampleProject.furniture[0])
+  const ui = await setup({
+    room: plan,
+    furniture: [],
+    floors: [
+      { id: "ground", name: "1층", elevation: 0, height: 2.4 },
+      {
+        id: "up",
+        name: "2층",
+        elevation: 2.4,
+        height: 2.4,
+        room: upper,
+        furniture: [item],
+      },
+      { id: "empty", name: "다락", elevation: 4.8, height: 2.4, furniture: [] },
+    ],
+  })
+  await ui.click("마감재")
+  const select = ui.container.querySelector<HTMLSelectElement>(
+    'select[aria-label="마감 적용 범위"]'
+  )
+  expect(select?.value).toBe("room")
+  const choose = async (value: string) =>
+    act(async () => {
+      select!.value = value
+      select!.dispatchEvent(new Event("change", { bubbles: true }))
+    })
+  await ui.click("월넛 마루")
+  expect(ui.saved().room!.rooms.map((r) => r.floorFinish)).toEqual([
+    "walnut",
+    undefined,
+  ])
+  await choose("floor")
+  await ui.click("샌드 타일")
+  const before = ui.saved()
+  expect(before.room!.rooms.map((r) => r.floorFinish)).toEqual([
+    "stone",
+    "stone",
+  ])
+  expect(before.floors![1].room!.rooms[0].finish).toEqual({
+    floor: "walnut-plank",
+  })
+  await choose("house")
+  expect(
+    ui.container.querySelector('button[aria-label="강마루 월넛 ㎡당 ₩92,000"]')
+  ).not.toBeNull()
+  await ui.click("세이지 페인트")
+  const all = ui.saved()
+  expect(all.room!.rooms.map((r) => r.wallFinish)).toEqual(["sage", "sage"])
+  expect(all.floors![1].room!.rooms.map((r) => r.wallFinish)).toEqual([
+    "sage",
+    "sage",
+  ])
+  expect(all.floors![1].furniture).toEqual([item])
+  expect(all.floors![2]).toEqual(before.floors![2])
+  await act(async () => ui.controller.current!.undo())
+  expect(ui.saved().room).toEqual(before.room)
+  expect(ui.saved().floors).toEqual(before.floors)
+  await act(async () => ui.controller.current!.redo())
+  expect(ui.saved().room).toEqual(all.room)
+  expect(ui.saved().floors).toEqual(all.floors)
+  expect(
+    ui.container.querySelector('[aria-label="집 전체 마감재 견적"]')
+  ).not.toBeNull()
+})
+
+it("restores both floors from an upper-floor edit and keeps a surface drop within its room", async () => {
+  const room = buildRoomModel({
+    wallHeight: 2.4,
+    rooms: [
+      { id: "a", name: "거실", x: 0, z: 0, width: 3, depth: 2 },
+      { id: "b", name: "서재", x: 3, z: 0, width: 3, depth: 2 },
+    ],
+  })
+  const ui = await setup({
+    room,
+    furniture: [],
+    floors: [
+      { id: "base", name: "아래층", elevation: 0, height: 2.4 },
+      {
+        id: "up",
+        name: "위층",
+        elevation: 2.4,
+        height: 2.4,
+        room: structuredClone(room),
+        furniture: [],
+      },
+    ],
+  })
+  await act(async () => {
+    await ui.controller.current!.selectFloor("up")
+  })
+  await ui.click("마감재")
+  const select = ui.container.querySelector<HTMLSelectElement>(
+    'select[aria-label="마감 적용 범위"]'
+  )!
+  await act(async () => {
+    select.value = "house"
+    select.dispatchEvent(new Event("change", { bubbles: true }))
+  })
+  await ui.click("월넛 마루")
+  const saved = ui.saved()
+  expect(saved.room!.rooms.map((r) => r.floorFinish)).toEqual([
+    "walnut",
+    "walnut",
+  ])
+  expect(saved.floors![1].room!.rooms.map((r) => r.floorFinish)).toEqual([
+    "walnut",
+    "walnut",
+  ])
+  await act(async () => {
+    await ui.controller.current!.setFinish(1, "wallFinish", "sage")
+  })
+  const dropped = ui.saved()
+  expect(dropped.room).toEqual(saved.room)
+  expect(dropped.floors![1].room!.rooms.map((r) => r.wallFinish)).toEqual([
+    undefined,
+    "sage",
+  ])
+  await act(async () => ui.controller.current!.undo())
+  await act(async () => ui.controller.current!.undo())
+  expect(ui.controller.current!.project.activeFloorId).toBe("up")
+  expect(ui.saved().room).toEqual(room)
+  expect(ui.saved().floors![1].room).toEqual(room)
+  await ui.click("위층 전체로 돌아가기")
+  expect(ui.container.querySelector(".panel-header h2")?.textContent).toBe(
+    "위층 전체"
+  )
+})

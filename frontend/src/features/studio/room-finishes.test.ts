@@ -145,3 +145,15 @@ it("retains the original two-decimal quantities and labeled perimeter even witho
     wall: { price: 22000 },
   })
 })
+
+it("keeps the current native wall price when a source floor material is applied to it", () => {
+  const native = structuredClone(model)
+  const before = roomQuote(native, native.rooms[0])
+  const changed = finishSelection(native, 0, "floorFinish", "walnut-plank")
+  const stored = parseStoredProject({ ...sampleProject, room: changed }).room!
+  expect(roomQuote(stored, stored.rooms[0]).floor.price).toBe(92000)
+  expect(roomQuote(stored, stored.rooms[0]).wallCost).toBe(before.wallCost)
+  expect(roomQuote(stored, stored.rooms[1])).toEqual(
+    roomQuote(native, native.rooms[1])
+  )
+})

@@ -183,6 +183,15 @@ function validateCommandResponse(response: CommandResponse, project: Project) {
   }
 }
 
+// Explicit false distinguishes undoing a reflection from a legacy client omitting it.
+function furnitureForWrite(items: Furniture[]) {
+  return items.map((item) => ({
+    ...item,
+    flipX: !!item.flipX,
+    flipZ: !!item.flipZ,
+  }))
+}
+
 export async function saveFloors(project: Project): Promise<Project> {
   const updated = { ...project, updatedAt: new Date().toISOString() }
   if (!isServerMode) return saveLocalProject(updated)
@@ -196,8 +205,12 @@ export async function saveFloors(project: Project): Promise<Project> {
     method: "PUT",
     data: {
       room: canonical.room ?? null,
-      furniture: canonical.furniture,
-      floors: canonical.floors ?? floorList(canonical),
+      furniture: furnitureForWrite(canonical.furniture),
+      floors: (canonical.floors ?? floorList(canonical)).map((floor) =>
+        floor.furniture
+          ? { ...floor, furniture: furnitureForWrite(floor.furniture) }
+          : floor
+      ),
       expectedRevision: revision,
     },
   })
@@ -215,7 +228,7 @@ export async function saveProject(project: Project): Promise<Project> {
       url: `${projectPath(project.id)}/layout`,
       method: "PUT",
       data: {
-        furniture: project.furniture,
+        furniture: furnitureForWrite(project.furniture),
         ...(isUpperFloorActive(project)
           ? { floorId: project.activeFloorId }
           : {}),

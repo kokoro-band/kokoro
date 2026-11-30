@@ -921,6 +921,17 @@ export function useStudioController() {
     setNotice(`${withObjectParticle(source.name)} 복사했어요.`)
   }
 
+  function flipSelected(axis: "flipX" | "flipZ") {
+    const furniture = projectRef.current.furniture
+    const current = furniture.find((item) => item.id === selectedId)
+    if (!current || current.locked) return
+    commitFurniture(
+      furniture.map((item) =>
+        item.id === current.id ? { ...item, [axis]: !item[axis] } : item
+      )
+    )
+  }
+
   function toggleSelectedLock() {
     if (!selected) return
     const furniture = projectRef.current.furniture
@@ -2300,6 +2311,7 @@ export function useStudioController() {
     moveSelectedToRoom,
     moveSelectedToFloor,
     deleteSelected,
+    flipSelected,
     toggleSelectedLock,
     dismissNotice,
     uploadFloorPlan: (file?: File) => void handleUpload(file),

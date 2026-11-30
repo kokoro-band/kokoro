@@ -56,6 +56,7 @@ import {
 } from "seed-design/ui/menu"
 
 import { SnackbarAvoidOverlap } from "seed-design/ui/snackbar"
+import { FurnitureMirrorButtons } from "./FurnitureMirrorButtons"
 import { WalkCameraSettings } from "./WalkCameraSettings"
 import { VrEntryCard } from "./VrEntryCard"
 import { ToolbarChoice } from "@/components/kokoro/ToolbarChoice"
@@ -153,7 +154,11 @@ export function SceneEditor({
   placementNotice?: ReactNode
   isMobile?: boolean
   selectedId: string | null
-  selectionActions?: { rotate: () => void; duplicate: () => void }
+  selectionActions?: {
+    rotate: () => void
+    duplicate: () => void
+    flip: (axis: "flipX" | "flipZ") => void
+  }
   mode: ViewMode
   canUndo: boolean
   canRedo: boolean
@@ -251,6 +256,9 @@ export function SceneEditor({
   ) {
     setDoorStates((states) => ({ ...states, [id]: open }))
   }, [])
+  const selectedFurniture = project.furniture.find(
+    (item) => item.id === selectedId
+  )
   const roomModel = project.room
   const doors =
     roomModel?.openings.filter((opening) => opening.type === "door") ?? []
@@ -713,7 +721,7 @@ export function SceneEditor({
           </p>
         )}
         {!walking &&
-          selectedId &&
+          selectedFurniture &&
           selectionActions &&
           !isMobile &&
           mode !== "vr" && (
@@ -728,14 +736,16 @@ export function SceneEditor({
                 type="button"
                 aria-label="선택 가구 90도 회전"
                 title="90도 회전"
-                disabled={
-                  project.furniture.find((item) => item.id === selectedId)
-                    ?.locked
-                }
+                disabled={selectedFurniture.locked}
                 onClick={selectionActions.rotate}
               >
                 <RotateCw size={16} aria-hidden="true" />
               </button>
+              <FurnitureMirrorButtons
+                compact
+                item={selectedFurniture}
+                onFlip={selectionActions.flip}
+              />
               <button
                 type="button"
                 aria-label="선택 가구 복사"

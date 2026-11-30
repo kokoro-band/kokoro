@@ -582,6 +582,48 @@ describe("moving furniture between rooms", () => {
   }
 
   it.each([false, true])(
+    "mirrors independently, undoes and copies a locked-orientation-safe piece (mobile %s)",
+    async (mobile) => {
+      const original = { ...chair, rotation: 90, variantId: "forest" }
+      const ui = await setup({ furniture: [original] }, mobile)
+      await act(async () => ui.controller.current!.selectFurniture(original.id))
+      if (mobile) await ui.click("셸 체어 자세히")
+      expect(ui.button("좌우 반전").getAttribute("aria-pressed")).toBe("false")
+      await ui.click("좌우 반전")
+      await ui.click("앞뒤 반전")
+      expect(ui.saved().furniture[0]).toMatchObject({
+        ...original,
+        flipX: true,
+        flipZ: true,
+      })
+      await act(async () => ui.controller.current!.undo())
+      expect(ui.button("앞뒤 반전").getAttribute("aria-pressed")).toBe("false")
+      expect(ui.button("좌우 반전").getAttribute("aria-pressed")).toBe("true")
+      await act(async () => ui.controller.current!.redo())
+      await ui.click("위치 잠금")
+      expect(ui.button("좌우 반전").disabled).toBe(true)
+      expect(ui.button("앞뒤 반전").disabled).toBe(true)
+      await act(async () => ui.controller.current!.duplicateSelected())
+      const copy = ui.saved().furniture.find((item) => item.id !== original.id)!
+      expect(copy).toMatchObject({
+        catalogId: original.catalogId,
+        color: original.color,
+        variantId: "forest",
+        rotation: 90,
+        flipX: true,
+        flipZ: true,
+      })
+      expect(copy.locked).toBeFalsy()
+      const reopened = await setup(ui.saved(), mobile)
+      expect(
+        reopened.controller.current!.project.furniture.find(
+          (item) => item.id === original.id
+        )
+      ).toMatchObject({ locked: true, flipX: true, flipZ: true })
+    }
+  )
+
+  it.each([false, true])(
     "keeps a locked chair fixed until explicitly unlocked, including after reload (mobile %s)",
     async (mobile) => {
       const locked = { ...chair, locked: true, variantId: "forest" }

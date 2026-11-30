@@ -36,6 +36,7 @@ export function placeFurnitureModel(
   group.position.set(item.x - bounds.width / 2, 0, item.z - bounds.depth / 2)
   // Stored positive angles use the same X/Z axes as the placement validator.
   group.rotation.y = -THREE.MathUtils.degToRad(item.rotation)
+  group.scale.set(item.flipX ? -1 : 1, 1, item.flipZ ? -1 : 1)
 }
 
 export function disposeGroup(group: THREE.Group) {

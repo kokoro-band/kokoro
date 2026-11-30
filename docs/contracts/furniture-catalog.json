@@ -751,6 +751,60 @@
         "modelAsset": "kitchen-induction-base.glb",
         "modelSha256": "d1b9ca96f2b030d4761c979b191f8741138ac7b0e2151876f0ad0f011ceb0a86"
       }
+    },
+    {
+      "id": "laundry-drum-washer",
+      "name": "소형 드럼세탁기",
+      "category": "설비",
+      "description": "폭 54cm에 원형 유리문과 손잡이를 갖춘 높이 80cm의 코코로 예제 세탁기. 상단 앞쪽에서 코스를 고릅니다.",
+      "price": 459000,
+      "width": 0.54,
+      "depth": 0.55,
+      "color": "#DCE3DF",
+      "modelUrl": "/models/laundry-drum-washer.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "laundry-drum-washer.glb",
+        "modelSha256": "87a7d3ab019a7d9c6f6e6452c8f75a38bdecb01ab3a210d07dc78ef6b73d79d9"
+      }
+    },
+    {
+      "id": "laundry-woven-basket",
+      "name": "직조 빨래 바구니",
+      "category": "설비",
+      "description": "폭 40cm의 바구니. 띠를 번갈아 엮은 옆면과 손잡이 두 개가 있는 높이 52cm의 코코로 예제 빨래통",
+      "price": 39000,
+      "width": 0.4,
+      "depth": 0.34,
+      "color": "#B18B66",
+      "modelUrl": "/models/laundry-woven-basket.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "laundry-woven-basket.glb",
+        "modelSha256": "793d8d955248ede3ee814bfb2ffcb7cab2931474f998595fe7968f6f6ddfb9c4"
+      }
+    },
+    {
+      "id": "laundry-drying-rack",
+      "name": "접이식 빨래 건조대",
+      "category": "설비",
+      "description": "날개를 펼치면 폭 124cm, 깊이 54cm인 코코로 예제 건조대. 높이 95cm의 양 날개 아래에 교차 다리가 있습니다.",
+      "price": 59000,
+      "width": 1.24,
+      "depth": 0.54,
+      "color": "#6E8780",
+      "modelUrl": "/models/laundry-drying-rack.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "laundry-drying-rack.glb",
+        "modelSha256": "68643ff111fffb9e25db5cdccec7018a645a9accaeb9abb51b96c6d96333e508"
+      }
     }
   ],
   "dimensionKind": "mixed",

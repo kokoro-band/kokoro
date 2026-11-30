@@ -420,30 +420,29 @@ def furniture_from_parts(item):
         if "opacity" in part:
             surface.node_tree.nodes.get("Principled BSDF").inputs["Alpha"].default_value = part["opacity"]
             surface.surface_render_method = "BLENDED"
-        if "path" in part:
-            points = [(x, -z, y) for x, y, z in part["path"]]
-            for start, end in pairwise(points):
-                rod(label, start, end, part["radius"], part["radius"], surface, 16)
-            continue
-        if "bar" in part:
-            start, end = [(x, -z, y) for x, y, z in part["bar"]]
-            rod(label, start, end, part["radius"], part["radius"], surface, 12)
-            continue
         for x, y, z in product(*(part.get(axis, [0]) for axis in "xyz")):
             center = (x, -z, y)
+            if "path" in part or "bar" in part:
+                points = [(px + x, -pz - z, py + y)
+                          for px, py, pz in (part.get("path") or part["bar"])]
+                sides = 16 if "path" in part else 12
+                for start, end in pairwise(points):
+                    rod(label, start, end, part["radius"], part["radius"], surface, sides)
+                continue
             if "box" in part:
                 width, height, depth = part["box"]
                 box(label, center, (width, depth, height), surface, part.get("bevel", 0))
             else:
                 profile = [(height, radius) for radius, height in part["profile"]]
+                segments = part.get("segments", 64)
                 if "stretch" in part:
-                    obj = ring(label, (0, 0, 0), profile, surface, 64, caps=False)
+                    obj = ring(label, (0, 0, 0), profile, surface, segments, caps=False)
                     sx, sy, sz = part["stretch"]
                     obj.scale = (sx, sz, sy)
                     obj.rotation_euler.x = radians(part.get("tilt", 0))
                     obj.location = center
                 else:
-                    ring(label, center, profile, surface, 64, caps=False)
+                    ring(label, center, profile, surface, segments, caps=False)
 
 
 def poang_chair(item):
@@ -1411,6 +1410,9 @@ builders = {
     "bath-slim-vanity": (furniture_from_parts, 0.98),
     "bath-glass-shower": (furniture_from_parts, 2.02),
     "kitchen-induction-base": (furniture_from_parts, 0.9),
+    "laundry-drum-washer": (furniture_from_parts, 0.8),
+    "laundry-woven-basket": (furniture_from_parts, 0.52),
+    "laundry-drying-rack": (furniture_from_parts, 0.95),
 }
 
 

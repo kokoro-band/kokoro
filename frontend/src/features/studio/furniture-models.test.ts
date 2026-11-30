@@ -58,6 +58,9 @@ const modelHeights: Record<string, number> = {
   "bath-slim-vanity": 0.98,
   "bath-glass-shower": 2.02,
   "kitchen-induction-base": 0.9,
+  "laundry-drum-washer": 0.8,
+  "laundry-woven-basket": 0.52,
+  "laundry-drying-rack": 0.95,
 }
 
 it("publishes the complete furniture collection", () => {
@@ -559,43 +562,44 @@ describe("editable model fallback", () => {
   })
 })
 
+async function fixtureSurface(id: string, variant: string) {
+  const item = catalog.find((entry) => entry.id === id)
+  expect(item, id).toBeDefined()
+  const model =
+    variant === "fallback"
+      ? fallback(item!)
+      : (
+          await new GLTFLoader().parseAsync(
+            Uint8Array.from(
+              readFileSync(
+                new URL(`../../../public/models/${id}.glb`, import.meta.url)
+              )
+            ).buffer,
+            ""
+          )
+        ).scene
+  model.updateMatrixWorld(true)
+  const bounds = new THREE.Box3().setFromObject(model)
+  expect(bounds.min.y).toBeCloseTo(0, 3)
+  expect(bounds.max.y).toBeCloseTo(modelHeights[id], 3)
+  expect(bounds.max.x - bounds.min.x).toBeCloseTo(item!.width, 3)
+  expect(bounds.max.z - bounds.min.z).toBeCloseTo(item!.depth, 3)
+  const top = (x: number, z: number) =>
+    new THREE.Raycaster(
+      new THREE.Vector3(x, 3, z),
+      new THREE.Vector3(0, -1, 0)
+    ).intersectObject(model)[0]
+  return { model, top }
+}
+
 it.each(["published", "fallback"])(
   "shows the compact inset sink, glazed shower and three induction rings in the %s fixtures",
   async (variant) => {
-    async function surface(id: string) {
-      const item = catalog.find((entry) => entry.id === id)
-      expect(item, id).toBeDefined()
-      const model =
-        variant === "fallback"
-          ? fallback(item!)
-          : (
-              await new GLTFLoader().parseAsync(
-                Uint8Array.from(
-                  readFileSync(
-                    new URL(`../../../public/models/${id}.glb`, import.meta.url)
-                  )
-                ).buffer,
-                ""
-              )
-            ).scene
-      model.updateMatrixWorld(true)
-      const bounds = new THREE.Box3().setFromObject(model)
-      expect(bounds.min.y).toBeCloseTo(0, 3)
-      expect(bounds.max.y).toBeCloseTo(modelHeights[id], 3)
-      expect(bounds.max.x - bounds.min.x).toBeCloseTo(item!.width, 3)
-      expect(bounds.max.z - bounds.min.z).toBeCloseTo(item!.depth, 3)
-      const top = (x: number, z: number) =>
-        new THREE.Raycaster(
-          new THREE.Vector3(x, 3, z),
-          new THREE.Vector3(0, -1, 0)
-        ).intersectObject(model)[0]
-      return { model, top }
-    }
-    const sink = await surface("bath-slim-vanity")
+    const sink = await fixtureSurface("bath-slim-vanity", variant)
     expect(sink.top(0, 0.075)!.point.y).toBeLessThan(0.75)
     expect(sink.top(0.23, 0.04)!.point.y).toBeCloseTo(0.83, 2)
     expect(sink.top(0, -0.144)!.point.y).toBeGreaterThan(0.94)
-    const shower = await surface("bath-glass-shower")
+    const shower = await fixtureSurface("bath-glass-shower", variant)
     const front = new THREE.Raycaster(
       new THREE.Vector3(0.1, 1.4, 1),
       new THREE.Vector3(0, 0, -1)
@@ -617,7 +621,7 @@ it.each(["published", "fallback"])(
     }
     expect(shower.top(0.16, 0.1)!.point.y).toBeLessThan(0.09)
     expect(shower.top(-0.15, -0.12)!.point.y).toBeGreaterThan(1.85)
-    const hob = await surface("kitchen-induction-base")
+    const hob = await fixtureSurface("kitchen-induction-base", variant)
     for (const [x, z, radius] of [
       [-0.15, 0, 0.126],
       [0.15, -0.1, 0.083],
@@ -627,5 +631,42 @@ it.each(["published", "fallback"])(
       const center = hob.top(x, z)!
       expect(ring.point.y).toBeGreaterThan(center.point.y + 0.001)
     }
+  }
+)
+
+it.each(["published", "fallback"])(
+  "keeps the glazed drum door, open weave and hinged rack distinguishable in %s",
+  async (variant) => {
+    const washer = await fixtureSurface("laundry-drum-washer", variant)
+    const front = (model: THREE.Object3D, x: number, y: number) =>
+      new THREE.Raycaster(
+        new THREE.Vector3(x, y, 1),
+        new THREE.Vector3(0, 0, -1)
+      ).intersectObject(model)[0]
+    const glass = front(washer.model, 0, 0.405)
+    const material = (
+      glass.object as THREE.Mesh<
+        THREE.BufferGeometry,
+        THREE.MeshStandardMaterial
+      >
+    ).material
+    expect(material.transparent).toBe(true)
+    expect(material.opacity).toBeGreaterThan(0.25)
+    expect(material.opacity).toBeLessThan(0.85)
+    expect(front(washer.model, 0.173, 0.405).point.z).toBeGreaterThan(
+      glass.point.z
+    )
+    const basket = await fixtureSurface("laundry-woven-basket", variant)
+    expect(basket.top(0, 0)!.point.y).toBeLessThan(0.04)
+    expect(basket.top(0.19, 0.13)!.point.y).toBeGreaterThan(0.43)
+    const woven = front(basket.model, 0.02, 0.135)
+    const gap = front(basket.model, 0.02, 0.15)
+    expect(woven.point.z).toBeGreaterThan(0.14)
+    expect(gap).toBeUndefined()
+    const rack = await fixtureSurface("laundry-drying-rack", variant)
+    expect(rack.top(0, 0.13)!.point.y).toBeCloseTo(0.814, 2)
+    expect(rack.top(0.5, 0.13)!.point.y).toBeGreaterThan(0.88)
+    expect(rack.top(0.035, 0.13)).toBeUndefined()
+    expect(front(rack.model, 0, 0.414).point.z).toBeGreaterThan(0.19)
   }
 )

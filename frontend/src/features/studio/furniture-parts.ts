@@ -8,6 +8,7 @@ interface FurniturePart {
   label: string
   path?: number[][]
   stretch?: number[]
+  segments?: number
   tilt?: number
   box?: number[]
   profile?: number[][]
@@ -33,7 +34,7 @@ function partGeometry(part: FurniturePart) {
   if (part.profile) {
     const profile = new THREE.LatheGeometry(
       part.profile.map(([radius, height]) => new THREE.Vector2(radius, height)),
-      64
+      part.segments ?? 64
     )
     if (part.stretch) {
       const [x, y, z] = part.stretch

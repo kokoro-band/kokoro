@@ -104,3 +104,40 @@ it("mirrors a rotated image and its transparent click area in the local furnitur
   apply(false, false)
   expect([hit(0.1), hit(-0.1)]).toEqual([true, false])
 })
+
+it("selects a 14 mm drying rod while leaving the clear space beside it open", async () => {
+  const item = catalog.find((entry) => entry.id === "laundry-drying-rack")!
+  vi.spyOn(THREE.TextureLoader.prototype, "loadAsync").mockResolvedValue(
+    new THREE.Texture(new Image(384, 167))
+  )
+  // The opaque strip has the same width and local position as the third wing rod.
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+    drawImage: vi.fn(),
+    getImageData: (_x: number, _y: number, width: number, height: number) => {
+      const data = new Uint8ClampedArray(width * height * 4)
+      const step = item.width / width
+      for (let x = 0; x < width; x++) {
+        const left = x * step - item.width / 2
+        const coverage = Math.max(
+          0,
+          Math.min(left + step, -0.333) - Math.max(left, -0.347)
+        )
+        for (let y = 0; y < height; y++)
+          data[(y * width + x) * 4 + 3] = (255 * coverage) / step
+      }
+      return { width, height, data }
+    },
+  } as unknown as CanvasRenderingContext2D)
+  const { group, release, ready } = placement()
+  expect(
+    await upgradePlanFurniture(group, item, () => true, release, ready)
+  ).toBe(true)
+  group.updateMatrixWorld(true)
+  const at = (x: number) =>
+    new THREE.Raycaster(
+      new THREE.Vector3(x, 1, 0.13),
+      new THREE.Vector3(0, -1, 0)
+    ).intersectObject(group, true)
+  expect(at(-0.34).length).toBeGreaterThan(0)
+  expect(at(-0.326)).toHaveLength(0)
+})

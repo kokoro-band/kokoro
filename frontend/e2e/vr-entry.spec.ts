@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, test, type Locator } from "@playwright/test"
 import starter from "../../docs/contracts/starter-home.json" with { type: "json" }
 import type { Project } from "../src/features/studio/types"
 
@@ -47,4 +47,40 @@ test("VR entry controls and starting rooms remain reachable in a short viewport 
   await expect(
     page.getByRole("navigation", { name: "공간 보기" })
   ).toContainText("안방")
+})
+
+test("the starting room map highlights a tiled room and restores its finish on leaving @narrow", async ({
+  page,
+}) => {
+  await page.goto("./")
+  await page.getByRole("radio", { name: "VR", exact: true }).click()
+  const entry = page.getByRole("region", { name: "VR 둘러보기" })
+  await entry.getByText("시작할 방 바꾸기", { exact: true }).click()
+  const bedroom = entry.getByRole("button", { name: /^안방 들어가기/ })
+  const bath = entry.getByRole("button", { name: /^화장실 들어가기/ })
+  const fill = (room: Locator) =>
+    room.evaluate(async (element) => {
+      await Promise.all(
+        element.getAnimations().map((motion) => motion.finished)
+      )
+      return getComputedStyle(element).fill
+    })
+  const tile = await fill(bath)
+  await bedroom.press("Enter")
+  await expect(entry).toContainText("안방에서 시작해요.")
+  const active = await fill(bedroom)
+  expect(active).not.toBe(tile)
+
+  await bath.click()
+  await expect(entry).toContainText("화장실에서 시작해요.")
+  await expect(bath).toHaveCSS("fill", active)
+  await expect(bath).toHaveAttribute("aria-current", "location")
+  await expect(bedroom).not.toHaveAttribute("aria-current", "location")
+
+  await bedroom.press("Space")
+  await expect(entry).toContainText("안방에서 시작해요.")
+  await page.mouse.move(0, 0)
+  await expect(bath).toHaveCSS("fill", tile)
+  await expect(bedroom).toHaveAttribute("aria-current", "location")
+  await expect(bath).not.toHaveAttribute("aria-current", "location")
 })

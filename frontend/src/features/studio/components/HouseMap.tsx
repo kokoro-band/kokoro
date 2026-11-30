@@ -42,19 +42,17 @@ export function HouseMap({
           >
             <polygon
               points={label.polygon.map(([x, z]) => `${x},${z}`).join(" ")}
-              style={
+              fill={
                 label.floorFinish || label.finish?.floor
-                  ? {
-                      fill: finishCatalog.floorFinish[
-                        finishId(label, "floorFinish")
-                      ].color,
-                    }
-                  : undefined
+                  ? finishCatalog.floorFinish[finishId(label, "floorFinish")]
+                      .color
+                  : "var(--seed-color-bg-layer-default)"
               }
               role="button"
               // 작은 평면도는 방 목록과 같은 일을 하므로 Tab 순서에서 뺍니다.
               tabIndex={compact && !keyboardAccessible ? -1 : 0}
               aria-label={`${label.name} 들어가기, 가구 ${count}개`}
+              aria-current={selectedRoom === index ? "location" : undefined}
               onClick={() => onEnter(index)}
               onKeyDown={(event) => {
                 if (event.key === "Enter" || event.key === " ") {

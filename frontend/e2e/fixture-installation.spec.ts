@@ -58,6 +58,30 @@ for (const scenario of [
       },
     ],
   },
+  {
+    name: "three utility room laundry fixtures",
+    total: "₩557,000",
+    items: [
+      {
+        id: "laundry-drum-washer",
+        name: "소형 드럼세탁기",
+        dimensions: "54 cm",
+        height: "80cm",
+      },
+      {
+        id: "laundry-woven-basket",
+        name: "직조 빨래 바구니",
+        dimensions: "40 cm",
+        height: "52cm",
+      },
+      {
+        id: "laundry-drying-rack",
+        name: "접이식 빨래 건조대",
+        dimensions: "124 cm",
+        height: "95cm",
+      },
+    ],
+  },
 ]) {
   suite(
     `@narrow installs ${scenario.name} and reopens their estimate`,

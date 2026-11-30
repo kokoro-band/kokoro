@@ -130,7 +130,28 @@ export function planFurnitureSymbol(item: Furniture, entry?: CatalogItem) {
   }
   const r = Math.min(width, depth)
   const id = item.catalogId
-  if (id === "bath-slim-vanity") {
+  if (id === "laundry-drum-washer") {
+    edged(0, -0.018, width, depth - 0.036, light, 0.013)
+    panel(0, 0.183, 0.505, 0.09, fill, 0.008)
+    panel(0.163, 0.179, 0.056, 0.056, ink, 0.028)
+    panel(0.057, 0.175, 0.127, 0.038, ink, 0.004)
+    panel(0, 0.247, 0.34, 0.045, ink, 0.021)
+    panel(0.173, 0.259, 0.027, 0.032, ink, 0.007)
+  } else if (id === "laundry-woven-basket") {
+    edged(0, 0, width, depth, fill, 0.025)
+    edged(0, 0, width - 0.039, depth - 0.037, light, 0.018)
+    for (const x of [-0.13, -0.065, 0, 0.065, 0.13])
+      panel(x, 0, 0.01, 0.292, fill, 0.004)
+    for (const x of [-0.19, 0.19]) panel(x, 0, 0.013, 0.12, ink, 0.004)
+  } else if (id === "laundry-drying-rack") {
+    for (const z of [-0.2625, 0.2625]) panel(0, z, width, 0.015, ink, 0.006)
+    for (const x of [-0.61, 0.61]) panel(x, 0, 0.02, depth, ink, 0.007)
+    for (const x of [
+      -0.5, -0.42, -0.34, -0.25, -0.165, -0.082, 0, 0.082, 0.165, 0.25, 0.34,
+      0.42, 0.5,
+    ])
+      panel(x, 0, 0.014, 0.516, fill, 0.006)
+  } else if (id === "bath-slim-vanity") {
     edged(0, 0, width, depth, light, 0.012)
     edged(0, 0.028, width * 0.69, depth * 0.58, fill, 0.027)
     panel(0, -0.122, 0.025, 0.078, ink, 0.008)

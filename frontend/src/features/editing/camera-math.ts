@@ -3,6 +3,19 @@ import type { Furniture, Point2 } from "../studio/types"
 
 export type DesktopCamera = "orbit" | "walk" | "top"
 
+export type WalkLens = { heightCm: number; fov: number }
+export const defaultWalkLens: WalkLens = { heightCm: 160, fov: 65 }
+export const minEyeHeightCm = 40
+export const minWalkFov = 25
+export const maxWalkFov = 90
+
+export function maxEyeHeightCm(roomHeight: number) {
+  return Math.max(
+    minEyeHeightCm,
+    Math.min(300, Math.floor(roomHeight * 100) - 10)
+  )
+}
+
 export const noWalkingSpace =
   "걸을 공간이 없어요. 가구를 옮기거나 다른 방을 선택해 주세요."
 

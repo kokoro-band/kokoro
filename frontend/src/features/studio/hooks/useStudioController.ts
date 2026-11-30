@@ -950,7 +950,7 @@ export function useStudioController() {
     return null
   }
 
-  function duplicateSelected() {
+  function copySelectedToRoom(destinationIndex?: number) {
     if (floorLock.current || isConfirmationPending(commandReviewRef.current))
       return
     if (conflictRef.current?.status === "applying") return
@@ -966,21 +966,39 @@ export function useStudioController() {
     }
 
     const rooms = current.room?.rooms ?? []
-    const room = rooms[roomForFurniture(rooms, source)]
+    const sourceIndex = roomForFurniture(rooms, source)
+    const room = rooms[destinationIndex ?? sourceIndex]
+    if (
+      destinationIndex !== undefined &&
+      (!room || destinationIndex === sourceIndex)
+    )
+      return
     if (rooms.length > 0 && !room) {
       setNotice("원본 가구를 방 안으로 옮긴 뒤 복사해 주세요.", "critical")
       return
     }
-    const independent = { ...source, id: crypto.randomUUID() }
+    const [x, z] =
+      destinationIndex !== undefined && room
+        ? roomCenter(room)
+        : [source.x, source.z]
+    const independent = { ...source, id: crypto.randomUUID(), x, z }
     delete independent.locked
     const copy = findFreePlacement(current, independent, room)
     if (!copy) {
-      setNotice("이 방에는 가구를 복사할 자리가 없어요.", "critical")
+      setNotice(
+        `${destinationIndex === undefined ? "이 방" : room.name}에는 가구를 복사할 자리가 없어요.`,
+        "critical"
+      )
       return
     }
     commitFurniture([...current.furniture, copy])
     setSelectedId(copy.id)
-    setNotice(`${withObjectParticle(source.name)} 복사했어요.`)
+    setNotice(
+      destinationIndex === undefined
+        ? `${withObjectParticle(source.name)} 복사했어요.`
+        : `${withObjectParticle(source.name)} ${room.name}에 복사했어요.`
+    )
+    return copy
   }
 
   function flipSelected(axis: "flipX" | "flipZ") {
@@ -2392,7 +2410,8 @@ export function useStudioController() {
     importLocalFinishes: isServerMode ? undefined : importLocalFinishes,
     addFurniture,
     dropFurniture,
-    duplicateSelected,
+    duplicateSelected: () => copySelectedToRoom(),
+    copySelectedToRoom,
     arraySelected,
     retryUpload,
     setMode,

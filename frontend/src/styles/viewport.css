@@ -154,6 +154,76 @@
   transform: translateX(-50%);
 }
 
+.pan-onboarding {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: min(25rem, calc(100vw - 24px));
+  padding: 10px 8px 10px 14px;
+  border-radius: var(--seed-radius-r3);
+  background: var(--seed-color-bg-layer-floating);
+  box-shadow: var(--seed-shadow-s2);
+  color: var(--seed-color-fg-neutral);
+  font-size: 13px;
+  line-height: 1.5;
+  pointer-events: none;
+}
+.pan-onboarding > svg {
+  flex: none;
+}
+.pan-onboarding strong {
+  font-weight: 650;
+}
+.pan-onboarding p {
+  margin: 2px 0 0;
+}
+.pan-onboarding button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  align-self: flex-start;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--seed-radius-r2);
+  pointer-events: auto;
+  cursor: pointer;
+}
+.pan-onboarding-touch {
+  display: none;
+}
+.viewport-cursor-dock kbd {
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.15;
+  border: 1px solid var(--seed-color-stroke-neutral-weak);
+  border-radius: 4px;
+  padding: 1px 4px;
+  white-space: nowrap;
+}
+@media (pointer: coarse) {
+  .pan-onboarding-touch {
+    display: block;
+  }
+  .pan-onboarding-mouse {
+    display: none;
+  }
+  .pan-onboarding button {
+    width: 44px;
+    height: 44px;
+  }
+}
+@media (max-width: 430px) {
+  .viewport-cursor-tools .choice-button {
+    padding-inline: 6px;
+    gap: 4px;
+  }
+}
 .viewport-cursor-tool {
   display: inline-flex;
 }

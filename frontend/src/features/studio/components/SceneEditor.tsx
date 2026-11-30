@@ -34,6 +34,7 @@ import {
 } from "seed-design/ui/menu"
 
 import { SnackbarAvoidOverlap } from "seed-design/ui/snackbar"
+import { PanOnboarding } from "./PanOnboarding"
 import { VrEntryCard } from "./VrEntryCard"
 import { ToolbarChoice } from "@/components/kokoro/ToolbarChoice"
 import { Type } from "@/components/kokoro/Type"
@@ -508,9 +509,13 @@ export function SceneEditor({
         {mode !== "vr" && (
           <SnackbarAvoidOverlap>
             <div className="viewport-overlay viewport-cursor-dock">
+              <PanOnboarding />
               <div className="viewport-cursor-tools">
                 <ToolbarChoice
-                  items={cursorTools}
+                  items={cursorTools.map((item) => ({
+                    ...item,
+                    shortcut: shortcutText(cursorShortcuts[item.value]),
+                  }))}
                   value={tool}
                   onValueChange={setTool}
                   aria-label="커서 도구"

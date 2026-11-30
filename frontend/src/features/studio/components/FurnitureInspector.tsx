@@ -32,6 +32,7 @@ export function FurnitureInspector({
   onArray,
   onDelete,
   onToggleLock,
+  onHide,
   onClose,
   issue,
   roomName,
@@ -50,6 +51,7 @@ export function FurnitureInspector({
   onArray: (options: FurnitureArray) => string | null
   onDelete: () => void
   onToggleLock: () => void
+  onHide?: () => void
   onClose?: () => void
   issue?: string
   roomName?: string
@@ -151,6 +153,11 @@ export function FurnitureInspector({
         </section>
       )}
 
+      {onHide && (
+        <ActionButton variant="neutralWeak" size="small" onClick={onHide}>
+          편집 보기에서 숨기기
+        </ActionButton>
+      )}
       {issue && (
         <div className="placement-issue-detail">
           <Callout

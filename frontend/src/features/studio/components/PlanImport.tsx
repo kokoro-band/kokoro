@@ -23,6 +23,7 @@ import {
 } from "@/features/studio/floor-plan"
 import {
   clampArea,
+  roomPolygon,
   squareMetersPerPyeong,
   round,
   type RoomDraft,
@@ -274,10 +275,24 @@ export function PlanImport({
           )
           context.globalAlpha = found.traced ? 0.18 : 0.6
           context.fillStyle = brandWeak
-          context.fillRect(x, y, rect.width, rect.height)
+          const room = found.draft.rooms[index]
+          if (room?.notch) {
+            context.beginPath()
+            roomPolygon(room).forEach(([px, pz], i) => {
+              const u = (px - room.x) / room.width,
+                v = (pz - room.z) / room.depth
+              const dx = x + (orientation.horizontal ? 1 - u : u) * rect.width
+              const dy = y + (orientation.vertical ? 1 - v : v) * rect.height
+              if (i === 0) context.moveTo(dx, dy)
+              else context.lineTo(dx, dy)
+            })
+            context.closePath()
+            context.fill()
+          } else context.fillRect(x, y, rect.width, rect.height)
           context.globalAlpha = 1
           context.strokeStyle = brand
-          context.strokeRect(x, y, rect.width, rect.height)
+          if (room?.notch) context.stroke()
+          else context.strokeRect(x, y, rect.width, rect.height)
           context.fillStyle = ink
           if (!found.traced) context.fillText(String(index + 1), x + 6, y + 18)
         })

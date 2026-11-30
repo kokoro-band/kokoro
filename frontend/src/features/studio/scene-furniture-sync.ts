@@ -1,8 +1,11 @@
-import type { Furniture } from "./types"
+import { customFurnitureId, type Furniture } from "./types"
 
 /** Fields that change a model's mesh. Position and rotation only move it. */
 export function furnitureModelKey(item: Furniture) {
-  return `${item.catalogId}|${item.category}|${item.color}`
+  const appearance = `${item.catalogId}|${item.category}|${item.color}`
+  if (item.catalogId !== customFurnitureId || !item.size) return appearance
+  const { width, depth, height } = item.size
+  return `${appearance}|${width}|${depth}|${height}`
 }
 
 /**

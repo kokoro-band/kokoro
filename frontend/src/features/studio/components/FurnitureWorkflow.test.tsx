@@ -980,6 +980,68 @@ describe("moving furniture between rooms", () => {
 })
 
 describe("사진으로 가구 추가", () => {
+  it("allows the three measured sides to be corrected together after placement", async () => {
+    const chair = {
+      ...sampleProject.furniture[0],
+      id: "photo",
+      catalogId: "custom-box",
+      name: "내 의자",
+      x: 2,
+      z: 2,
+      rotation: 0,
+      size: { width: 0.6, depth: 0.55, height: 0.9 },
+    }
+    const obstacle = { ...sampleProject.furniture[1], id: "next", x: 3.5, z: 2 }
+    const ui = await setup({ furniture: [chair, obstacle] })
+    await act(async () => ui.controller.current!.selectFurniture(chair.id))
+    const field = async (label: string, value: string) => {
+      await ui.type(label, value)
+      await ui.key(ui.input(label), "Enter")
+    }
+    await ui.click("치수 수정")
+    await field("가구 가로", "80")
+    await ui.click("취소")
+    expect(ui.saved().furniture).toEqual([chair, obstacle])
+    await ui.click("치수 수정")
+    await ui.type("가구 가로", "0")
+    expect(ui.button("치수 적용").disabled).toBe(true)
+    await ui.type("가구 가로", "500")
+    expect(ui.button("치수 적용").disabled).toBe(false)
+    await ui.click("치수 적용")
+    expect(ui.container.querySelector('[role="alert"]')?.textContent).toContain(
+      "방을 벗어나요"
+    )
+    expect(ui.controller.current!.canUndo).toBe(false)
+    expect(ui.saved().furniture).toEqual([chair, obstacle])
+    await field("가구 가로", "240")
+    await ui.click("치수 적용")
+    expect(ui.container.querySelector('[role="alert"]')?.textContent).toContain(
+      "다른 가구"
+    )
+    expect(ui.controller.current!.canUndo).toBe(false)
+    await field("가구 가로", "75")
+    await field("가구 깊이", "66")
+    await field("가구 높이", "250")
+    await ui.click("치수 적용")
+    expect(ui.container.querySelector('[role="alert"]')?.textContent).toContain(
+      "천장"
+    )
+    expect(ui.controller.current!.canUndo).toBe(false)
+    await field("가구 높이", "100")
+    await ui.click("치수 적용")
+    const updated = { ...chair, size: { width: 0.75, depth: 0.66, height: 1 } }
+    expect(ui.saved().furniture).toEqual([updated, obstacle])
+    await act(async () => ui.controller.current!.undo())
+    expect(ui.saved().furniture).toEqual([chair, obstacle])
+    expect(ui.controller.current!.canUndo).toBe(false)
+    await act(async () => ui.controller.current!.redo())
+    expect(ui.saved().furniture).toEqual([updated, obstacle])
+    await ui.click("위치 잠금")
+    expect(() => ui.button("치수 수정")).toThrow()
+    await act(async () => ui.controller.current!.selectFurniture(obstacle.id))
+    expect(() => ui.button("치수 수정")).toThrow()
+  })
+
   async function measureFurniture(ui: Awaited<ReturnType<typeof setup>>) {
     vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:photo")
     const releasePreview = vi

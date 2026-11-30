@@ -9,6 +9,7 @@ import argparse
 import json
 import random
 import sys
+from functools import partial
 from itertools import pairwise, product
 from math import cos, pi, radians, sin
 from pathlib import Path
@@ -409,14 +410,30 @@ def quilted_profile(profile, pattern):
     return [*result, profile[-1]]
 
 
-def furniture_from_parts(item):
-    filename = "fixture-parts.json" if item["category"] == "설비" else "retail-table-parts.json"
+def upright_panel(label, outline, depth, surface):
+    # The common outline is seen from the front in X/Y. Blender uses -Y for depth.
+    n = len(outline)
+    verts = [(x, -z, y) for z in (-depth / 2, depth / 2) for x, y in outline]
+    faces = [tuple(reversed(range(n))), tuple(range(n, n * 2))]
+    for i in range(n):
+        j = (i + 1) % n
+        faces.append((i, j, j + n, i + n))
+    return mesh(label, verts, faces, surface)
+
+
+def furniture_from_parts(item, filename=None):
+    if filename is None:
+        filename = "fixture-parts.json" if item["category"] == "설비" else "retail-table-parts.json"
     recipes = Path(__file__).resolve().parents[2] / "frontend/src/features/studio" / filename
     parts = json.loads(recipes.read_text())[item["id"]]
     for part in parts:
         label = part["label"]
         metal = part.get("metal", 0)
-        surface = mat(label, part.get("color", item["color"]), 0.4 if metal else 0.65, metal)
+        surface = mat(label, part.get("color", item["color"]), part.get("rough", 0.4 if metal else 0.65), metal)
+        if "emissive" in part:
+            bsdf = surface.node_tree.nodes.get("Principled BSDF")
+            bsdf.inputs["Emission Color"].default_value = rgba(part["emissive"])
+            bsdf.inputs["Emission Strength"].default_value = 1
         if "opacity" in part:
             surface.node_tree.nodes.get("Principled BSDF").inputs["Alpha"].default_value = part["opacity"]
             surface.surface_render_method = "BLENDED"
@@ -432,7 +449,11 @@ def furniture_from_parts(item):
                 for start, end in pairwise(points):
                     rod(label, start, end, part["radius"], part["radius"], surface, sides)
                 continue
-            if "box" in part:
+            if "panel" in part:
+                obj = upright_panel(label, part["panel"], part["thickness"], surface)
+                obj.rotation_euler.x = radians(part.get("tilt", 0))
+                obj.location = center
+            elif "box" in part:
                 width, height, depth = part["box"]
                 box(label, center, (width, depth, height), surface, part.get("bevel", 0))
             else:
@@ -1390,6 +1411,8 @@ def washstand(item):
     )
 
 
+bedroom_furniture = partial(furniture_from_parts, filename="bedroom-parts.json")
+
 builders = {
     "sofa-cloud": (lambda i: sofa(i, False), 0.86),
     "sofa-moss": (lambda i: sofa(i, True), 0.78),
@@ -1427,6 +1450,9 @@ builders = {
     "bath-slim-vanity": (furniture_from_parts, 0.98),
     "bath-glass-shower": (furniture_from_parts, 2.02),
     "kitchen-induction-base": (furniture_from_parts, 0.9),
+    "bed-single-storage": (bedroom_furniture, 0.9),
+    "table-reading-nightstand": (bedroom_furniture, 1.04),
+    "decor-standing-mirror": (bedroom_furniture, 1.66),
     "air-floor-ac": (furniture_from_parts, 1.74),
     "air-cylinder-purifier": (furniture_from_parts, 0.56),
     "air-pedestal-fan": (furniture_from_parts, 1.12),

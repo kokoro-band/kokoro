@@ -58,6 +58,9 @@ const modelHeights: Record<string, number> = {
   "bath-slim-vanity": 0.98,
   "bath-glass-shower": 2.02,
   "kitchen-induction-base": 0.9,
+  "bed-single-storage": 0.9,
+  "table-reading-nightstand": 1.04,
+  "decor-standing-mirror": 1.66,
   "air-floor-ac": 1.74,
   "air-cylinder-purifier": 0.56,
   "air-pedestal-fan": 1.12,
@@ -705,27 +708,69 @@ it.each(["published", "fallback"])(
   }
 )
 
-it.each(["air-floor-ac", "air-cylinder-purifier", "air-pedestal-fan"])(
-  "keeps %s within the indoor VR asset budget",
-  async (id) => {
-    const bytes = readFileSync(
-      new URL(`../../../public/models/${id}.glb`, import.meta.url)
+it.each([
+  { id: "air-floor-ac", maxDraws: 12 },
+  { id: "air-cylinder-purifier", maxDraws: 12 },
+  { id: "air-pedestal-fan", maxDraws: 12 },
+  { id: "bed-single-storage", maxDraws: 13 },
+  { id: "table-reading-nightstand", maxDraws: 13 },
+  { id: "decor-standing-mirror", maxDraws: 9 },
+])("keeps $id within the indoor VR asset budget", async ({ id, maxDraws }) => {
+  const bytes = readFileSync(
+    new URL(`../../../public/models/${id}.glb`, import.meta.url)
+  )
+  expect(bytes.byteLength).toBeLessThan(180_000)
+  const { scene } = await new GLTFLoader().parseAsync(
+    Uint8Array.from(bytes).buffer,
+    ""
+  )
+  let draws = 0
+  let triangles = 0
+  scene.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return
+    draws += Array.isArray(object.material) ? object.material.length : 1
+    const geometry = object.geometry
+    triangles +=
+      (geometry.index?.count ?? geometry.attributes.position.count) / 3
+  })
+  expect(draws).toBeLessThanOrEqual(maxDraws)
+  expect(triangles).toBeLessThan(7_000)
+})
+
+it.each(["published", "fallback"])(
+  "shows bedside drawers, the reading lamp and a freestanding arch in %s",
+  async (variant) => {
+    const bed = await fixtureSurface("bed-single-storage", variant)
+    const edge = (model: THREE.Object3D, height: number, depth: number) =>
+      new THREE.Raycaster(
+        new THREE.Vector3(2, height, depth),
+        new THREE.Vector3(-1, 0, 0)
+      ).intersectObject(model)[0]?.point.x
+    expect(edge(bed.model, 0.265, -0.49)!).toBeGreaterThan(
+      edge(bed.model, 0.14, -0.49)! + 0.008
     )
-    expect(bytes.byteLength).toBeLessThan(180_000)
-    const { scene } = await new GLTFLoader().parseAsync(
-      Uint8Array.from(bytes).buffer,
-      ""
+    expect(bed.top(0, -0.68)!.point.y).toBeGreaterThan(
+      bed.top(0, 0.36)!.point.y + 0.04
     )
-    let draws = 0
-    let triangles = 0
-    scene.traverse((object) => {
-      if (!(object instanceof THREE.Mesh)) return
-      draws += Array.isArray(object.material) ? object.material.length : 1
-      const geometry = object.geometry
-      triangles +=
-        (geometry.index?.count ?? geometry.attributes.position.count) / 3
-    })
-    expect(draws).toBeLessThanOrEqual(12)
-    expect(triangles).toBeLessThan(7_000)
+    const nightstand = await fixtureSurface("table-reading-nightstand", variant)
+    expect(nightstand.top(-0.07, -0.018)!.point.y).toBeGreaterThan(0.92)
+    expect(nightstand.top(0.12, 0.12)!.point.y).toBeCloseTo(0.49, 2)
+    const front = (model: THREE.Object3D, x: number, y: number) =>
+      new THREE.Raycaster(
+        new THREE.Vector3(x, y, 2),
+        new THREE.Vector3(0, 0, -1)
+      ).intersectObject(model)[0]
+    expect(front(nightstand.model, 0, 0.25)).toBeUndefined()
+    const mirror = await fixtureSurface("decor-standing-mirror", variant)
+    expect(front(mirror.model, 0.22, 1.62)).toBeUndefined()
+    const face = front(mirror.model, 0, 1.3)
+    expect(face.point.z).toBeLessThan(front(mirror.model, 0, 0.3).point.z - 0.1)
+    const surface = (face.object as THREE.Mesh)
+      .material as THREE.MeshStandardMaterial
+    expect(surface.transparent).toBe(false)
+    expect(surface.emissive.g).toBeGreaterThan(0.15)
+    expect(surface.metalness).toBeGreaterThan(0.35)
+    expect(surface.roughness).toBeGreaterThanOrEqual(0.2)
+    expect(surface.roughness).toBeLessThan(0.4)
   }
 )

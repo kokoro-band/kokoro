@@ -9,6 +9,15 @@ import { makeFallbackModel } from "./furniture-fallback"
 import { upgradeFurnitureModel } from "./furniture-models"
 import type { CatalogItem } from "./types"
 
+// Geometry checks run in Node without a browser image decoder. Material files
+// are checked separately and the normal renderer loads them in browser QA.
+function geometryLoader() {
+  return new GLTFLoader().register(() => ({
+    name: "Geometry test textures",
+    loadTexture: () => Promise.resolve(new THREE.Texture()),
+  }))
+}
+
 function fallback(item: CatalogItem) {
   return makeFallbackModel(
     { ...item, id: "placed-1", catalogId: item.id, x: 2, z: 2, rotation: 0 },
@@ -73,7 +82,7 @@ it.each([
   const bytes = readFileSync(
     new URL(`../../../public/models/${id}.glb`, import.meta.url)
   )
-  const { scene } = await new GLTFLoader().parseAsync(
+  const { scene } = await geometryLoader().parseAsync(
     Uint8Array.from(bytes).buffer,
     ""
   )
@@ -94,7 +103,7 @@ it("shows the olive canopy from above instead of mostly exposed pot and branches
   const bytes = readFileSync(
     new URL("../../../public/models/plant-olive.glb", import.meta.url)
   )
-  const { scene } = await new GLTFLoader().parseAsync(
+  const { scene } = await geometryLoader().parseAsync(
     Uint8Array.from(bytes).buffer,
     ""
   )
@@ -127,7 +136,7 @@ it.each([
   "keeps all four bays open and the selected finish on %s",
   async (id, color) => {
     const file = new URL(`../../../public/models/${id}.glb`, import.meta.url)
-    const { scene } = await new GLTFLoader().parseAsync(
+    const { scene } = await geometryLoader().parseAsync(
       Uint8Array.from(readFileSync(file)).buffer,
       ""
     )
@@ -165,7 +174,7 @@ it.each(["published", "fallback"])(
       variant === "fallback"
         ? fallback(item!)
         : (
-            await new GLTFLoader().parseAsync(
+            await geometryLoader().parseAsync(
               Uint8Array.from(
                 readFileSync(
                   new URL(
@@ -236,7 +245,7 @@ it.each(["published", "fallback"])(
         variant === "fallback"
           ? fallback(item!)
           : (
-              await new GLTFLoader().parseAsync(
+              await geometryLoader().parseAsync(
                 Uint8Array.from(
                   readFileSync(
                     new URL(`../../../public/models/${id}.glb`, import.meta.url)
@@ -307,7 +316,7 @@ it.each(["published", "fallback"])(
         variant === "fallback"
           ? fallback(item!)
           : (
-              await new GLTFLoader().parseAsync(
+              await geometryLoader().parseAsync(
                 Uint8Array.from(
                   readFileSync(
                     new URL(`../../../public/models/${id}.glb`, import.meta.url)
@@ -349,7 +358,7 @@ it.each(["published", "fallback"])(
       variant === "fallback"
         ? fallback(item!)
         : (
-            await new GLTFLoader().parseAsync(
+            await geometryLoader().parseAsync(
               Uint8Array.from(
                 readFileSync(
                   new URL(
@@ -387,7 +396,7 @@ it("connects the lamp shade to the end of the arc", async () => {
   const bytes = readFileSync(
     new URL("../../../public/models/lamp-arc.glb", import.meta.url)
   )
-  const { scene } = await new GLTFLoader().parseAsync(
+  const { scene } = await geometryLoader().parseAsync(
     Uint8Array.from(bytes).buffer,
     ""
   )
@@ -404,7 +413,7 @@ it.each(catalog)(
     const model = readFileSync(
       new URL(`../../../public${item.modelUrl}`, import.meta.url)
     )
-    const { scene, scenes } = await new GLTFLoader().parseAsync(
+    const { scene, scenes } = await geometryLoader().parseAsync(
       Uint8Array.from(model).buffer,
       ""
     )
@@ -569,7 +578,7 @@ it.each(["published", "fallback"])(
         variant === "fallback"
           ? fallback(item!)
           : (
-              await new GLTFLoader().parseAsync(
+              await geometryLoader().parseAsync(
                 Uint8Array.from(
                   readFileSync(
                     new URL(`../../../public/models/${id}.glb`, import.meta.url)

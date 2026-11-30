@@ -21,6 +21,7 @@ import {
 import type { ReadCamera } from "./render-shots/types"
 import { containsPoint, roomAtPoint, roomCenter } from "./house-navigation"
 import { upgradeFurnitureModel } from "./furniture-models"
+import { upgradePlanFurniture } from "./plan-furniture-image"
 import {
   animateDoors,
   setManualDoorStates,
@@ -1125,8 +1126,10 @@ export function RoomScene({
         const { group, catalogItem } = makeFurnitureModel(item, bounds, mode)
         models.set(item.id, { group, key: furnitureModelKey(item) })
         furnitureGroup.add(group)
-        if (!catalogItem || mode === "2d") continue
-        void upgradeFurnitureModel(
+        if (!catalogItem) continue
+        const upgrade =
+          mode === "2d" ? upgradePlanFurniture : upgradeFurnitureModel
+        void upgrade(
           group,
           catalogItem,
           () => group.parent === furnitureGroup,

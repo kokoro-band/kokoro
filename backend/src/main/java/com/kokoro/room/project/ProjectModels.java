@@ -218,7 +218,8 @@ public final class ProjectModels {
     public record CreateProjectRequest(
             @NotBlank String name,
             @NotBlank String roomType,
-            @NotNull @Valid Dimensions dimensions
+            @NotNull @Valid Dimensions dimensions,
+            @Valid RoomModel room
     ) {}
 
     public record RenameProjectRequest(@NotBlank String name, @PositiveOrZero Long expectedRevision) {}

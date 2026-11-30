@@ -105,7 +105,8 @@ public class ProjectService {
         ProjectInputLimits.name(request.name());
         ProjectInputLimits.roomType(request.roomType());
         ProjectInputLimits.dimensions(request.dimensions());
-        RenovationProject project = newProject(request.name(), request.roomType(), request.dimensions(), null, new ArrayList<>());
+        if (request.room() != null) roomModelValidator.validate(request.room());
+        RenovationProject project = newProject(request.name(), request.roomType(), request.dimensions(), request.room(), new ArrayList<>());
         projectRepository.insert(project);
         return project;
     }

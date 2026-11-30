@@ -5,7 +5,7 @@ import { buildRoomModel } from "./room-builder"
 import { buildRoomGroup } from "./room-geometry"
 import { createFinishPicker } from "./scene-finish-drop"
 
-function setup(mode: "2d" | "3d", opening?: "door" | "window") {
+function setup(mode: "2d" | "3d" | "vr", opening?: "door" | "window") {
   const model = buildRoomModel({
     rooms: [
       { id: "left", name: "거실", x: 0, z: 0, width: 4, depth: 4 },
@@ -77,3 +77,16 @@ it.each(["door", "window"] as const)(
     })
   }
 )
+
+it("targets a ceiling from inside the corresponding room", () => {
+  const { hit } = setup("vr")
+  expect(hit(-2, 1.4, 0, 0, 1, 0)).toEqual({
+    index: 0,
+    surface: "ceilingFinish",
+  })
+  expect(hit(2, 1.4, 0, 0, 1, 0)).toEqual({
+    index: 1,
+    surface: "ceilingFinish",
+  })
+  expect(hit(6, 1.4, 0, 0, 1, 0)).toBeNull()
+})

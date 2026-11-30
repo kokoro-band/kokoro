@@ -874,6 +874,7 @@ export function buildRoomModel(
     ...(room.finish && { finish: room.finish }),
     ...(room.floorFinish && { floorFinish: room.floorFinish }),
     ...(room.wallFinish && { wallFinish: room.wallFinish }),
+    ...(room.ceilingFinish && { ceilingFinish: room.ceilingFinish }),
   }))
 
   const bounds = {
@@ -1072,6 +1073,7 @@ export function draftFromModel(model: RoomModel): RoomDraft {
       ...(room.finish && { finish: room.finish }),
       ...(room.floorFinish && { floorFinish: room.floorFinish }),
       ...(room.wallFinish && { wallFinish: room.wallFinish }),
+      ...(room.ceilingFinish && { ceilingFinish: room.ceilingFinish }),
       notch: notchFromPolygon(room.polygon, x, z, width, depth),
     }
   })

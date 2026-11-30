@@ -1,3 +1,4 @@
+import { EyeOff } from "lucide-react"
 import {
   lazy,
   useCallback,
@@ -157,6 +158,7 @@ export function SceneEditor({
   selectedId: string | null
   selectionActions?: {
     rotate: () => void
+    hide?: () => void
     duplicate: () => void
     flip: (axis: "flipX" | "flipZ") => void
   }
@@ -747,6 +749,16 @@ export function SceneEditor({
               >
                 <RotateCw size={16} aria-hidden="true" />
               </button>
+              {selectionActions.hide && (
+                <button
+                  type="button"
+                  aria-label="선택 가구 숨기기"
+                  title="편집 보기에서 숨기기"
+                  onClick={selectionActions.hide}
+                >
+                  <EyeOff size={16} aria-hidden />
+                </button>
+              )}
               <FurnitureMirrorButtons
                 compact
                 item={selectedFurniture}

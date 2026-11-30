@@ -19,7 +19,13 @@ import { placementIssues } from "../placement-issues"
 import type { Furniture, Project } from "../types"
 
 // Only the WebGL scene boundary is replaced. UI, controller and persistence are real.
-vi.mock("./SceneEditor", () => ({ SceneEditor: () => <div>3D 경계</div> }))
+vi.mock("./SceneEditor", () => ({
+  SceneEditor: ({ project }: { project: Project }) => (
+    <div data-scene-items={project.furniture.map((item) => item.id).join(",")}>
+      3D 경계
+    </div>
+  ),
+}))
 // 측정 서버(로컬 파이썬)만 고정값으로 바꿉니다.
 vi.mock("../photo-measure", async (original) => ({
   ...(await original<typeof import("../photo-measure")>()),
@@ -1312,4 +1318,102 @@ it("restores both floors from an upper-floor edit and keeps a surface drop withi
   expect(ui.container.querySelector(".panel-header h2")?.textContent).toBe(
     "위층 전체"
   )
+})
+
+it("hides a locked chair from this browser's views and restores it from the placed list without changing the house", async () => {
+  const item = { ...sampleProject.furniture[0], locked: true, rotation: 37 }
+  const ui = await setup({ furniture: [item] })
+  const original = localStorage.getItem("kokoro-remodel-project-v1")
+  const visible = () =>
+    ui.container
+      .querySelector("[data-scene-items]")
+      ?.getAttribute("data-scene-items")
+  expect(visible()).toBe(item.id)
+  await ui.click(item.name + " 편집")
+  await ui.click("편집 보기에서 숨기기")
+  expect(visible()).toBe("")
+  expect(localStorage.getItem("kokoro-remodel-project-v1")).toBe(original)
+  expect(
+    ui.container.querySelector('[aria-label="검증 내역"]')?.textContent
+  ).toContain(item.name)
+  await act(async () => ui.controller.current!.undo())
+  expect(visible()).toBe(item.id)
+  await act(async () => ui.controller.current!.redo())
+  expect(visible()).toBe("")
+  await ui.click("배치한 가구 1")
+  await ui.click(item.name + " 다시 표시")
+  expect(visible()).toBe(item.id)
+  expect(ui.saved().furniture).toEqual([item])
+})
+
+it("keeps the original warning and does not hide furniture if the browser cannot store the preference", async () => {
+  const item = { ...sampleProject.furniture[0], x: -5, z: -5 }
+  const ui = await setup({ furniture: [item] })
+  const scene = () =>
+    ui.container
+      .querySelector("[data-scene-items]")
+      ?.getAttribute("data-scene-items")
+  expect(placementIssues(ui.saved())).toHaveLength(1)
+  await act(async () => ui.controller.current!.selectFurniture(item.id))
+  const storage = localStorage
+  vi.stubGlobal("localStorage", {
+    getItem: storage.getItem.bind(storage),
+    setItem() {
+      throw new DOMException("full", "QuotaExceededError")
+    },
+  })
+  await ui.click("편집 보기에서 숨기기")
+  expect(scene()).toBe(item.id)
+  expect(ui.controller.current!.canUndo).toBe(false)
+  expect(ui.controller.current!.notice?.text).toContain("저장하지 못했어요")
+  vi.stubGlobal("localStorage", storage)
+  await ui.click("편집 보기에서 숨기기")
+  expect(scene()).toBe("")
+  expect(placementIssues(ui.saved())).toHaveLength(1)
+  expect(ui.container.textContent).toContain("배치 확인")
+})
+
+it("opens the same item ID visibly upstairs and in a copy and retains the original home's hidden preference", async () => {
+  const item = { ...sampleProject.furniture[0] }
+  const room = structuredClone(sampleProject.room!)
+  const ui = await setup({
+    room,
+    furniture: [item],
+    floors: [
+      { id: "base", name: "1층", elevation: 0, height: 2.4 },
+      {
+        id: "up",
+        name: "2층",
+        elevation: 2.4,
+        height: 2.4,
+        room,
+        furniture: [structuredClone(item)],
+      },
+    ],
+  })
+  const scene = () =>
+    ui.container
+      .querySelector("[data-scene-items]")
+      ?.getAttribute("data-scene-items")
+  await act(async () => ui.controller.current!.selectFurniture(item.id))
+  await ui.click("편집 보기에서 숨기기")
+  expect(scene()).toBe("")
+  await act(async () => {
+    await ui.controller.current!.selectFloor("up")
+  })
+  expect(scene()).toBe(item.id)
+  await act(async () => {
+    await ui.controller.current!.selectFloor("base")
+  })
+  expect(scene()).toBe("")
+  const original = ui.controller.current!.project.id
+  await act(async () => {
+    await ui.controller.current!.copyManagedProject("사본")
+  })
+  expect(ui.controller.current!.project.id).not.toBe(original)
+  expect(scene()).toBe(item.id)
+  await act(async () => {
+    await ui.controller.current!.openManagedProject(original)
+  })
+  expect(scene()).toBe("")
 })

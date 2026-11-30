@@ -4,6 +4,11 @@ import {
   type FloorFinishEdit,
   type FinishScope,
 } from "../floor-finishes"
+import {
+  furnitureViewScope,
+  storeFurnitureVisibility,
+  useFurnitureVisibility,
+} from "../furniture-visibility"
 import { transferFurniture, type FloorFurnitureMove } from "../floor-furniture"
 import {
   activeFloorId,
@@ -183,7 +188,15 @@ export function useStudioController() {
       ? { status: "loading", message: "" }
       : { status: "ready", message: "" }
   )
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const visibilityScope = furnitureViewScope(
+    project,
+    isServerMode,
+    isServerMode ? currentSession()?.username : undefined
+  )
+  const hiddenFurniture = useFurnitureVisibility(project, visibilityScope)
+  const [selectionId, setSelectedId] = useState<string | null>(null)
+  const selectedId =
+    selectionId && hiddenFurniture.has(selectionId) ? null : selectionId
   const [mode, setMode] = useState<ViewMode>("3d")
   const [category, setCategory] = useState<Category>("전체")
   const [leftTab, setLeftTab] = useState<"furniture" | "placed">("furniture")
@@ -238,7 +251,10 @@ export function useStudioController() {
     "chat" | "save" | "upload" | "create" | null
   >(null)
   const [uploadAttempt, setUploadAttempt] = useState<UploadAttempt | null>(null)
-  type LocalEdit = Furniture[] | { room: RoomModel }
+  type VisibilityEdit = {
+    visibility: { scope: string; id: string; hidden: boolean }
+  }
+  type LocalEdit = Furniture[] | { room: RoomModel } | VisibilityEdit
   type Edit = LocalEdit | FloorFurnitureMove | FloorFinishEdit
   const [past, setPast] = useState<Edit[]>([])
   const [future, setFuture] = useState<Edit[]>([])
@@ -1011,7 +1027,44 @@ export function useStudioController() {
     return true
   }
 
+  function applyVisibility(
+    id: string,
+    hidden: boolean
+  ): VisibilityEdit | undefined {
+    if (!project.furniture.some((item) => item.id === id)) return
+    try {
+      storeFurnitureVisibility(visibilityScope, id, hidden)
+    } catch {
+      setNotice(
+        "이 브라우저에 표시 설정을 저장하지 못했어요. 저장 공간을 확인한 뒤 다시 시도해 주세요.",
+        "critical"
+      )
+      return
+    }
+    if (hidden && selectedId === id) setSelectedId(null)
+    return { visibility: { scope: visibilityScope, id, hidden: !hidden } }
+  }
+
+  function setFurnitureHidden(id: string, hidden: boolean) {
+    if (hiddenFurniture.has(id) === hidden) return false
+    const inverse = applyVisibility(id, hidden)
+    if (!inverse) return false
+    setPast((history) => [...history.slice(-29), inverse])
+    setFuture([])
+    setNotice(
+      hidden
+        ? "이 브라우저에서 숨겼어요. 배치한 가구 목록에서 다시 표시할 수 있어요."
+        : "편집 보기에 다시 표시했어요."
+    )
+    return true
+  }
+
   function replayEdit(edit: LocalEdit) {
+    if ("visibility" in edit) {
+      const { scope, id, hidden } = edit.visibility
+      if (scope === visibilityScope) return applyVisibility(id, hidden)
+      return
+    }
     const current = projectRef.current
     if (Array.isArray(edit)) {
       // The API preserves old clients' missing lock fields. Undoing a lock must send an explicit unlock.
@@ -2313,6 +2366,8 @@ export function useStudioController() {
     deleteSelected,
     flipSelected,
     toggleSelectedLock,
+    hiddenFurniture,
+    setFurnitureHidden,
     dismissNotice,
     uploadFloorPlan: (file?: File) => void handleUpload(file),
     createProject: handleCreate,

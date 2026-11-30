@@ -159,6 +159,72 @@ describe("사진으로 가구 추가", () => {
     expect(app.openChange).toHaveBeenCalledWith(false)
   })
 
+  it("사진 추정의 현재 가로와 깊이 및 입력 출처를 교환하고 다시 바꿀 수 있다", async () => {
+    const app = setup(
+      vi.fn(async () => ({
+        widthCm: 83,
+        depthCm: 68,
+        heightCm: 100,
+        floorFound: true,
+      }))
+    )
+    choose(app.dialog())
+    drawBox(app.dialog(), [30, 100], [270, 400])
+    act(() => app.button("크기 재기")!.click())
+    await flush()
+
+    const swap = () => app.button("가로와 깊이 바꾸기")!
+    expect(swap()).toBeDefined()
+    const width = () => app.field("가로")
+    const depth = () => app.field("깊이")
+    const height = () => app.field("높이")
+    const source = (input: HTMLInputElement) =>
+      input.closest(".photo-size-fields > div")?.textContent
+    expect([width().value, depth().value, height().value]).toEqual([
+      "83",
+      "68",
+      "100",
+    ])
+    type(width(), "")
+    expect(swap().disabled).toBe(true)
+    type(width(), "80")
+    type(height(), "98")
+    expect(swap().disabled).toBe(false)
+
+    act(() => swap().click())
+    expect([width().value, depth().value, height().value]).toEqual([
+      "68",
+      "80",
+      "98",
+    ])
+    expect(source(width())).toContain("사진 추정")
+    expect(source(depth())).toContain("직접 입력")
+    expect(source(height())).toContain("직접 입력")
+
+    act(() => swap().click())
+    expect([width().value, depth().value, height().value]).toEqual([
+      "80",
+      "68",
+      "98",
+    ])
+    expect(source(width())).toContain("직접 입력")
+    expect(source(depth())).toContain("사진 추정")
+
+    act(() => swap().click())
+    act(() => app.button("다시 재기")!.click())
+    act(() => app.button("크기 재기")!.click())
+    await flush()
+    expect([width().value, depth().value, height().value]).toEqual([
+      "83",
+      "68",
+      "100",
+    ])
+
+    act(() => swap().click())
+    act(() => app.button("추가하기")!.click())
+    expect(app.added[0].size).toEqual({ width: 0.68, depth: 0.83, height: 1 })
+  })
+
   it("후면 카메라와 앨범은 각각 독립된 사진 입력을 연다", () => {
     const app = setup(vi.fn())
     const capture = app
@@ -186,7 +252,7 @@ describe("사진으로 가구 추가", () => {
     act(() => app.button("종류와 치수 입력")!.click())
     expect(app.button("추가하기")?.disabled).toBe(true)
     type(app.field("가로"), "60")
-    type(app.field("세로"), "50")
+    type(app.field("깊이"), "50")
     type(app.field("높이"), "70")
     act(() => app.button("추가하기")!.click())
     expect(app.dialog().textContent).toContain("빈 공간")
@@ -227,9 +293,10 @@ describe("사진으로 가구 추가", () => {
     expect(app.button("추가하기")).toBeUndefined()
     expect(app.added).toEqual([])
     act(() => app.button("종류와 치수 입력")!.click())
+    expect(app.button("가로와 깊이 바꾸기")).toBeUndefined()
     expect(app.field("가로").value).toBe("")
     type(app.field("가로"), "64")
-    type(app.field("세로"), "54")
+    type(app.field("깊이"), "54")
     type(app.field("높이"), "86")
     expect(app.dialog().textContent).toContain("직접 입력")
     act(() => app.button("추가하기")!.click())
@@ -273,7 +340,7 @@ describe("사진으로 가구 추가", () => {
       finish({ widthCm: 200, depthCm: 150, heightCm: 100, floorFound: true })
     )
     expect(app.field("가로").value).toBe("45")
-    expect(app.field("세로").value).toBe("")
+    expect(app.field("깊이").value).toBe("")
     expect(app.button("추가하기")?.disabled).toBe(true)
     expect(app.added).toEqual([])
   })

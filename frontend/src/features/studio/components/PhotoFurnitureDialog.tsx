@@ -52,7 +52,7 @@ import { MeterField } from "./MeterField"
 
 const sides = [
   ["width", "가로"],
-  ["depth", "세로"],
+  ["depth", "깊이"],
   ["height", "높이"],
 ] as const
 type Side = (typeof sides)[number][0]
@@ -99,6 +99,7 @@ export function PhotoFurnitureDialog({
   } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [measured, setMeasured] = useState<MeasuredSize | null>(null)
+  const [horizontalSwapped, setHorizontalSwapped] = useState(false)
   const [edits, setEdits] = useState<Partial<Record<Side, number | null>>>({})
   const [name, setName] = useState("내 가구")
   const [chosenCategory, setChosenCategory] = useState<
@@ -111,8 +112,12 @@ export function PhotoFurnitureDialog({
   const reference = measured ? null : photoSizeReference(category)
   const initialSize = measured
     ? {
-        width: Math.round(measured.widthCm),
-        depth: Math.round(measured.depthCm),
+        width: Math.round(
+          horizontalSwapped ? measured.depthCm : measured.widthCm
+        ),
+        depth: Math.round(
+          horizontalSwapped ? measured.widthCm : measured.depthCm
+        ),
         height: Math.round(measured.heightCm),
       }
     : reference
@@ -227,6 +232,7 @@ export function PhotoFurnitureDialog({
       const result = await measure(photo, box, { signal: controller.signal })
       if (controller.signal.aborted) return
       setMeasured(result)
+      setHorizontalSwapped(false)
       setEdits({})
       setStep("result")
     } catch (caught) {
@@ -240,6 +246,16 @@ export function PhotoFurnitureDialog({
     } finally {
       if (pending.current === controller) pending.current = null
     }
+  }
+
+  function swapHorizontalDimensions() {
+    setHorizontalSwapped((current) => !current)
+    setEdits(({ width, depth, ...other }) => ({
+      ...other,
+      ...(depth === undefined ? {} : { width: depth }),
+      ...(width === undefined ? {} : { depth: width }),
+    }))
+    setError(null)
   }
 
   function add() {
@@ -422,10 +438,31 @@ export function PhotoFurnitureDialog({
                     카탈로그의 ‘{reference.name}’ 치수를 참고했어요.
                   </Type>
                 )}
+                {measured && (
+                  <>
+                    <Type variant="description" as="p">
+                      사진에서는 바닥의 긴 변을 가로로 보고 짧은 변을 깊이로
+                      재요. 가구 정면을 기준으로 순서가 다르면 두 값을 바꿔
+                      주세요.
+                    </Type>
+                    <ActionButton
+                      size="small"
+                      variant="neutralWeak"
+                      disabled={
+                        dimension("width") === null ||
+                        dimension("depth") === null
+                      }
+                      onClick={swapHorizontalDimensions}
+                    >
+                      가로와 깊이 바꾸기
+                    </ActionButton>
+                  </>
+                )}
                 <div className="photo-size-fields">
                   {sides.map(([key, label]) => (
                     <div key={key}>
                       <MeterField
+                        key={key === "height" ? key : String(horizontalSwapped)}
                         label={label}
                         value={dimension(key)}
                         min={minSideCm}

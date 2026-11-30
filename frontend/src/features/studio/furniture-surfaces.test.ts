@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { readFileSync } from "node:fs"
-import { Texture } from "three"
-import type { GLTFParser } from "three/addons/loaders/GLTFLoader.js"
+import { Mesh, Texture, Vector3 } from "three"
+import { GLTFLoader, type GLTFParser } from "three/addons/loaders/GLTFLoader.js"
 import { catalog } from "./data"
 import { sharedFurnitureSurfaces } from "./furniture-surface-textures"
 import { expect, it, vi } from "vite-plus/test"
@@ -115,3 +115,41 @@ it("ships the four reusable 128px tiles referenced by the original furniture", (
     expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([128, 128])
   }
 })
+
+it.each([
+  ["sofa-cloud", "Oat linen"],
+  ["sofa-reading", "Brick bouclé"],
+  ["sofa-reading", "Waxed walnut"],
+])(
+  "lights the rounded %s %s surface continuously across its facets",
+  async (id, material) => {
+    const bytes = readFileSync(
+      new URL(`../../../public/models/${id}.glb`, import.meta.url)
+    )
+    const loader = new GLTFLoader().register(() => ({
+      name: "skip-images-for-geometry",
+      loadTexture: () => Promise.resolve(new Texture()),
+    }))
+    const model = await loader.parseAsync(Uint8Array.from(bytes).buffer, "")
+    const byPosition = new Map<string, Vector3>()
+    let largestAngle = 0
+    model.scene.traverse((mesh) => {
+      if (!(mesh instanceof Mesh) || mesh.material.name !== material) return
+      const position = mesh.geometry.getAttribute("position")
+      const normal = mesh.geometry.getAttribute("normal")
+      for (let i = 0; i < position.count; i++) {
+        const point = new Vector3().fromBufferAttribute(position, i)
+        // Only the armrests reach this high. The leg caps have intentionally sharp edges.
+        if (material === "Waxed walnut" && point.y < 0.64) continue
+        const key = point.toArray().join(",")
+        const current = new Vector3().fromBufferAttribute(normal, i)
+        const previous = byPosition.get(key)
+        if (previous)
+          largestAngle = Math.max(largestAngle, current.angleTo(previous))
+        else byPosition.set(key, current)
+      }
+    })
+    expect(byPosition.size).toBeGreaterThan(30)
+    expect((largestAngle * 180) / Math.PI).toBeLessThan(1)
+  }
+)

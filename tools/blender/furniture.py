@@ -57,7 +57,7 @@ def bevel(obj, width, segments):
     return obj
 
 
-def box(name, xyz, size, material, radius=0.008, segments=2):
+def box(name, xyz, size, material, radius=0.008, segments=2, *, smooth=False):
     points = [
         (x * size[0] / 2, y * size[1] / 2, z * size[2] / 2)
         for x, y, z in [
@@ -85,6 +85,9 @@ def box(name, xyz, size, material, radius=0.008, segments=2):
         material,
     )
     obj.location = xyz
+    if smooth:
+        for face in obj.data.polygons:
+            face.use_smooth = True
     return bevel(obj, radius, segments) if radius else obj
 
 
@@ -250,6 +253,7 @@ def sofa(item, modular):
         base,
         0.061,
         3,
+        smooth=not modular,
     )
     arm = 0.19 if modular else 0.245
     arm_height = 0.39 if modular else 0.46
@@ -261,6 +265,7 @@ def sofa(item, modular):
             fabric,
             0.079,
             3,
+            smooth=not modular,
         )
     box(
         "Back frame",
@@ -269,6 +274,7 @@ def sofa(item, modular):
         base,
         0.045,
         3,
+        smooth=not modular,
     )
     count = 2 if modular else 3
     cushion = (w - 2 * arm - 0.025) / count
@@ -281,6 +287,7 @@ def sofa(item, modular):
             fabric,
             0.068,
             3,
+            smooth=not modular,
         )
         back = box(
             "Back cushion",
@@ -289,6 +296,7 @@ def sofa(item, modular):
             fabric,
             0.085,
             3,
+            smooth=not modular,
         )
         back.rotation_euler.x = -0.13 if modular else -0.17
     if modular:
@@ -1141,11 +1149,26 @@ def lounge(item):
             walnut,
             0.029,
             4,
+            smooth=True,
         )
     box("Seat rail", (0, 0, 0.314), (0.72, 0.72, 0.107), walnut, 0.039, 3)
-    box("Lounge cushion", (0, -0.077, 0.417), (0.656, 0.672, 0.169), fabric, 0.075, 4)
+    box(
+        "Lounge cushion",
+        (0, -0.077, 0.417),
+        (0.656, 0.672, 0.169),
+        fabric,
+        0.075,
+        4,
+        smooth=True,
+    )
     back = box(
-        "Deep padded back", (0, 0.253, 0.613), (0.688, 0.199, 0.444), fabric, 0.085, 4
+        "Deep padded back",
+        (0, 0.253, 0.613),
+        (0.688, 0.199, 0.444),
+        fabric,
+        0.085,
+        4,
+        smooth=True,
     )
     back.rotation_euler.x = -0.20
 

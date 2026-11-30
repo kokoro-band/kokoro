@@ -237,10 +237,12 @@ export function SceneEditor({
     "kokoro-plan-dimensions-v1",
     true
   )
+  const [showOverviewRoomNames, setShowOverviewRoomNames] =
+    useSceneVisibilityPreference("kokoro-overview-room-names-v1", true)
   const [showInteriorRoomNames, setShowInteriorRoomNames] =
     useSceneVisibilityPreference("kokoro-interior-room-names-v1", false)
   const roomNameToggle = (
-    <label className="interior-room-names">
+    <label className="scene-room-names">
       <input
         type="checkbox"
         checked={showInteriorRoomNames}
@@ -609,6 +611,7 @@ export function SceneEditor({
             paused={renderOpen}
             cameraRef={captureCamera}
             dimensions={project.dimensions}
+            showOverviewRoomNames={showOverviewRoomNames}
             showInteriorRoomNames={showInteriorRoomNames}
             showDimensions={showDimensions}
             onCameraTools={setCameraTools}
@@ -707,6 +710,22 @@ export function SceneEditor({
             >
               <Maximize size={16} />
             </button>
+            {mode === "3d" &&
+              !walking &&
+              !focusRoom &&
+              !!roomModel?.rooms.length && (
+                <label className="scene-room-names overview-room-names">
+                  <input
+                    type="checkbox"
+                    aria-label="전체 집 방 이름 표시"
+                    checked={showOverviewRoomNames}
+                    onChange={(event) =>
+                      setShowOverviewRoomNames(event.currentTarget.checked)
+                    }
+                  />
+                  방 이름
+                </label>
+              )}
             {walking && roomNameToggle}
             {walking && (
               <WalkCameraSettings

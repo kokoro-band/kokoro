@@ -11,8 +11,21 @@ suite(
     else await page.goto("/")
     const camera = page.getByRole("combobox", { name: "3D 카메라 시점" })
     const mode = page.getByLabel("보기 방식")
-    const roomNames = page.getByRole("checkbox", { name: "방 이름 표시" })
+    const roomNames = page.getByRole("checkbox", {
+      name: "방 이름 표시",
+      exact: true,
+    })
+    const overviewNames = page.getByRole("checkbox", {
+      name: "전체 집 방 이름 표시",
+      exact: true,
+    })
     await mode.getByText("3D", { exact: true }).click()
+    await expect(overviewNames).toBeChecked()
+    await overviewNames.focus()
+    await overviewNames.press("Space")
+    await expect(overviewNames).not.toBeChecked()
+    await page.reload()
+    await expect(overviewNames).not.toBeChecked()
     await camera.selectOption("walk")
     const viewport = page.getByRole("group", { name: "걷기 영역" })
     await expect(viewport).toBeFocused()
@@ -43,6 +56,8 @@ suite(
     await viewport.press("Escape")
     await expect(camera).toHaveValue("orbit")
     await camera.selectOption("top")
+    await expect(overviewNames).not.toBeChecked()
+    await overviewNames.check()
     await expect(
       page.getByRole("button", { name: "화면에 맞추기" })
     ).toBeEnabled()

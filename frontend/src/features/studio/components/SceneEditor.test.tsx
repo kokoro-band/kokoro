@@ -15,6 +15,7 @@ vi.mock("../RoomScene", () => ({
   RoomScene: ({
     tool,
     cameraMode,
+    showOverviewRoomNames,
     showInteriorRoomNames,
     doorStates,
     highlightedDoorId,
@@ -22,6 +23,7 @@ vi.mock("../RoomScene", () => ({
   }: {
     tool: CursorTool
     cameraMode?: string
+    showOverviewRoomNames?: boolean
     showInteriorRoomNames?: boolean
     doorStates: Record<string, boolean>
     highlightedDoorId: string | null
@@ -31,6 +33,7 @@ vi.mock("../RoomScene", () => ({
       aria-label="장면 입력"
       data-tool={tool}
       data-camera={cameraMode}
+      data-overview-names={showOverviewRoomNames}
       data-room-names={showInteriorRoomNames}
       data-furniture={JSON.stringify(furniture.map((item) => item.id))}
       data-doors={JSON.stringify(doorStates)}
@@ -218,6 +221,34 @@ describe("scene tools wired to actual keyboard controls", () => {
     expect(picker()).toBeNull()
     await app.click("3D")
     expect(picker()?.value).toBe("orbit")
+  })
+  it("remembers the overview room names independently of 2D and interior names", async () => {
+    const overview = (container: HTMLElement) =>
+      container.querySelector<HTMLInputElement>(
+        'input[aria-label="전체 집 방 이름 표시"]'
+      )
+    const first = await setup()
+    expect(overview(first.container)?.checked).toBe(true)
+    act(() => overview(first.container)!.click())
+    expect(first.scene().dataset.overviewNames).toBe("false")
+    await enableWalking(first.container)
+    expect(overview(first.container)).toBeNull()
+    expect(roomNamesChoice(first.container)?.checked).toBe(false)
+    act(() => roomNamesChoice(first.container)!.click())
+    await first.click("2D")
+    expect(overview(first.container)).toBeNull()
+    await first.click("VR")
+    expect(overview(first.container)).toBeNull()
+    expect(roomNamesChoice(first.container)?.checked).toBe(true)
+    const next = await setup()
+    expect(overview(next.container)?.checked).toBe(false)
+    expect(next.scene().dataset.roomNames).toBe("true")
+    act(() => overview(next.container)!.click())
+    expect(next.scene().dataset.overviewNames).toBe("true")
+    const focused = await setup(0)
+    expect(overview(focused.container)).toBeNull()
+    await focused.click("집 전체")
+    expect(overview(focused.container)?.checked).toBe(true)
   })
   it("shares the interior room-name choice between walking and VR and remembers it on the next visit", async () => {
     const app = await setup()

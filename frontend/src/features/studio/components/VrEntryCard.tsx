@@ -10,12 +10,14 @@ export function VrEntryCard({
   room,
   focusRoom,
   minimap,
+  roomNameToggle,
   entryRef,
   onReturn,
 }: {
   room?: RoomModel
   focusRoom: RoomLabel | null
   minimap?: ReactNode
+  roomNameToggle: ReactNode
   entryRef: RefObject<HTMLDivElement | null>
   onReturn: () => void
 }) {
@@ -48,6 +50,7 @@ export function VrEntryCard({
             {minimap}
           </details>
         )}
+        {roomNameToggle}
         <details className="vr-controller-guide">
           <summary>컨트롤러 조작법</summary>
           <dl>

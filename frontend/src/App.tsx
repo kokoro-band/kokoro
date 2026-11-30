@@ -5,6 +5,7 @@ import {
 import { FurnitureShop } from "./features/studio/components/FurnitureShop"
 import { FloorManager } from "./features/studio/components/FloorManager"
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -116,6 +117,19 @@ function Studio() {
     hasRooms ? "arrange" : "structure"
   )
   const [shopVisited, setShopVisited] = useState(false)
+  const returningFromShop = useRef(false)
+  const focusArrangeAfterShop = useCallback(
+    (workspace: HTMLDivElement | null) => {
+      if (!workspace || !returningFromShop.current) return
+      returningFromShop.current = false
+      const activeControl =
+        workspace.querySelector<HTMLButtonElement>(
+          '[aria-label="보기 방식"] [role="radio"][aria-checked="true"]'
+        ) ?? workspace.querySelector<HTMLButtonElement>(".view-empty button")
+      activeControl?.focus({ preventScroll: true })
+    },
+    []
+  )
   const [roomIndex, setRoomIndex] = useState<number | null>(null)
   const [structureDirty, setStructureDirty] = useState(false)
   const [manager, setManager] = useState<ProjectManagerMode | null>(null)
@@ -270,7 +284,7 @@ function Studio() {
               />
             </div>
             {view === "arrange" && (
-              <div className="workspace-view">
+              <div className="workspace-view" ref={focusArrangeAfterShop}>
                 <ArrangeView
                   studio={studio}
                   roomIndex={roomIndex}
@@ -299,7 +313,10 @@ function Studio() {
                     studio.addFurniture(id, roomCenter(room), room)
                   }
                   onOpenStructure={() => setView("structure")}
-                  onArrange={() => setView("arrange")}
+                  onArrange={() => {
+                    returningFromShop.current = true
+                    setView("arrange")
+                  }}
                   canUndo={studio.canUndo}
                   onUndo={studio.undo}
                 />

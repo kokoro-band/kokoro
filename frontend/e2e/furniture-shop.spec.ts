@@ -38,6 +38,20 @@ suite(
     await shop.getByRole("button", { name: "실행 취소" }).click()
     const saved = await projectResponse(await write)
     expect(saved.furniture).toHaveLength(1)
+    await shop
+      .getByRole("button", { name: "배치 화면", exact: true })
+      .press("Enter")
+    await expect(
+      page.getByRole("radio", { name: "3D", exact: true })
+    ).toBeFocused()
+    await page
+      .getByRole("button", { name: "가구 상품", exact: true })
+      .press("Enter")
+    const arrange = page
+      .getByRole("navigation", { name: "작업 화면" })
+      .getByRole("button", { name: "배치", exact: true })
+    await arrange.press("Enter")
+    await expect(arrange).toBeFocused()
     await summary(page, saved, ["포엥 암체어 라이트베이지"])
     await expect(page.getByRole("main")).toContainText("₩99,900")
   }

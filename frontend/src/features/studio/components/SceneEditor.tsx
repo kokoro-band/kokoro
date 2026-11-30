@@ -62,6 +62,7 @@ import { FurnitureMirrorButtons } from "./FurnitureMirrorButtons"
 import { WalkCameraSettings } from "./WalkCameraSettings"
 import { PanOnboarding } from "./PanOnboarding"
 import { VrEntryCard } from "./VrEntryCard"
+import type { VrGuideMode } from "../vr-guide"
 import { ToolbarChoice } from "@/components/kokoro/ToolbarChoice"
 import { Type } from "@/components/kokoro/Type"
 import { roomForFurniture } from "@/features/studio/house-navigation"
@@ -241,6 +242,7 @@ export function SceneEditor({
   const selectionTools = useRef<HTMLDivElement>(null)
   const scopeRef = useRef<HTMLElement>(null)
   const xrEntryRef = useRef<HTMLDivElement>(null)
+  const [vrGuideMode, setVrGuideMode] = useState<VrGuideMode | null>(null)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [isMinimapOpen, setIsMinimapOpen] = useState(false)
   const [cameraTools, setCameraTools] = useState<ViewportCameraTools | null>(
@@ -619,6 +621,7 @@ export function SceneEditor({
             ])}
             cameraMode={mode === "3d" ? cameraMode : "orbit"}
             onWalkInstead={walkFromVr}
+            onVrGuideMode={setVrGuideMode}
             onWalkUnavailable={walkUnavailable}
             walkLens={walkLens}
             onWalkFovChange={changeWalkFov}
@@ -822,6 +825,7 @@ export function SceneEditor({
             focusRoom={focusRoom}
             minimap={minimap}
             entryRef={xrEntryRef}
+            guideMode={vrGuideMode}
             onReturn={() => {
               onModeChange("3d")
               scopeRef.current?.focus()

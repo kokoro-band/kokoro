@@ -269,6 +269,12 @@ suite(
     expect(
       project.room!.openings.filter((opening) => opening.type === "window")
     ).toHaveLength(4)
+    expect(
+      project
+        .room!.rooms.filter((r) => r.floorFinish === "stone")
+        .map((r) => r.name)
+        .sort()
+    ).toEqual(["공용욕실", "부부욕실", "현관"])
     await page.reload()
     expect((await read(request, initial.id)).room).toEqual(project.room)
   }

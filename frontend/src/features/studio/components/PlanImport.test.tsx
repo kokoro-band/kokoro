@@ -356,6 +356,12 @@ describe("PlanImport file recovery with real SEED and analysis", () => {
       ])
     )
     const model = buildRoomModel(draft)
+    const tiled = (room: typeof model) =>
+      room.rooms
+        .filter((r) => r.floorFinish === "stone")
+        .map((r) => r.name)
+        .sort()
+    expect(tiled(model)).toEqual(["공용욕실", "부부욕실", "현관"])
     const kitchen = draft.rooms.find((r) => r.name === "주방/식당")!
     const lounge = draft.rooms.find((r) => r.name === "거실")!
     expect(kitchen.z + kitchen.depth).toBeCloseTo(lounge.z)
@@ -380,6 +386,7 @@ describe("PlanImport file recovery with real SEED and analysis", () => {
     ui.click("상하 반전")
     ui.click("이 배치로 시작")
     const other = buildRoomModel(ui.imported.mock.lastCall![0])
+    expect(tiled(other)).toEqual(tiled(model))
     const reflect = ([x, z]: number[]) => [
       Number((model.bounds.width - x).toFixed(2)),
       Number((model.bounds.depth - z).toFixed(2)),

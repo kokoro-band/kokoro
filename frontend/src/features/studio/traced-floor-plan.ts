@@ -18,6 +18,7 @@ import type { Opening } from "./types"
 type Space = {
   name: string
   box: [left: number, top: number, right: number, bottom: number]
+  floorFinish?: RoomRect["floorFinish"]
   openSides?: RoomSide[]
   openings?: [
     side: RoomSide,
@@ -65,17 +66,20 @@ export const galmae74Trace: TracedFloorPlan = {
     },
     {
       name: "공용욕실",
+      floorFinish: "stone",
       box: [103, 265, 198, 383],
       openings: [["east", 358, 36, "door"]],
     },
     {
       name: "부부욕실",
+      floorFinish: "stone",
       box: [605, 217, 694, 332],
       openings: [["south", 636, 40, "door"]],
     },
     { name: "드레스룸", box: [694, 165, 783, 332], openSides: ["south"] },
     {
       name: "현관",
+      floorFinish: "stone",
       box: [198, 218, 306, 317],
       openSides: ["south"],
       openings: [["north", 247, 46, "door"]],
@@ -104,15 +108,18 @@ export function traceFloorPlan(
   const top = Math.min(...trace.spaces.map((s) => s.box[1]))
   const x = (pixel: number) => snapToGrid((pixel - left) * scale)
   const z = (pixel: number) => snapToGrid((pixel - top) * scale)
-  const rooms: RoomRect[] = trace.spaces.map(({ box, name, openSides }, i) => ({
-    id: `room-${i + 1}`,
-    name,
-    x: x(box[0]),
-    z: z(box[1]),
-    width: round(x(box[2]) - x(box[0])),
-    depth: round(z(box[3]) - z(box[1])),
-    ...(openSides && { openSides }),
-  }))
+  const rooms: RoomRect[] = trace.spaces.map(
+    ({ box, name, floorFinish, openSides }, i) => ({
+      id: `room-${i + 1}`,
+      name,
+      x: x(box[0]),
+      z: z(box[1]),
+      width: round(x(box[2]) - x(box[0])),
+      depth: round(z(box[3]) - z(box[1])),
+      ...(floorFinish && { floorFinish }),
+      ...(openSides && { openSides }),
+    })
+  )
   const draft: RoomDraft = {
     rooms,
     wallHeight: 2.4,

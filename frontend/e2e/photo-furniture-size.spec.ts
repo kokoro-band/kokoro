@@ -80,3 +80,33 @@ suite(
     await reloadProject(page, restored)
   }
 )
+
+suite(
+  "the photo dialog remains accessible from the room furniture sheet @narrow",
+  async ({ page, projectIds }, info) => {
+    const mobile = info.project.name === "narrow"
+    await createRoom(page, (id) => projectIds.push(id))
+    if (mobile)
+      await page.getByRole("button", { name: "방과 가구", exact: true }).click()
+    await page
+      .getByRole("button", { name: "거실 비어 있어요", exact: true })
+      .click()
+    if (mobile)
+      await page.getByRole("button", { name: "가구 놓기", exact: true }).click()
+    const opener = page.getByRole("button", {
+      name: "사진으로 추가",
+      exact: true,
+    })
+    await opener.click()
+    const dialog = page.getByRole("dialog", { name: "사진으로 가구 추가" })
+    const picker = dialog.getByRole("button", {
+      name: "사진 고르기",
+      exact: true,
+    })
+    await picker.focus()
+    await expect(picker).toBeFocused()
+    await dialog.getByRole("button", { name: "닫기", exact: true }).click()
+    await expect(dialog).toBeHidden()
+    await expect(opener).toBeVisible()
+  }
+)

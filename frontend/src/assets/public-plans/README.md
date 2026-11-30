@@ -1,16 +1,23 @@
 # 공개 평면도 출처
 
-한국토지주택공사가 공공데이터포털에 공개한 주택 평면도 중 부산 두 단지의 자료를 사용합니다. 포털의 이용허락범위는 제한 없음입니다. 원본은 2021년 9월 15일자 PART-2 압축 파일에 있습니다. [공공데이터포털 원본](https://www.data.go.kr/data/15037046/fileData.do)
+한국토지주택공사가 공공데이터포털에 공개한 주택 평면도 중 고양과 구리와 인천 및 부산에 있는 다섯 단지의 자료를 사용합니다. 포털의 이용허락범위는 제한 없음입니다. 원본은 2021년 9월 15일자 PART-2 압축 파일에 있습니다. [공공데이터포털 원본](https://www.data.go.kr/data/15037046/fileData.do)
 
-| 코코로 파일     | 원본 폴더                             | 원본 파일          |
-| --------------- | ------------------------------------- | ------------------ |
-| gijang-55a.webp | 부산울산본부_부산기장(뉴스테이)_A-2BL | 평면_55A-1210.json |
-| gijang-59a.webp | 부산울산본부_부산기장(뉴스테이)_A-2BL | 평면_59A-1210.json |
-| mandeok-39.webp | 부산울산본부_부산만덕5(06,주환)_02BL  | 39.json            |
-| mandeok-51.webp | 부산울산본부_부산만덕5(06,주환)_02BL  | 51.json            |
+| 코코로 파일       | 원본 폴더                             | 원본 파일              |
+| ----------------- | ------------------------------------- | ---------------------- |
+| jichuk-46a.webp   | 인천본부_고양지축_A-1BL               | 46A평면도.json         |
+| jichuk-55a.webp   | 인천본부_고양지축_A-1BL               | 55A평면도.json         |
+| galmae-74a.webp   | 서울본부_구리갈매_S1                  | 평면도74A-0530.json    |
+| gajeong8-49a.webp | 인천본부_인천가정8BL(공임리츠)        | 평면도(49,기준층).json |
+| gijang-55a.webp   | 부산울산본부_부산기장(뉴스테이)_A-2BL | 평면_55A-1210.json     |
+| gijang-59a.webp   | 부산울산본부_부산기장(뉴스테이)_A-2BL | 평면_59A-1210.json     |
+| mandeok-39.webp   | 부산울산본부_부산만덕5(06,주환)_02BL  | 39.json                |
+| mandeok-51.webp   | 부산울산본부_부산만덕5(06,주환)_02BL  | 51.json                |
 
-원본 안의 이미지를 WebP로 변환했습니다. 만덕 도면은 치수선 바깥의 흰 여백을 줄이고 긴 변을 1,200픽셀로 조정했습니다. 미리보기에 표시하는 단지 주소와 전용면적은 LH 청약플러스 공급 공고에서 확인했습니다.
+원본 안의 이미지를 WebP로 변환했습니다. 고양과 구리와 인천 및 만덕 도면은 치수선 바깥의 여백을 줄이고 긴 변을 1,200픽셀 이내로 조정했습니다. 미리보기에 표시하는 단지 주소와 전용면적은 LH 청약플러스 공급 공고에서 확인했습니다.
 
+- 고양지축 A-1블록은 오부자로 99에 있습니다. 46A형의 전용면적은 46.98㎡이고 55A형은 55.76㎡입니다. 두 도면을 공고의 주택형별 평면도와 대조했습니다. [고양지축 공급 공고](https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?aisTpCd=42&ccrCnntSysDsCd=03&mi=1026&panId=2015122300013839&uppAisTpCd=39)
+- 구리갈매 S1블록은 갈매중앙로 25의 갈매6단지입니다. 공고에 첨부된 단지 팸플릿의 74A형 평면도에서 전용면적 74.9500㎡와 방 배치를 확인했습니다. [구리갈매 공급 공고](https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?aisTpCd=08&ccrCnntSysDsCd=02&mi=1026&panId=0000060714&uppAisTpCd=06) [구리갈매 단지 팸플릿](https://apply.lh.or.kr/lhapply/lhFile.do?fileid=58540033)
+- 인천가정 8블록은 루원시티루에블리입니다. 모집공고문 2쪽과 3쪽에서 봉오재1로 49와 49A형 전용면적 49.9900㎡를 확인했습니다. 기준층 도면은 단지 팸플릿 24쪽의 4층 이상 평면과 같습니다. 2026년 행정구역 개편을 반영해 서해구로 표시합니다. 공고 당시 명칭인 서구로도 검색할 수 있습니다. [인천가정 공급 공고](https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?aisTpCd=08&ccrCnntSysDsCd=02&mi=1026&panId=0000060604&uppAisTpCd=06) [인천가정 모집공고문](https://apply.lh.or.kr/lhapply/lhFile.do?fileid=56538029) [서해구청 단지 주소](https://seohae.go.kr/open_content/dreame/hideout/care.jsp)
 - [부산기장 A-2블록 공급 공고](https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?aisTpCd=39&ccrCnntSysDsCd=02&mi=1027&panId=0000059284&srchUppAisTpCd=39&uppAisTpCd=39)
 - [부산만덕5 2블록 공급 공고](https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?aisTpCd=08&ccrCnntSysDsCd=02&mi=1027&panId=0000061163&srchUppAisTpCd=06&uppAisTpCd=06)
 

@@ -494,7 +494,7 @@ export function PlanImport({
             </ContentDialog.Title>
             <ContentDialog.Description>
               {finderOpen
-                ? "LH가 공개한 부산 단지의 평면도를 골라 방 배치 초안을 만들어요."
+                ? "단지명이나 주소로 LH 평면도를 찾아 방 배치 초안을 만들어요."
                 : "도면을 읽어 방 배치 초안을 만들어요. 초안은 구조에서 바로 고칠 수 있어요."}
             </ContentDialog.Description>
             <ContentDialog.CloseButton aria-label="닫기">

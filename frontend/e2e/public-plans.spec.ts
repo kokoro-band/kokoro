@@ -11,15 +11,20 @@ import { apiURL } from "../playwright.config"
 const importDialog = (page: Page) =>
   page.getByRole("dialog", { name: "도면 이미지로 시작" })
 
-async function selectPlan(page: Page) {
+async function selectPlan(
+  page: Page,
+  query = "만덕동 818 51",
+  name = "부산만덕5 e편한세상 금정산 51형",
+  area?: string
+) {
   await page.getByRole("button", { name: "새로 시작", exact: true }).click()
   await page.getByRole("menuitem", { name: /^공개 도면 찾기/ }).click()
   const finder = page.getByRole("dialog", { name: "공개 도면 찾기" })
   await expect(finder.getByRole("searchbox")).toBeFocused()
-  await finder.getByRole("searchbox").fill("만덕동 818 51")
-  await finder
-    .getByRole("button", { name: "부산만덕5 e편한세상 금정산 51형" })
-    .click()
+  await finder.getByRole("searchbox").fill(query)
+  if (area)
+    await finder.getByRole("combobox", { name: "전용면적" }).selectOption(area)
+  await finder.getByRole("button", { name, exact: true }).click()
   const dialog = importDialog(page)
   await expect(
     dialog.getByRole("button", { name: "이 배치로 시작" })
@@ -201,5 +206,55 @@ suite(
     )
     await page.reload()
     expect((await read(request, initial.id)).room).toEqual(mirrored)
+  }
+)
+
+suite(
+  "finds and applies verified capital-area plans while preserving the original until save @narrow",
+  async ({ page, request, projectIds }, info) => {
+    const initial = await prepare(
+      page,
+      info.project.name === "narrow",
+      projectIds
+    )
+    const plans = [
+      ["오부자로99", "고양지축 A-1블록 신혼희망타운 46A형", "small", "46.98"],
+      [
+        "고양 지축 55a",
+        "고양지축 A-1블록 신혼희망타운 55A형",
+        "medium",
+        "55.76",
+      ],
+      [
+        "인천시서구 봉오재1로49",
+        "인천가정 루원시티루에블리 49A형 (4층 이상)",
+        "small",
+        "49.99",
+      ],
+    ]
+    for (const [query, name, area, meters] of plans) {
+      const dialog = await selectPlan(page, query, name, area)
+      await expect(dialog).toContainText(`전용 ${meters}㎡`)
+      await expect(dialog).toContainText(/방 [2-9]\d*개를 찾았어요/)
+      await dialog.getByRole("button", { name: "닫기" }).click()
+      await expect(
+        page.getByRole("textbox", { name: "이름", exact: true })
+      ).toHaveValue("내 미저장 거실")
+    }
+    const galmae = await selectPlan(
+      page,
+      "구리 갈매 6단지",
+      "구리갈매 6단지 74A형",
+      "large"
+    )
+    await expect(galmae).toContainText("전용 74.95㎡")
+    await galmae.getByRole("button", { name: "이 배치로 시작" }).click()
+    expectPersistedProject(await read(request, initial.id), initial)
+    const saved = savedResponse(page, "/projects/" + initial.id + "/room")
+    await page.getByRole("button", { name: "구조 저장", exact: true }).click()
+    const project = await projectResponse(await saved)
+    expect(project.room!.rooms.length).toBeGreaterThan(1)
+    await page.reload()
+    expect((await read(request, initial.id)).room).toEqual(project.room)
   }
 )

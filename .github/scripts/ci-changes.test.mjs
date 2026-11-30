@@ -286,3 +286,13 @@ test("moving a frontend file into documentation still requires frontend checks",
     rmSync(directory, { recursive: true, force: true })
   }
 })
+
+test("desktop and narrow browser checks each produce a result and independent failure evidence", () => {
+  const workflow = readFileSync(new URL("../workflows/ci.yml", import.meta.url), "utf8")
+  const browserJob = workflow.split("\n  e2e:\n")[1].split("\n  ollama-e2e:\n")[0]
+  assert.match(browserJob, /project: \[desktop, narrow\]/)
+  assert.match(browserJob, /fail-fast: false/)
+  assert.ok(browserJob.includes("vp run test:e2e --project=\$\{\{ matrix.project \}\}"))
+  assert.ok(browserJob.includes("e2e-failure-\$\{\{ matrix.project \}\}-"))
+  assert.ok(workflow.includes("E2E_RESULT: \$\{\{ needs.e2e.result \}\}"))
+})

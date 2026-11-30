@@ -1,3 +1,4 @@
+import { floorEntries } from "../floors"
 import { FinishEstimate } from "./RoomFinishes"
 import { IconReceiptLine } from "@karrotmarket/react-monochrome-icon"
 import { ActionButton, Icon } from "@seed-design/react"
@@ -52,9 +53,29 @@ export function SummaryView({
     })
     .filter((group) => group.items.length > 0)
 
+  const floors =
+    (project.floors?.length ?? 0) > 1 ? floorEntries(project) : null
+  const houseTotal = floors && (
+    <dl
+      className="summary-group summary-group-header"
+      aria-label="집 전체 가구 견적"
+    >
+      <Type variant="label" as="dt">
+        집 전체 가구{" "}
+        {floors.reduce((sum, floor) => sum + floor.furniture.length, 0)}개
+      </Type>
+      <Type variant="heading" as="dd" numeric>
+        {formatPrice(
+          floors.reduce((sum, floor) => sum + projectTotal(floor), 0)
+        )}
+      </Type>
+    </dl>
+  )
+
   if (project.furniture.length === 0) {
     return (
       <div className="summary">
+        {houseTotal}
         {project.room && rooms.length > 0 && (
           <FinishEstimate model={project.room} />
         )}
@@ -89,7 +110,7 @@ export function SummaryView({
         </div>
         <dl className="summary-total">
           <Type variant="caption" as="dt">
-            예상 가구 비용
+            {floors ? "현재 층 예상 가구 비용" : "예상 가구 비용"}
           </Type>
           <Type variant="title" as="dd" numeric>
             {formatPrice(projectTotal(project))}
@@ -100,6 +121,7 @@ export function SummaryView({
           </Type>
         </dl>
       </header>
+      {houseTotal}
 
       {project.room && rooms.length > 0 && (
         <FinishEstimate model={project.room} />

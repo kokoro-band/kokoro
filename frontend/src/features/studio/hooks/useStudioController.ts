@@ -1,3 +1,4 @@
+import { transferFurniture, type FloorFurnitureMove } from "../floor-furniture"
 import {
   activeFloorId,
   canonicalProject,
@@ -231,7 +232,8 @@ export function useStudioController() {
     "chat" | "save" | "upload" | "create" | null
   >(null)
   const [uploadAttempt, setUploadAttempt] = useState<UploadAttempt | null>(null)
-  type Edit = Furniture[] | { room: RoomModel }
+  type LocalEdit = Furniture[] | { room: RoomModel }
+  type Edit = LocalEdit | FloorFurnitureMove
   const [past, setPast] = useState<Edit[]>([])
   const [future, setFuture] = useState<Edit[]>([])
   const [dirty, setDirty] = useState(false)
@@ -817,6 +819,49 @@ export function useStudioController() {
     return placed
   }
 
+  async function moveAcrossFloors(
+    id: string,
+    target: Parameters<typeof transferFurniture>[2],
+    history: "move" | "undo" | "redo"
+  ) {
+    let inverse: FloorFurnitureMove
+    return changeFloor(
+      (current) => {
+        const move = transferFurniture(current, id, target)
+        inverse = move.inverse
+        return move.project
+      },
+      true,
+      () => {
+        setSelectedId(id)
+        if (history === "undo") {
+          setPast((entries) => entries.slice(0, -1))
+          setFuture((entries) => [inverse, ...entries])
+        } else {
+          setPast((entries) => [...entries.slice(-29), inverse])
+          setFuture((entries) => (history === "redo" ? entries.slice(1) : []))
+        }
+      }
+    )
+  }
+
+  async function moveSelectedToFloor(floorId: string, roomIndex: number) {
+    if (!selectedId) return false
+    const moved = await moveAcrossFloors(
+      selectedId,
+      { floorId, roomIndex },
+      "move"
+    )
+    if (moved) {
+      const current = projectRef.current
+      const room = current.room?.rooms[roomIndex]
+      const floor = floorList(current).find((entry) => entry.id === floorId)
+      if (floor && room)
+        setNotice(`${floor.name} ${room.name}에 가구를 옮겼어요.`)
+    }
+    return moved
+  }
+
   function arraySelected(options: FurnitureArray): string | null {
     if (
       isConfirmationPending(commandReviewRef.current) ||
@@ -945,7 +990,7 @@ export function useStudioController() {
     return true
   }
 
-  function replayEdit(edit: Edit) {
+  function replayEdit(edit: LocalEdit) {
     const current = projectRef.current
     if (Array.isArray(edit)) {
       // The API preserves old clients' missing lock fields. Undoing a lock must send an explicit unlock.
@@ -968,12 +1013,17 @@ export function useStudioController() {
 
   function undo() {
     if (
+      floorLock.current ||
       isConfirmationPending(commandReviewRef.current) ||
       conflictRef.current?.status === "applying"
     )
       return
     const previous = past.at(-1)
     if (!previous) return
+    if ("slot" in previous) {
+      void moveAcrossFloors(previous.id, previous.slot, "undo")
+      return
+    }
     const inverse = replayEdit(previous)
     if (!inverse) return
     setFuture((history) => [inverse, ...history])
@@ -982,12 +1032,17 @@ export function useStudioController() {
 
   function redo() {
     if (
+      floorLock.current ||
       isConfirmationPending(commandReviewRef.current) ||
       conflictRef.current?.status === "applying"
     )
       return
     const next = future[0]
     if (!next) return
+    if ("slot" in next) {
+      void moveAcrossFloors(next.id, next.slot, "redo")
+      return
+    }
     const inverse = replayEdit(next)
     if (!inverse) return
     setPast((history) => [...history, inverse])
@@ -1063,7 +1118,8 @@ export function useStudioController() {
 
   async function changeFloor(
     change: (project: Project) => Project,
-    persist: boolean
+    persist: boolean,
+    onSaved?: () => void
   ) {
     if (
       floorLock.current ||
@@ -1111,9 +1167,12 @@ export function useStudioController() {
       const changed =
         activeFloorId(selected) !== activeFloorId(projectRef.current)
       setDraft(selected)
-      setSelectedId(null)
-      setPast([])
-      setFuture([])
+      if (onSaved) onSaved()
+      else {
+        setSelectedId(null)
+        setPast([])
+        setFuture([])
+      }
       setCommandReview(null)
       if (changed) setEditorEpoch((epoch) => epoch + 1)
       syncSaveState()
@@ -2184,6 +2243,7 @@ export function useStudioController() {
       void handleChat(text, focus),
     updateSelected,
     moveSelectedToRoom,
+    moveSelectedToFloor,
     deleteSelected,
     toggleSelectedLock,
     dismissNotice,

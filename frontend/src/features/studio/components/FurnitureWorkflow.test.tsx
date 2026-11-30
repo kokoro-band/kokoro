@@ -789,6 +789,66 @@ describe("moving furniture between rooms", () => {
     expect(ui.controller.current!.canUndo).toBe(false)
   })
 
+  it("moves one original chair between floors and undoes and redoes both sides together", async () => {
+    const { room } = twoRooms()
+    const source = {
+      ...chair,
+      rotation: 90,
+      color: "#aabbcc",
+      variantId: "test-walnut",
+    }
+    const ui = await setup({
+      room,
+      furniture: [source],
+      floors: [
+        { id: "ground", name: "1층", height: 2.4, elevation: 0 },
+        {
+          id: "up",
+          name: "2층",
+          height: 2.4,
+          elevation: 2.4,
+          room,
+          furniture: [],
+        },
+      ],
+    })
+    await act(async () => ui.controller.current!.selectFurniture(source.id))
+    const estimate = () =>
+      ui.container.querySelector('[aria-label="집 전체 가구 견적"]')
+        ?.textContent
+    const cost = estimate()
+    expect(cost).toContain("1개")
+    expect(cost).toContain(
+      new Intl.NumberFormat("ko-KR").format(
+        catalog.find((entry) => entry.id === source.catalogId)!.price
+      )
+    )
+    await ui.click("다른 방으로 옮기기")
+    await ui.click("2층 침실")
+    expect(estimate()).toBe(cost)
+    const upper = ui.saved().floors![1].furniture!
+    expect(ui.saved().furniture).toEqual([])
+    expect(upper).toHaveLength(1)
+    expect(upper[0]).toMatchObject({
+      id: source.id,
+      color: source.color,
+      rotation: 90,
+      variantId: source.variantId,
+    })
+    expect(ui.controller.current!.selected?.id).toBe(source.id)
+    expect(ui.controller.current!.activeFloorId).toBe("up")
+    await act(async () => {
+      ui.controller.current!.undo()
+    })
+    expect(ui.saved().furniture).toEqual([source])
+    expect(ui.saved().floors![1].furniture).toEqual([])
+    await act(async () => {
+      ui.controller.current!.redo()
+    })
+    expect(ui.saved().furniture).toEqual([])
+    expect(ui.saved().floors![1].furniture).toEqual(upper)
+  })
+
   it("moves the selected furniture into another room keeping its identity", async () => {
     const ui = await setup({ ...twoRooms(), furniture: [chair] })
     await act(async () => ui.controller.current!.selectFurniture(chair.id))

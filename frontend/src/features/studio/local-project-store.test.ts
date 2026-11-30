@@ -29,7 +29,15 @@ const a = {
     })),
   },
   floors: [
-    { id: "floor-a", label: "2층", room: sampleProject.room, furniture: [] },
+    { id: "floor-a", name: "1층", height: 2.4, elevation: 0 },
+    {
+      id: "floor-b",
+      name: "2층",
+      height: 2.4,
+      elevation: 2.4,
+      room: sampleProject.room,
+      furniture: [],
+    },
   ],
 }
 const b = { ...structuredClone(a), id: "house-b", name: "거실 사본" }

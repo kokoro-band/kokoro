@@ -149,6 +149,74 @@ it.each([
   expect(textile.max.y).toBeGreaterThan(0.4)
 })
 
+it.each([
+  ["sofa-cloud", true],
+  ["sofa-moss", true],
+  ["sofa-reading", true],
+  ["chair-shell", true],
+  ["chair-sand", true],
+  ["ikea-19240788", true],
+  ["chair-bench", false],
+  ["chair-stool", false],
+] as const)(
+  "keeps the loading and finished seat facing the same side for %s",
+  async (id, hasBack) => {
+    const product = catalog.find((item) => item.id === id)!
+    const data = readFileSync(
+      new URL(`../../../public/models/${id}.glb`, import.meta.url)
+    )
+    const { scene } = await geometryLoader().parseAsync(
+      data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength),
+      ""
+    )
+    const displayed = [scene, fallback(product)]
+    for (const model of displayed) {
+      model.updateMatrixWorld(true)
+      // The front of a catalog seat faces +Z. A ray just above its cushion should
+      // first meet the backrest beyond the centre, or pass through a backless seat.
+      const ray = new THREE.Raycaster(
+        new THREE.Vector3(0, 0.65, 2),
+        new THREE.Vector3(0, 0, -1)
+      )
+      const [hit] = ray.intersectObject(model, true)
+      if (hasBack) {
+        expect(hit).toBeDefined()
+        expect(hit.point.z).toBeLessThan(0)
+      } else {
+        expect(hit).toBeUndefined()
+        const size = new THREE.Box3()
+          .setFromObject(model)
+          .getSize(new THREE.Vector3())
+        expect(size.x).toBeCloseTo(product.width, 2)
+        expect(size.z).toBeCloseTo(product.depth, 2)
+        expect(size.y).toBeCloseTo(modelHeights[id], 2)
+      }
+    }
+  }
+)
+
+it("keeps photo furniture as one box at its measured size", () => {
+  const size = { width: 0.67, depth: 0.58, height: 0.9 }
+  const custom = makeFallbackModel({
+    id: "my-chair",
+    catalogId: "custom-box",
+    name: "내 의자",
+    category: "의자",
+    x: 0,
+    z: 0,
+    rotation: 0,
+    color: "#aa8866",
+    size,
+  })
+  expect(custom.children).toHaveLength(1)
+  const dimensions = new THREE.Box3()
+    .setFromObject(custom)
+    .getSize(new THREE.Vector3())
+  expect(dimensions.x).toBeCloseTo(size.width)
+  expect(dimensions.y).toBeCloseTo(size.height)
+  expect(dimensions.z).toBeCloseTo(size.depth)
+})
+
 it("shows the olive canopy from above instead of mostly exposed pot and branches", async () => {
   const bytes = readFileSync(
     new URL("../../../public/models/plant-olive.glb", import.meta.url)

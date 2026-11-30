@@ -5,6 +5,7 @@ import { TextField, TextFieldInput } from "seed-design/ui/text-field"
 import { maxProjectNameLength, projectNameError } from "../input-limits"
 import { projectKeys } from "../project-queries"
 import { listProjects } from "../project-api"
+import { listLocalProjects } from "../local-project-store"
 import type { Project } from "../types"
 import "./project-manager.css"
 
@@ -22,6 +23,8 @@ export function ProjectManagerDialog({
   conflict,
   onOpen,
   onRename,
+  onCreate,
+  onDelete,
   onCopy,
   onClose,
 }: {
@@ -30,6 +33,8 @@ export function ProjectManagerDialog({
   conflict: boolean
   onOpen: (id: string) => Promise<boolean>
   onRename: (name: string) => Promise<boolean>
+  onCreate?: () => void
+  onDelete?: (id: string) => Promise<boolean>
   onCopy: (name: string) => Promise<boolean>
   onClose: () => void
 }) {
@@ -37,11 +42,12 @@ export function ProjectManagerDialog({
     mode === "rename" ? (project?.name ?? "") : ""
   )
   const [busy, setBusy] = useState(false)
+  const [deleting, setDeleting] = useState<Project | null>(null)
   const [failure, setFailure] = useState("")
   const submitting = useRef(false)
   const projects = useQuery({
     queryKey: projectKeys.list,
-    queryFn: listProjects,
+    queryFn: onDelete ? listLocalProjects : listProjects,
     enabled: mode === "list",
     staleTime: 0,
     retry: false,
@@ -71,7 +77,12 @@ export function ProjectManagerDialog({
     <ContentDialog.Root
       open
       onOpenChange={(open) => {
-        if (!open && !submitting.current) onClose()
+        if (!open && !submitting.current) {
+          if (deleting) {
+            setDeleting(null)
+            setFailure("")
+          } else onClose()
+        }
       }}
     >
       <ContentDialog.Backdrop />
@@ -87,17 +98,23 @@ export function ProjectManagerDialog({
             }}
           >
             <ContentDialog.Header>
-              <ContentDialog.Title>{titles[mode]}</ContentDialog.Title>
+              <ContentDialog.Title>
+                {deleting ? "프로젝트 삭제" : titles[mode]}
+              </ContentDialog.Title>
               <ContentDialog.Description>
-                {mode === "list"
-                  ? "최근 수정한 프로젝트부터 표시해요."
-                  : mode === "rename"
-                    ? `현재 이름은 ‘${project?.name}’이에요.`
-                    : "원래 방과 가구를 복사해 새 배치안에서 작업을 이어가요."}
+                {deleting
+                  ? `‘${deleting.name}’의 도면과 가구 배치를 이 기기에서 삭제할까요?`
+                  : mode === "list"
+                    ? onDelete
+                      ? "이 기기에 저장한 집을 최근 수정한 순서로 표시해요."
+                      : "최근 수정한 프로젝트부터 표시해요."
+                    : mode === "rename"
+                      ? `현재 이름은 ‘${project?.name}’이에요.`
+                      : "원래 방과 가구를 복사해 새 배치안에서 작업을 이어가요."}
               </ContentDialog.Description>
             </ContentDialog.Header>
             <ContentDialog.Body>
-              {mode === "list" ? (
+              {deleting ? null : mode === "list" ? (
                 <div className="managed-projects">
                   {projects.isPending && (
                     <p role="status">목록을 불러오고 있어요.</p>
@@ -120,23 +137,40 @@ export function ProjectManagerDialog({
                   )}
                   {projects.isSuccess &&
                     projects.data.map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        className="managed-project"
-                        aria-label={item.name + " 열기"}
-                        disabled={busy || item.id === project?.id}
-                        onClick={() => void submit(() => onOpen(item.id))}
-                      >
-                        <span>
-                          <strong>{item.name}</strong>
-                          <small>
-                            {modifiedDate.format(new Date(item.updatedAt))} 수정
-                            · 가구 {item.furniture.length}개
-                          </small>
-                        </span>
-                        {item.id === project?.id && <span>열려 있음</span>}
-                      </button>
+                      <div className="managed-project-row" key={item.id}>
+                        <button
+                          type="button"
+                          className="managed-project"
+                          aria-label={item.name + " 열기"}
+                          disabled={busy || item.id === project?.id}
+                          onClick={() => void submit(() => onOpen(item.id))}
+                        >
+                          <span>
+                            <strong>{item.name}</strong>
+                            <small>
+                              {modifiedDate.format(new Date(item.updatedAt))}{" "}
+                              수정 · 가구 {item.furniture.length}개
+                            </small>
+                          </span>
+                          {item.id === project?.id && <span>열려 있음</span>}
+                        </button>
+                        {onDelete && (
+                          <ActionButton
+                            type="button"
+                            size="small"
+                            variant="ghost"
+                            color="fg.critical"
+                            aria-label={item.name + " 삭제"}
+                            disabled={busy}
+                            onClick={() => {
+                              setFailure("")
+                              setDeleting(item)
+                            }}
+                          >
+                            삭제
+                          </ActionButton>
+                        )}
+                      </div>
                     ))}
                 </div>
               ) : (
@@ -192,20 +226,53 @@ export function ProjectManagerDialog({
                   size="medium"
                   variant="neutralWeak"
                   disabled={busy}
-                  onClick={onClose}
+                  onClick={() => {
+                    if (deleting) {
+                      setDeleting(null)
+                      setFailure("")
+                    } else onClose()
+                  }}
                 >
-                  {mode === "list" ? "닫기" : "취소"}
+                  {mode === "list" && !deleting ? "닫기" : "취소"}
                 </ActionButton>
-                {mode !== "list" && (
+                {deleting && onDelete ? (
                   <ActionButton
-                    type="submit"
-                    variant="brandSolid"
+                    type="button"
                     size="medium"
+                    variant="criticalSolid"
                     loading={busy}
-                    disabled={busy || Boolean(invalid) || conflict}
+                    onClick={() =>
+                      void submit(async () => {
+                        if (!(await onDelete(deleting.id))) return false
+                        setDeleting(null)
+                        return true
+                      }, false)
+                    }
                   >
-                    {mode === "rename" ? "변경 저장" : "사본 만들기"}
+                    삭제 확인
                   </ActionButton>
+                ) : mode === "list" && onCreate ? (
+                  <ActionButton
+                    type="button"
+                    size="medium"
+                    variant="brandSolid"
+                    disabled={busy}
+                    onClick={onCreate}
+                  >
+                    새 프로젝트
+                  </ActionButton>
+                ) : (
+                  mode !== "list" && (
+                    <ActionButton
+                      type="submit"
+                      variant="brandSolid"
+                      size="medium"
+                      loading={busy}
+                      disabled={busy || Boolean(invalid) || conflict}
+                    >
+                      {mode === "rename" ? "변경 저장" : "사본 만들기"}
+                    </ActionButton>
+                  )
                 )}
               </ResponsivePair>
             </ContentDialog.Footer>

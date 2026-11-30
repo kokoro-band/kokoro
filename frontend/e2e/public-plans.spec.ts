@@ -235,7 +235,11 @@ suite(
     for (const [query, name, area, meters] of plans) {
       const dialog = await selectPlan(page, query, name, area)
       await expect(dialog).toContainText(`전용 ${meters}㎡`)
-      await expect(dialog).toContainText(/방 [2-9]\d*개를 찾았어요/)
+      await expect(dialog).toContainText(
+        name.includes("고양지축")
+          ? /원본과 대조한 공간 (9|11)곳/
+          : /방 [2-9]\d*개를 찾았어요/
+      )
       await dialog.getByRole("button", { name: "닫기" }).click()
       await expect(
         page.getByRole("textbox", { name: "이름", exact: true })
@@ -365,3 +369,53 @@ suite(
     expectPersistedProject(await read(request, source.id), source)
   }
 )
+
+for (const [type, roomCount, tiles, doors, windows] of [
+  ["46A", 9, ["욕실", "현관"], 4, 2],
+  ["55A", 11, ["공용욕실", "부부욕실", "현관"], 6, 5],
+] as const) {
+  suite(
+    `@narrow saves the Jichuk ${type} interior and reopens it in 3D`,
+    async ({ page, request, projectIds }, info) => {
+      const initial = await prepare(
+        page,
+        info.project.name === "narrow",
+        projectIds
+      )
+      const dialog = await selectPlan(
+        page,
+        `오부자로 99 ${type}`,
+        `고양지축 A-1블록 신혼희망타운 ${type}형`
+      )
+      await expect(dialog).toContainText(`원본과 대조한 공간 ${roomCount}곳`)
+      if (info.project.name === "narrow")
+        await dialog.getByRole("button", { name: "좌우 반전" }).click()
+      await dialog.getByRole("button", { name: "이 배치로 시작" }).click()
+      expectPersistedProject(await read(request, initial.id), initial)
+      const saved = savedResponse(page, "/projects/" + initial.id + "/room")
+      await page.getByRole("button", { name: "구조 저장", exact: true }).click()
+      const project = await projectResponse(await saved)
+      expect(
+        project
+          .room!.rooms.filter((r) => r.floorFinish === "stone")
+          .map((r) => r.name)
+          .sort()
+      ).toEqual(tiles)
+      expect(project.room!.rooms).toHaveLength(roomCount)
+      expect(project.room!.rooms.some((r) => r.name === "알파룸")).toBe(
+        type === "55A"
+      )
+      expect(
+        project.room!.openings.filter((o) => o.type === "door")
+      ).toHaveLength(doors)
+      expect(
+        project.room!.openings.filter((o) => o.type === "window")
+      ).toHaveLength(windows)
+      await page.reload()
+      await expect(
+        page.getByRole("radio", { name: "3D", exact: true })
+      ).toBeChecked()
+      expectPersistedProject(await read(request, initial.id), project)
+    }
+  )
+}

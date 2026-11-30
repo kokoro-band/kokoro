@@ -7,6 +7,7 @@ import {
   type RoomDraft,
 } from "./room-builder"
 import { galmae74Trace, type TracedFloorPlan } from "./traced-floor-plan"
+import { jichuk46Trace, jichuk55Trace } from "./jichuk-floor-plans"
 import type { Point2 } from "./types"
 import gijang55A from "@/assets/public-plans/gijang-55a.webp"
 import gijang59A from "@/assets/public-plans/gijang-59a.webp"
@@ -84,8 +85,20 @@ export const publicFloorPlans: PublicFloorPlan[] = [
     areaM2: 49.99,
     imageUrl: gajeong49A,
   },
-  { complex: jichuk, type: "46A", areaM2: 46.98, imageUrl: jichuk46A },
-  { complex: jichuk, type: "55A", areaM2: 55.76, imageUrl: jichuk55A },
+  {
+    complex: jichuk,
+    type: "46A",
+    areaM2: 46.98,
+    imageUrl: jichuk46A,
+    trace: jichuk46Trace,
+  },
+  {
+    complex: jichuk,
+    type: "55A",
+    areaM2: 55.76,
+    imageUrl: jichuk55A,
+    trace: jichuk55Trace,
+  },
   {
     complex: galmae,
     type: "74A",
@@ -155,7 +168,16 @@ export function orientDetectedRooms(
             : orientation.vertical
         return flip ? oppositeSide[side] : side
       })
-      return { ...room, x, z: y, ...(openSides && { openSides }) }
+      const flippedRoom = { ...room, x, z: y, ...(openSides && { openSides }) }
+      if (room.notch) {
+        const north = room.notch.corner.startsWith("n") !== orientation.vertical
+        const west = room.notch.corner.endsWith("w") !== orientation.horizontal
+        flippedRoom.notch = {
+          ...room.notch,
+          corner: north ? (west ? "nw" : "ne") : west ? "sw" : "se",
+        }
+      }
+      return flippedRoom
     }),
   }
   if (!draft.initialOpenings?.length) return flipped

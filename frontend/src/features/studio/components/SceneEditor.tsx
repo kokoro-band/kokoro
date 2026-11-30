@@ -212,8 +212,20 @@ export function SceneEditor({
   const changeCamera = (next: DesktopCamera) => {
     setWalkMessage("")
     setCameraMode(next)
-    if (next === "walk") canvasRegion.current?.focus({ preventScroll: true })
   }
+  useEffect(
+    function focusWalkingViewport() {
+      if (walking) canvasRegion.current?.focus({ preventScroll: true })
+    },
+    [walking]
+  )
+  const walkFromVr = useCallback(
+    function enterDesktopWalk() {
+      onModeChange("3d")
+      setCameraMode("walk")
+    },
+    [onModeChange]
+  )
   const walkUnavailable = useCallback(function reportNoWalkingSpace() {
     setCameraMode("orbit")
     setWalkMessage(noWalkingSpace)
@@ -605,6 +617,7 @@ export function SceneEditor({
               focusIndex,
             ])}
             cameraMode={mode === "3d" ? cameraMode : "orbit"}
+            onWalkInstead={walkFromVr}
             onWalkUnavailable={walkUnavailable}
             walkLens={walkLens}
             onWalkFovChange={changeWalkFov}

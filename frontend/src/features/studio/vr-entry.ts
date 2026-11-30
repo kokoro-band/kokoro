@@ -21,7 +21,8 @@ if (
 export function mountVrEntry(
   container: HTMLElement,
   renderer: { setSession(session: XRSession): Promise<void> },
-  prepareSpawn: () => boolean = () => true
+  prepareSpawn: () => boolean = () => true,
+  onWalkInstead?: () => void
 ) {
   const xr: HeadsetSystem | undefined = navigator.xr
   const status = document.createElement("p")
@@ -38,12 +39,21 @@ export function mountVrEntry(
   let checkVersion = 0
   let secureLink: HTMLAnchorElement | undefined
 
-  function show(message: string, action?: string) {
+  function show(
+    message: string,
+    action?: string,
+    onClick: () => void = enterOrExit
+  ) {
     if (!active) return
     status.textContent = message
     button.hidden = !action
     button.disabled = busy
+    button.onclick = onClick
     if (action) button.textContent = action
+  }
+
+  function showUnavailable(message: string) {
+    show(message, onWalkInstead && "3D로 걸어보기", onWalkInstead)
   }
 
   function canEnter() {
@@ -91,7 +101,7 @@ export function mountVrEntry(
     }
   }
 
-  button.onclick = async () => {
+  async function enterOrExit() {
     if (!xr || busy) return
     busy = true
     button.disabled = true
@@ -138,7 +148,7 @@ export function mountVrEntry(
           offer()
         }
       } else {
-        show("이 기기는 VR을 지원하지 않아요")
+        showUnavailable("이 기기는 VR을 지원하지 않아요")
       }
     } catch {
       if (active && version === checkVersion && !busy && !session)
@@ -162,7 +172,7 @@ export function mountVrEntry(
     xr.addEventListener("devicechange", checkDevice)
     void checkDevice()
   } else {
-    show("이 브라우저는 WebXR을 지원하지 않아요")
+    showUnavailable("이 브라우저는 WebXR을 지원하지 않아요")
   }
   return () => {
     if (!active) return

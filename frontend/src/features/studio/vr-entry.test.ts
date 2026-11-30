@@ -8,7 +8,12 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function setup(supported = true, hasXr = true, prepareSpawn = () => true) {
+function setup(
+  supported = true,
+  hasXr = true,
+  prepareSpawn = () => true,
+  onWalk?: () => void
+) {
   const session = Object.assign(new EventTarget(), {
     end: vi.fn(async () => {
       session.dispatchEvent(new Event("end"))
@@ -22,7 +27,7 @@ function setup(supported = true, hasXr = true, prepareSpawn = () => true) {
   vi.stubGlobal("isSecureContext", true)
   const host = document.createElement("div")
   const renderer = { setSession: vi.fn(async () => {}) }
-  const stop = mountVrEntry(host, renderer, prepareSpawn)
+  const stop = mountVrEntry(host, renderer, prepareSpawn, onWalk)
   cleanups.push(stop)
   return {
     host,
@@ -36,6 +41,30 @@ function setup(supported = true, hasXr = true, prepareSpawn = () => true) {
 }
 
 describe("VR entry", () => {
+  it.each([true, false])(
+    "offers walking when a headset is unavailable (WebXR API %s)",
+    async (hasXr) => {
+      const walk = vi.fn()
+      const { button, xr, renderer } = setup(false, hasXr, () => true, walk)
+      await vi.waitFor(() => expect(button.textContent).toBe("3D로 걸어보기"))
+      expect(button.hidden).toBe(false)
+      button.click()
+      expect(walk).toHaveBeenCalledOnce()
+      expect(xr.requestSession).not.toHaveBeenCalled()
+      expect(renderer.setSession).not.toHaveBeenCalled()
+      if (hasXr) {
+        xr.isSessionSupported.mockResolvedValueOnce(true)
+        xr.dispatchEvent(new Event("devicechange"))
+        await vi.waitFor(() => expect(button.textContent).toBe("VR로 들어가기"))
+        button.click()
+        await vi.waitFor(() =>
+          expect(renderer.setSession).toHaveBeenCalledOnce()
+        )
+        expect(walk).toHaveBeenCalledOnce()
+      }
+    }
+  )
+
   it("explains a furnished room without a starting space and retries without requesting a blocked session", async () => {
     let free = false
     const { xr, button, status, renderer } = setup(true, true, () => free)

@@ -100,6 +100,7 @@ type Props = {
   onWalkFovChange?: (fov: number) => void
   walkScope: string
   cameraMode?: DesktopCamera
+  onWalkInstead: () => void
   onWalkUnavailable?: () => void
   onDropFinish?: ApplyFinish
   catalogPlacement?: CatalogPlacement
@@ -154,6 +155,7 @@ export function RoomScene({
   walkLens = defaultWalkLens,
   onWalkFovChange,
   cameraMode = "orbit",
+  onWalkInstead,
   onWalkUnavailable,
   cameraRef,
   selectionToolsRef,
@@ -893,7 +895,8 @@ export function RoomScene({
             if (!point) return false
             vrSpawn.set(point[0], 0, point[1])
             return true
-          }
+          },
+          onWalkInstead
         )
         locomotion = createVrLocomotion({
           roomGroup,
@@ -1095,6 +1098,7 @@ export function RoomScene({
     },
     [
       cameraRef,
+      onWalkInstead,
       onWalkUnavailable,
       onWalkFovChange,
       canDropFinish,

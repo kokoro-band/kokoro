@@ -441,7 +441,6 @@ export function RoomScene({
             )
           : undefined
       measures?.show(dimensionsVisibleRef.current)
-      if (measures) controls.addEventListener("change", measures.update)
       const doors = (roomGroup.userData.doors as DoorState[] | undefined) ?? []
       const doorHighlights = new Map<string, THREE.BoxHelper>()
       for (const door of doors) {
@@ -528,19 +527,32 @@ export function RoomScene({
       }
 
       const placementGrid = roomGroup.getObjectByName("placement-grid")
+      let viewportWidth = 0
+      let viewportHeight = 0
       let labeledFurniture: Furniture[] | undefined
+      let labelPixelSize = 0
       function refreshPlanLabels(items: Furniture[]) {
         if (
-          mode !== "2d" ||
+          !(camera instanceof THREE.OrthographicCamera) ||
           !room ||
-          placementGrid?.visible ||
-          items === labeledFurniture
+          !viewportHeight ||
+          placementGrid?.visible
         )
-          return
-        updatePlanLabels(roomGroup, room, items)
+          return false
+        const pixelSize =
+          (camera.top - camera.bottom) / (camera.zoom * viewportHeight)
+        if (items === labeledFurniture && pixelSize === labelPixelSize)
+          return false
+        updatePlanLabels(roomGroup, room, items, pixelSize)
         labeledFurniture = items
+        labelPixelSize = pixelSize
         measures?.update()
+        return true
       }
+      function refreshPlanProjection() {
+        if (!refreshPlanLabels(furnitureRef.current)) measures?.update()
+      }
+      if (measures) controls.addEventListener("change", refreshPlanProjection)
       let disposeFinishDrop: (() => void) | undefined
       if (room && mode !== "vr" && canDropFinish) {
         const pick = createFinishPicker(room, roomGroup, furnitureGroup)
@@ -643,7 +655,7 @@ export function RoomScene({
             controls.maxZoom
           )
           camera.updateProjectionMatrix()
-          measures?.update()
+          refreshPlanProjection()
           return
         }
         const offset = camera.position.clone().sub(controls.target)
@@ -899,8 +911,6 @@ export function RoomScene({
         camera.position.copy(controls.target).add(offset)
         controls.update()
       }
-      let viewportWidth = 0
-      let viewportHeight = 0
       const positionTools = followSelection()
       let fittedPosition: THREE.Vector3 | undefined
       if (
@@ -916,7 +926,7 @@ export function RoomScene({
           doorAngles: new Map(doors.map((door) => [door.id, door.angle])),
         })
       }
-      const observer = new ResizeObserver(function resizeRoomRenderer() {
+      const resizeRoomRenderer = () => {
         const width = host.clientWidth
         const height = host.clientHeight
         viewportWidth = width
@@ -942,8 +952,10 @@ export function RoomScene({
           }
           camera.updateProjectionMatrix()
         }
-        measures?.update()
-      })
+        refreshPlanProjection()
+      }
+      const observer = new ResizeObserver(resizeRoomRenderer)
+      if (camera instanceof THREE.OrthographicCamera) resizeRoomRenderer()
       observer.observe(host)
       function fitEditorCamera(fitFocus = true) {
         controls.target.copy(initialTarget)
@@ -965,7 +977,7 @@ export function RoomScene({
           fittedPosition = camera.position.clone()
         }
         camera.updateProjectionMatrix()
-        measures?.update()
+        refreshPlanProjection()
       }
       if (mode !== "vr") {
         onCameraTools?.({
@@ -1029,7 +1041,8 @@ export function RoomScene({
         disposeCatalogDrop?.()
         disposeFinishDrop?.()
         onCameraTools?.(null)
-        if (measures) controls.removeEventListener("change", measures.update)
+        if (measures)
+          controls.removeEventListener("change", refreshPlanProjection)
         measures?.dispose()
         locomotion?.dispose()
         controls.removeEventListener("change", updateCut)

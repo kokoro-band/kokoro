@@ -69,3 +69,14 @@ it("rebuilds the existing photo furniture mesh after any measured side changes",
     expect(planFurnitureSync(built(item), [next]).rebuild).toEqual([next])
   }
 })
+
+it("rebuilds an existing photo object when its selected appearance changes", () => {
+  const item = {
+    ...chair,
+    catalogId: "custom-box",
+    modelCatalogId: "chair-sand",
+    size: { width: 0.8, depth: 0.5, height: 1 },
+  }
+  const next = { ...item, modelCatalogId: "chair-shell" }
+  expect(planFurnitureSync(built(item), [next]).rebuild).toEqual([next])
+})

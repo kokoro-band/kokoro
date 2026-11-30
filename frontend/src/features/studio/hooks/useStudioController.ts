@@ -46,6 +46,7 @@ import { requestLocalLayoutIntent, type LocalLayoutIntent } from "../local-ai"
 import type { BrowserIntent } from "../browser-ai-intent"
 
 import { initialMessages, sampleProject } from "@/features/studio/data"
+import { rankPhotoFurnitureModels } from "../photo-furniture-model"
 import {
   isServerMode,
   fetchFurnitureCatalog,
@@ -772,7 +773,10 @@ export function useStudioController() {
     [persistLayout, syncSaveState]
   )
 
-  function resizeSelected(size: FurnitureSize): string | null {
+  function editSelectedPhotoFurniture(
+    size: FurnitureSize,
+    modelCatalogId?: string
+  ): string | null {
     const current = projectRef.current.furniture.find(
       (item) => item.id === selectedId
     )
@@ -787,7 +791,7 @@ export function useStudioController() {
       !current.size ||
       current.locked
     )
-      return "잠금이 풀린 사진 가구에서 치수를 수정할 수 있어요."
+      return "잠금이 풀린 사진 가구의 치수와 외형을 수정할 수 있어요."
     if (
       [size.width, size.depth, size.height].some(
         (side) =>
@@ -797,20 +801,28 @@ export function useStudioController() {
       )
     )
       return `각 치수는 ${minSideCm}~${maxSideCm}cm로 입력해 주세요.`
+    const resized =
+      current.size.width !== size.width ||
+      current.size.depth !== size.depth ||
+      current.size.height !== size.height
+    if (!resized && current.modelCatalogId === modelCatalogId) return null
     if (
-      current.size.width === size.width &&
-      current.size.depth === size.depth &&
-      current.size.height === size.height
+      modelCatalogId &&
+      !rankPhotoFurnitureModels(current.category, size).some(
+        (candidate) => candidate.id === modelCatalogId
+      )
     )
-      return null
+      return "같은 종류의 가구 외형을 골라 주세요."
     const project = projectRef.current
-    if (size.height > (project.room?.wallHeight ?? project.dimensions.height))
-      return "천장보다 높아요. 가구 높이를 다시 확인해 주세요."
-    const resized = { ...current, size }
-    if (!canDropFurniture(project, resized))
-      return "이 크기는 벽이나 다른 가구에 닿거나 방을 벗어나요. 치수나 위치를 확인해 주세요."
+    const edited = { ...current, size, modelCatalogId }
+    if (resized) {
+      if (size.height > (project.room?.wallHeight ?? project.dimensions.height))
+        return "천장보다 높아요. 가구 높이를 다시 확인해 주세요."
+      if (!canDropFurniture(project, edited))
+        return "이 크기는 벽이나 다른 가구에 닿거나 방을 벗어나요. 치수나 위치를 확인해 주세요."
+    }
     commitFurniture(
-      project.furniture.map((item) => (item.id === current.id ? resized : item))
+      project.furniture.map((item) => (item.id === current.id ? edited : item))
     )
     return null
   }
@@ -2431,7 +2443,7 @@ export function useStudioController() {
     setInput,
     sendMessage: (text: string, focus?: Point2[]) =>
       void handleChat(text, focus),
-    resizeSelected,
+    editSelectedPhotoFurniture,
     updateSelected,
     moveSelectedToRoom,
     moveSelectedToFloor,

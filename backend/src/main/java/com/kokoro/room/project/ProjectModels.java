@@ -128,7 +128,8 @@ public final class ProjectModels {
             @JsonInclude(JsonInclude.Include.NON_NULL) String variantId,
             @JsonInclude(JsonInclude.Include.NON_NULL) FurnitureSize size,
             @JsonInclude(JsonInclude.Include.NON_NULL) Boolean flipX,
-            @JsonInclude(JsonInclude.Include.NON_NULL) Boolean flipZ
+            @JsonInclude(JsonInclude.Include.NON_NULL) Boolean flipZ,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String modelCatalogId
     ) {
         public FurnitureItem(String id, String catalogId, String name, String category, Double x, Double z,
                              Double rotation, String color, Boolean locked, String variantId, FurnitureSize size) {
@@ -137,19 +138,31 @@ public final class ProjectModels {
 
         public FurnitureItem(String id, String catalogId, String name, String category, Double x, Double z,
                              Double rotation, String color) {
-            this(id, catalogId, name, category, x, z, rotation, color, null, null, null);
+            this(id, catalogId, name, category, x, z, rotation, color, null, null, null, null);
         }
 
         public FurnitureItem(String id, String catalogId, String name, String category, Double x, Double z,
                              Double rotation, String color, FurnitureSize size) {
-            this(id, catalogId, name, category, x, z, rotation, color, null, null, size);
+            this(id, catalogId, name, category, x, z, rotation, color, null, null, size, null);
+        }
+
+        public FurnitureItem(String id, String catalogId, String name, String category, Double x, Double z,
+                             Double rotation, String color, Boolean locked, String variantId, FurnitureSize size,
+                             String modelCatalogId) {
+            this(id, catalogId, name, category, x, z, rotation, color, locked, variantId, size, null, null, modelCatalogId);
+        }
+
+        public FurnitureItem(String id, String catalogId, String name, String category, Double x, Double z,
+                             Double rotation, String color, Boolean locked, String variantId, FurnitureSize size,
+                             Boolean flipX, Boolean flipZ) {
+            this(id, catalogId, name, category, x, z, rotation, color, locked, variantId, size, flipX, flipZ, null);
         }
 
         FurnitureItem withStoredReflections(FurnitureItem previous) {
             boolean same = previous != null && catalogId.equals(previous.catalogId) && Objects.equals(size, previous.size);
             Boolean xAxis = reflectionAxis(flipX, same ? previous.flipX : null);
             Boolean zAxis = reflectionAxis(flipZ, same ? previous.flipZ : null);
-            return new FurnitureItem(id, catalogId, name, category, x, z, rotation, color, locked, variantId, size, xAxis, zAxis);
+            return new FurnitureItem(id, catalogId, name, category, x, z, rotation, color, locked, variantId, size, xAxis, zAxis, modelCatalogId);
         }
 
         private static Boolean reflectionAxis(Boolean requested, Boolean stored) {
@@ -164,11 +177,11 @@ public final class ProjectModels {
         }
 
         public FurnitureItem moved(double x, double z) {
-            return new FurnitureItem(id, catalogId, name, category, x, z, rotation, color, locked, variantId, size, flipX, flipZ);
+            return new FurnitureItem(id, catalogId, name, category, x, z, rotation, color, locked, variantId, size, flipX, flipZ, modelCatalogId);
         }
 
         public FurnitureItem rotated(double rotation) {
-            return new FurnitureItem(id, catalogId, name, category, x, z, rotation, color, locked, variantId, size, flipX, flipZ);
+            return new FurnitureItem(id, catalogId, name, category, x, z, rotation, color, locked, variantId, size, flipX, flipZ, modelCatalogId);
         }
     }
 

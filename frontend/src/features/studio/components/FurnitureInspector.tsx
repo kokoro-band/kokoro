@@ -29,7 +29,7 @@ import { MeterField } from "./MeterField"
 export function FurnitureInspector({
   selected,
   bounds,
-  onResize,
+  onEditPhotoFurniture,
   onPlace,
   onPreview,
   onCommitPreview,
@@ -49,7 +49,10 @@ export function FurnitureInspector({
   onCopyToRoom,
   menuContainer,
 }: {
-  onResize?: (size: FurnitureSize) => string | null
+  onEditPhotoFurniture?: (
+    size: FurnitureSize,
+    modelCatalogId?: string
+  ) => string | null
   selected: Furniture
   bounds: { width: number; depth: number }
   /** 입력한 위치로 옮기고, 집 경계에 맞췄다면 true를 돌려줍니다. */
@@ -142,11 +145,13 @@ export function FurnitureInspector({
       {selected.catalogId === customFurnitureId &&
         selected.size &&
         !selected.locked &&
-        onResize && (
+        onEditPhotoFurniture && (
           <FurnitureSizeEditor
             key={selected.id}
             size={selected.size}
-            onApply={onResize}
+            category={selected.category}
+            modelCatalogId={selected.modelCatalogId}
+            onApply={onEditPhotoFurniture}
           />
         )}
 

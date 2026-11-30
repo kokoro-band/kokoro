@@ -86,6 +86,42 @@ async function setup(saved: Project) {
 }
 
 describe("guest project library", () => {
+  it("shows each house's actual outline and walls and labels an empty plan in the project list", async () => {
+    const different = { ...sampleProject, id: "house-2", name: "우리 집 2" }
+    const blank = {
+      ...sampleProject,
+      id: "blank",
+      name: "우리 집 3",
+      room: undefined,
+      furniture: [],
+    }
+    for (const item of [different, blank])
+      localStorage.setItem("kokoro-project-v2:" + item.id, JSON.stringify(item))
+    const ui = await setup(mine)
+    await ui.click("우리 집 프로젝트 메뉴")
+    await ui.click("내 프로젝트")
+    await vi.waitFor(() => expect(ui.find("우리 집 2 열기")).toBeDefined())
+    for (const item of [mine, different]) {
+      const button = ui.find(item.name + " 열기")!
+      const svg = button.querySelector('[aria-hidden="true"] svg')!
+      expect(svg, item.name).not.toBeNull()
+      expect(svg.querySelector("path")?.getAttribute("d")).toBe(
+        "M " + item.room!.outline.join(" L ") + " Z"
+      )
+      expect(svg.querySelector(".room-outline-walls")?.getAttribute("d")).toBe(
+        item
+          .room!.walls.map(({ a, b }) => "M" + a.join(",") + "L" + b.join(","))
+          .join(" ")
+      )
+      expect(button.querySelector("button, [tabindex]")).toBeNull()
+    }
+    const empty = ui.find("우리 집 3 열기")!
+    expect(empty.querySelector('[aria-hidden="true"]')?.textContent).toContain(
+      "빈 도면"
+    )
+    expect(empty.getAttribute("aria-description")).toContain("구조")
+  })
+
   it("opens the saved original after copying and keeps deletion cancellation reversible", async () => {
     const ui = await setup(mine)
     await ui.click("우리 집 프로젝트 메뉴")

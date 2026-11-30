@@ -73,6 +73,32 @@ test("a guest can open two houses, edit the copy and cancel deletion @narrow", a
   await menu("내 프로젝트").click()
   await expect(button("거실 배치안 열기")).toBeVisible()
   await expect(button(originalName + " 열기")).toBeVisible()
+  await expect(page.locator(".managed-project").first()).toHaveAccessibleName(
+    "빈 집 열기"
+  )
+  const blank = button("빈 집 열기")
+  await expect(blank).toHaveAccessibleDescription(
+    "아직 집 구조를 그리지 않았어요."
+  )
+  await expect(blank.getByText("빈 도면")).toBeVisible()
+  const savedRow = button(originalName + " 열기")
+  await expect(savedRow.locator(".room-outline-walls")).toBeVisible()
+  if (narrow) {
+    const preview = (await savedRow
+      .locator(".room-outline-thumb")
+      .boundingBox())!
+    const title = (await savedRow
+      .getByText(originalName, { exact: true })
+      .boundingBox())!
+    const remove = (await button(originalName + " 삭제").boundingBox())!
+    expect(preview.x + preview.width).toBeLessThanOrEqual(title.x)
+    expect(title.x + title.width).toBeLessThanOrEqual(remove.x)
+    expect(remove.x + remove.width).toBeLessThanOrEqual(
+      page.viewportSize()!.width
+    )
+    expect(title.y + title.height).toBeGreaterThan(preview.y)
+    expect(title.y).toBeLessThan(preview.y + preview.height)
+  }
   await page.screenshot({
     animations: "disabled",
     path: info.outputPath("guest-project-library.png"),

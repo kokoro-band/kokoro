@@ -8,6 +8,8 @@ import { projectKeys } from "../project-queries"
 import { listProjects } from "../project-api"
 import { listLocalProjects } from "../local-project-store"
 import type { Project } from "../types"
+import { roomOutlineDrawing } from "../house-navigation"
+import { RoomOutlineThumb } from "./RoomOutlineThumb"
 import "./project-manager.css"
 
 export type ProjectManagerMode = "list" | "rename" | "copy"
@@ -143,17 +145,31 @@ export function ProjectManagerDialog({
                           type="button"
                           className="managed-project"
                           aria-label={item.name + " 열기"}
+                          aria-description={
+                            item.room
+                              ? undefined
+                              : "아직 집 구조를 그리지 않았어요."
+                          }
                           disabled={busy || item.id === project?.id}
                           onClick={() => void submit(() => onOpen(item.id))}
                         >
-                          <span>
-                            <strong>{item.name}</strong>
+                          <RoomOutlineThumb
+                            drawing={item.room && roomOutlineDrawing(item.room)}
+                          />
+                          <span className="managed-project-name">
+                            <span className="managed-project-title">
+                              <strong title={item.name}>{item.name}</strong>
+                              {item.id === project?.id && (
+                                <span className="managed-project-status">
+                                  열려 있음
+                                </span>
+                              )}
+                            </span>
                             <small>
                               {modifiedDate.format(new Date(item.updatedAt))}{" "}
                               수정 · 가구 {totalFurnitureCount(item)}개
                             </small>
                           </span>
-                          {item.id === project?.id && <span>열려 있음</span>}
                         </button>
                         {onDelete && (
                           <ActionButton

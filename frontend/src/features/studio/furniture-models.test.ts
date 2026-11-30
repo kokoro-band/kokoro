@@ -54,6 +54,7 @@ const modelHeights: Record<string, number> = {
   "ikea-90534003": 0.53,
   "bath-compact-toilet": 0.78,
   "kitchen-sink-unit": 1.14,
+  "kitchen-fridge": 1.72,
 }
 
 it("publishes the complete furniture collection", () => {
@@ -333,6 +334,49 @@ it.each(["published", "fallback"])(
     expect(sink(-0.17, 0.08)).toBeGreaterThan(0.69)
     expect(sink(0.26, 0.08)).toBeCloseTo(0.86, 2)
     expect(sink(-0.1, -0.145)).toBeGreaterThan(1.08)
+  }
+)
+
+it.each(["published", "fallback"])(
+  "keeps the freezer gasket, two grips, toe grille and floor pads on the %s fridge",
+  async (variant) => {
+    const item = catalog.find((entry) => entry.id === "kitchen-fridge")
+    expect(item).toBeDefined()
+    const model =
+      variant === "fallback"
+        ? fallback(item!)
+        : (
+            await new GLTFLoader().parseAsync(
+              Uint8Array.from(
+                readFileSync(
+                  new URL(
+                    "../../../public/models/kitchen-fridge.glb",
+                    import.meta.url
+                  )
+                )
+              ).buffer,
+              ""
+            )
+          ).scene
+    model.updateMatrixWorld(true)
+    const bounds = new THREE.Box3().setFromObject(model)
+    expect(bounds.min.y).toBeCloseTo(0, 3)
+    expect(bounds.max.y).toBeCloseTo(1.72, 3)
+    const front = (x: number, y: number) =>
+      new THREE.Raycaster(
+        new THREE.Vector3(x, y, 1),
+        new THREE.Vector3(0, 0, -1)
+      ).intersectObject(model)[0]?.point.z ?? -1
+    const top = front(0, 1.3),
+      freezer = front(0, 0.4),
+      seam = front(0, 0.69)
+    expect(top).toBeGreaterThan(seam + 0.025)
+    expect(freezer).toBeGreaterThan(seam + 0.025)
+    expect(front(-0.224, 0.92)).toBeGreaterThan(top + 0.025)
+    expect(front(-0.224, 0.51)).toBeGreaterThan(freezer + 0.025)
+    expect(front(0, 0.013)).toBe(-1)
+    expect(front(0.225, 0.013)).toBeGreaterThan(0)
+    expect(front(0.05, 0.06)).toBeGreaterThan(front(0.05, 0.068) + 0.003)
   }
 )
 

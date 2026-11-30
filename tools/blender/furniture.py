@@ -1404,6 +1404,7 @@ builders = {
     "ikea-90534003": (furniture_from_parts, 0.53),
     "bath-compact-toilet": (furniture_from_parts, 0.78),
     "kitchen-sink-unit": (furniture_from_parts, 1.14),
+    "kitchen-fridge": (furniture_from_parts, 1.72),
 }
 
 

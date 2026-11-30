@@ -312,5 +312,215 @@
       "color": "#818C90",
       "metal": 0.7
     }
+  ],
+  "kitchen-fridge": [
+    {
+      "label": "Warm steel housing",
+      "box": [0.59, 1.625, 0.516],
+      "y": [0.9045],
+      "z": [-0.052],
+      "color": "#ADB9B4",
+      "metal": 0.45,
+      "bevel": 0.014
+    },
+    {
+      "label": "Adjustable feet",
+      "profile": [
+        [0, 0],
+        [0.024, 0],
+        [0.024, 0.012],
+        [0.018, 0.018],
+        [0.016, 0.04],
+        [0, 0.04]
+      ],
+      "x": [-0.225, 0.225],
+      "z": [-0.221, 0.191],
+      "color": "#434F4C"
+    },
+    {
+      "label": "Recessed base chassis",
+      "box": [0.525, 0.105, 0.455],
+      "y": [0.069],
+      "z": [-0.031],
+      "color": "#434F4C",
+      "metal": 0.22,
+      "bevel": 0.005
+    },
+    {
+      "label": "Graphite toe grille",
+      "box": [0.557, 0.074, 0.027],
+      "y": [0.065],
+      "z": [0.214],
+      "color": "#56645F",
+      "bevel": 0.005
+    },
+    {
+      "label": "Vent louvres",
+      "box": [0.454, 0.004, 0.01],
+      "y": [0.044, 0.06, 0.076, 0.092],
+      "z": [0.23],
+      "color": "#80918B",
+      "metal": 0.45,
+      "bevel": 0.0015
+    },
+    {
+      "label": "Grille end caps",
+      "box": [0.018, 0.071, 0.03],
+      "x": [-0.267, 0.267],
+      "y": [0.065],
+      "z": [0.214],
+      "color": "#ADB9B4",
+      "metal": 0.35,
+      "bevel": 0.003
+    },
+    {
+      "label": "Magnetic freezer seal",
+      "box": [0.548, 0.57, 0.034],
+      "y": [0.391],
+      "z": [0.214],
+      "color": "#434F4C",
+      "bevel": 0.006
+    },
+    {
+      "label": "Magnetic fresh food seal",
+      "box": [0.548, 0.995, 0.034],
+      "y": [1.208],
+      "z": [0.214],
+      "color": "#434F4C",
+      "bevel": 0.006
+    },
+    {
+      "label": "Shadow behind door split",
+      "box": [0.555, 0.042, 0.026],
+      "y": [0.691],
+      "z": [0.213],
+      "color": "#434F4C"
+    },
+    {
+      "label": "Bottom freezer door",
+      "box": [0.58, 0.57, 0.047],
+      "y": [0.391],
+      "z": [0.2385],
+      "color": "#BECAC4",
+      "metal": 0.38,
+      "bevel": 0.01
+    },
+    {
+      "label": "Upper refrigerator door",
+      "box": [0.58, 1.002, 0.047],
+      "y": [1.207],
+      "z": [0.2385],
+      "color": "#BECAC4",
+      "metal": 0.38,
+      "bevel": 0.01
+    },
+    {
+      "label": "Freezer cap edge",
+      "box": [0.556, 0.006, 0.032],
+      "y": [0.675],
+      "z": [0.238],
+      "color": "#9AA9A2",
+      "metal": 0.42,
+      "bevel": 0.002
+    },
+    {
+      "label": "Door cap above gasket",
+      "box": [0.556, 0.006, 0.032],
+      "y": [0.707],
+      "z": [0.238],
+      "color": "#9AA9A2",
+      "metal": 0.42,
+      "bevel": 0.002
+    },
+    {
+      "label": "Top hinge cap",
+      "box": [0.056, 0.012, 0.065],
+      "x": [0.227],
+      "y": [1.714],
+      "z": [0.175],
+      "color": "#56645F",
+      "bevel": 0.005
+    },
+    {
+      "label": "Steel handle mount",
+      "box": [0.02, 0.027, 0.042],
+      "x": [-0.224],
+      "y": [0.43, 0.59, 0.804, 1.032],
+      "z": [0.28],
+      "color": "#99AAA4",
+      "metal": 0.58,
+      "bevel": 0.004
+    },
+    {
+      "label": "Upper tubular handle",
+      "profile": [
+        [0, 0.788],
+        [0.007, 0.788],
+        [0.01, 0.793],
+        [0.01, 1.043],
+        [0.008, 1.048],
+        [0, 1.048]
+      ],
+      "x": [-0.224],
+      "z": [0.3],
+      "color": "#99AAA4",
+      "metal": 0.63
+    },
+    {
+      "label": "Lower tubular handle",
+      "profile": [
+        [0, 0.414],
+        [0.007, 0.414],
+        [0.01, 0.419],
+        [0.01, 0.602],
+        [0.008, 0.607],
+        [0, 0.607]
+      ],
+      "x": [-0.224],
+      "z": [0.3],
+      "color": "#99AAA4",
+      "metal": 0.63
+    },
+    {
+      "label": "Recessed control panel",
+      "box": [0.074, 0.046, 0.003],
+      "x": [0.155],
+      "y": [1.523],
+      "z": [0.262],
+      "color": "#344541",
+      "bevel": 0.003
+    },
+    {
+      "label": "Chilled display digit uprights",
+      "box": [0.002, 0.012, 0.0015],
+      "x": [0.143, 0.15],
+      "y": [1.528],
+      "z": [0.264],
+      "color": "#A7C8BA"
+    },
+    {
+      "label": "Chilled display lower right",
+      "box": [0.002, 0.01, 0.0015],
+      "x": [0.15],
+      "y": [1.518],
+      "z": [0.264],
+      "color": "#A7C8BA"
+    },
+    {
+      "label": "Chilled display crossbar",
+      "box": [0.009, 0.002, 0.0015],
+      "x": [0.1465],
+      "y": [1.523],
+      "z": [0.264],
+      "color": "#A7C8BA"
+    },
+    {
+      "label": "Cool indicator",
+      "box": [0.003, 0.003, 0.0015],
+      "x": [0.156],
+      "y": [1.533],
+      "z": [0.264],
+      "color": "#C3D4BE"
+    }
   ]
 }

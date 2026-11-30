@@ -679,6 +679,24 @@
         "modelAsset": "kitchen-sink-unit.glb",
         "modelSha256": "5676f2b2ad8d325f300158a784476ee4c9fe76a82fa8b8cf1007f5081def1b65"
       }
+    },
+    {
+      "id": "kitchen-fridge",
+      "name": "슬림 냉장고",
+      "category": "설비",
+      "description": "높이 172cm의 은은한 회녹색 냉장고. 상단 냉장실과 하단 냉동실을 나눈 코코로 예제 가전",
+      "price": 619000,
+      "width": 0.59,
+      "depth": 0.62,
+      "color": "#BECAC4",
+      "modelUrl": "/models/kitchen-fridge.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "kitchen-fridge.glb",
+        "modelSha256": "eccd0dfe68296954d1c0df4c120278f3703d4603ee55abbc01689abb57e08db4"
+      }
     }
   ],
   "dimensionKind": "mixed",

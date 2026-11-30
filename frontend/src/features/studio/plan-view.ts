@@ -134,6 +134,11 @@ export function planFurnitureSymbol(item: Furniture, entry?: CatalogItem) {
     edged(0, depth * 0.125, width * 0.98, depth * 0.75, light, width / 2)
     edged(0, depth * 0.13, width * 0.63, depth * 0.5, fill, width * 0.32)
     edged(0, -depth * 0.36, width, depth * 0.28, light, width * 0.08)
+  } else if (id === "kitchen-fridge") {
+    // The door and its protruding grip show which side must remain accessible.
+    edged(0, -0.035, width, depth - 0.07, fill, 0.02)
+    edged(0, 0.247, width - 0.01, 0.035, light, 0.012)
+    edged(-0.224, 0.286, 0.026, 0.048, light, 0.005)
   } else if (id === "kitchen-sink-unit") {
     edged(0, 0, width, depth, fill, r * 0.04)
     edged(

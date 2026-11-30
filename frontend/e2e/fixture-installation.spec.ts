@@ -10,7 +10,7 @@ import {
 } from "./helpers"
 
 suite(
-  "@narrow installs two example fixtures and reopens their estimate",
+  "@narrow installs three example fixtures and reopens their estimate",
   async ({ page, projectIds }, info) => {
     const room = await createRoom(page, (id) => projectIds.push(id))
     const narrow = info.project.name === "narrow"
@@ -28,9 +28,18 @@ suite(
         dimensions: "88 cm",
         height: "114cm",
       },
+      {
+        id: "kitchen-fridge",
+        name: "슬림 냉장고",
+        dimensions: "59 cm",
+        height: "172cm",
+      },
     ]
     for (const [i, fixture] of fixtures.entries()) {
       await page.getByRole("tab", { name: "설비", exact: true }).click()
+      await page
+        .getByRole("searchbox", { name: "가구 검색" })
+        .fill(fixture.name)
       await page
         .getByRole("button", { name: `${fixture.name} 상세 보기` })
         .click()
@@ -47,7 +56,7 @@ suite(
       expect(saved.furniture.map((item) => item.catalogId)).toEqual(
         fixtures.slice(0, i + 1).map((item) => item.id)
       )
-      if (i === 0) {
+      if (i < fixtures.length - 1) {
         if (narrow)
           await page
             .getByRole("button", { name: "가구 놓기", exact: true })
@@ -60,7 +69,7 @@ suite(
           saved,
           fixtures.map((item) => item.name)
         )
-        await expect(page.getByRole("main")).toContainText("₩679,000")
+        await expect(page.getByRole("main")).toContainText("₩1,298,000")
       }
     }
   }

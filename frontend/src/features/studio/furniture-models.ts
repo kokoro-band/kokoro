@@ -36,11 +36,13 @@ function loadFurnitureModel(url: string) {
   return pending
 }
 
-function instantiateFurnitureModel(template: THREE.Group, item: CatalogItem) {
+type DisplayModel = CatalogItem & { measuredHeight?: number }
+
+function instantiateFurnitureModel(template: THREE.Group, item: DisplayModel) {
   const bounds = template.userData.bounds as THREE.Box3
   const size = bounds.getSize(new THREE.Vector3())
   const center = bounds.getCenter(new THREE.Vector3())
-  const scale = Math.min(
+  const uniformScale = Math.min(
     size.x > 0 ? item.width / size.x : 1,
     size.z > 0 ? item.depth / size.z : 1
   )
@@ -63,7 +65,9 @@ function instantiateFurnitureModel(template: THREE.Group, item: CatalogItem) {
   // Match both horizontal catalog dimensions used by the placement footprint.
   wrapper.scale.set(
     size.x > 0 ? item.width / size.x : 1,
-    scale,
+    item.measuredHeight !== undefined && size.y > 0
+      ? item.measuredHeight / size.y
+      : uniformScale,
     size.z > 0 ? item.depth / size.z : 1
   )
   return wrapper
@@ -72,7 +76,7 @@ function instantiateFurnitureModel(template: THREE.Group, item: CatalogItem) {
 /** A failed or obsolete load must leave the editable fallback in place. */
 export async function upgradeFurnitureModel(
   group: THREE.Group,
-  item: CatalogItem,
+  item: DisplayModel,
   isCurrent: () => boolean,
   dispose: (fallback: THREE.Group) => void,
   onLoaded: () => void

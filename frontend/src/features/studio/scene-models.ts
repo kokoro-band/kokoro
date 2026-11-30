@@ -2,7 +2,8 @@ import * as THREE from "three"
 import { catalog } from "./data"
 import { makeFallbackModel } from "./furniture-fallback"
 import { planFurnitureSymbol } from "./plan-view"
-import type { Furniture, ViewMode } from "./types"
+import { matchPhotoFurnitureModel } from "./photo-furniture-model"
+import { customFurnitureId, type Furniture, type ViewMode } from "./types"
 
 type Bounds = { width: number; depth: number }
 
@@ -27,6 +28,16 @@ export function makeFurnitureModel(
   group.userData.furnitureId = item.id
   group.userData.floorCovering = catalogItem?.floorCovering
   placeFurnitureModel(group, item, bounds)
+  if (item.catalogId === customFurnitureId && item.size) {
+    const model = matchPhotoFurnitureModel(item.category, item.size)
+    if (model) {
+      const { width, depth, height } = item.size
+      return {
+        group,
+        catalogItem: { ...model, width, depth, measuredHeight: height },
+      }
+    }
+  }
   return { group, catalogItem }
 }
 

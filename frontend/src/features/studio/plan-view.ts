@@ -127,6 +127,21 @@ export function planFurnitureSymbol(item: Furniture, entry?: CatalogItem) {
     return rug
   }
   const group = new THREE.Group()
+  if (entry && !item.size && item.catalogId.startsWith("air-")) {
+    const appliance = makeFurnitureFromParts(entry.id, item.color)
+    if (appliance) {
+      appliance.scale.y = 0.008
+      appliance.position.y = 0.035
+      appliance.traverse((part) => {
+        if (!(part instanceof THREE.Mesh)) return
+        const surface = part.material as THREE.MeshStandardMaterial
+        part.material = new THREE.MeshBasicMaterial({ color: surface.color })
+        surface.dispose()
+      })
+      group.add(appliance)
+      return group
+    }
+  }
   const ink = new THREE.Color(item.color).lerp(new THREE.Color("#283931"), 0.64)
   const fill = new THREE.Color(item.color).lerp(new THREE.Color("#fbf7ee"), 0.4)
   const light = new THREE.Color(item.color).lerp(

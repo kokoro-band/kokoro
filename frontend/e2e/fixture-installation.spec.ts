@@ -104,6 +104,31 @@ for (const scenario of [
       },
     ],
   },
+  {
+    category: "설비",
+    name: "three air appliances",
+    total: "₩1,067,000",
+    items: [
+      {
+        id: "air-floor-ac",
+        name: "스탠드 에어컨",
+        dimensions: "42 cm",
+        description: "174cm",
+      },
+      {
+        id: "air-cylinder-purifier",
+        name: "원통형 공기청정기",
+        dimensions: "32 cm",
+        description: "56cm",
+      },
+      {
+        id: "air-pedestal-fan",
+        name: "스탠드 선풍기",
+        dimensions: "40 cm",
+        description: "112cm",
+      },
+    ],
+  },
 ]) {
   suite(
     `@narrow installs ${scenario.name} and reopens their estimate`,

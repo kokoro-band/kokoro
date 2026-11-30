@@ -69,6 +69,9 @@ const modelHeights: Record<string, number> = {
   "bath-slim-vanity": 0.98,
   "bath-glass-shower": 2.02,
   "kitchen-induction-base": 0.9,
+  "air-floor-ac": 1.74,
+  "air-cylinder-purifier": 0.56,
+  "air-pedestal-fan": 1.12,
   "laundry-drum-washer": 0.8,
   "laundry-woven-basket": 0.52,
   "laundry-drying-rack": 0.95,
@@ -679,5 +682,61 @@ it.each(["published", "fallback"])(
     expect(rack.top(0.5, 0.13)!.point.y).toBeGreaterThan(0.88)
     expect(rack.top(0.035, 0.13)).toBeUndefined()
     expect(front(rack.model, 0, 0.414).point.z).toBeGreaterThan(0.19)
+  }
+)
+
+it.each(["published", "fallback"])(
+  "keeps the air outlets, purifier grille and open fan guard in %s",
+  async (variant) => {
+    const ac = await fixtureSurface("air-floor-ac", variant)
+    const front = (model: THREE.Object3D, x: number, y: number) =>
+      new THREE.Raycaster(
+        new THREE.Vector3(x, y, 1),
+        new THREE.Vector3(0, 0, -1)
+      ).intersectObject(model)[0]
+    const outlet = front(ac.model, 0, 1.36),
+      body = front(ac.model, 0, 0.72)
+    expect(outlet.point.z).toBeGreaterThan(body.point.z + 0.001)
+    const purifier = await fixtureSurface("air-cylinder-purifier", variant)
+    expect(purifier.top(0.13, 0.13)).toBeUndefined()
+    expect(purifier.top(0.144, 0)!.point.y).toBeGreaterThan(
+      purifier.top(0.08, 0.034)!.point.y + 0.004
+    )
+    const fan = await fixtureSurface("air-pedestal-fan", variant)
+    expect(front(fan.model, 0.14, 0.58)).toBeUndefined()
+    expect(front(fan.model, 0, 0.58)).toBeDefined()
+    expect(front(fan.model, 0, 0.92)).toBeDefined()
+    // The fan head includes empty spaces between the blades and the guard wires.
+    const hits = Array.from({ length: 32 }, (_, i) => {
+      const a = ((i + 0.41) * Math.PI) / 16
+      return front(fan.model, 0.125 * Math.cos(a), 0.92 + 0.125 * Math.sin(a))
+    })
+    expect(hits.filter(Boolean).length).toBeGreaterThan(5)
+    expect(hits.filter(Boolean).length).toBeLessThan(32)
+  }
+)
+
+it.each(["air-floor-ac", "air-cylinder-purifier", "air-pedestal-fan"])(
+  "keeps %s within the indoor VR asset budget",
+  async (id) => {
+    const bytes = readFileSync(
+      new URL(`../../../public/models/${id}.glb`, import.meta.url)
+    )
+    expect(bytes.byteLength).toBeLessThan(180_000)
+    const { scene } = await new GLTFLoader().parseAsync(
+      Uint8Array.from(bytes).buffer,
+      ""
+    )
+    let draws = 0
+    let triangles = 0
+    scene.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return
+      draws += Array.isArray(object.material) ? object.material.length : 1
+      const geometry = object.geometry
+      triangles +=
+        (geometry.index?.count ?? geometry.attributes.position.count) / 3
+    })
+    expect(draws).toBeLessThanOrEqual(12)
+    expect(triangles).toBeLessThan(7_000)
   }
 )

@@ -43,6 +43,7 @@ afterEach(() => {
   cleanups.splice(0).forEach((cleanup) => cleanup())
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
+  localStorage.clear()
 })
 async function flush() {
   await act(async () => {
@@ -257,6 +258,36 @@ describe("scene tools wired to actual keyboard controls", () => {
     await enableWalking(app.container)
     expect(roomNamesChoice(app.container)?.checked).toBe(true)
     expect(app.scene().dataset.roomNames).toBe("true")
+  })
+  it("restores both choices for wall dimensions when entering the editor again", async () => {
+    const first = await setup()
+    await first.click("2D")
+    expect(first.button("벽 치수")?.getAttribute("aria-pressed")).toBe("true")
+    await first.click("벽 치수")
+
+    const second = await setup()
+    await second.click("2D")
+    expect(second.button("벽 치수")?.getAttribute("aria-pressed")).toBe("false")
+    await second.click("벽 치수")
+
+    const third = await setup()
+    await third.click("2D")
+    expect(third.button("벽 치수")?.getAttribute("aria-pressed")).toBe("true")
+  })
+  it("can hide wall dimensions when the browser denies access to storage", async () => {
+    vi.stubGlobal("localStorage", {
+      getItem() {
+        throw new Error("blocked")
+      },
+      setItem() {
+        throw new Error("blocked")
+      },
+    })
+    const app = await setup()
+    await app.click("2D")
+    expect(app.button("벽 치수")?.getAttribute("aria-pressed")).toBe("true")
+    await app.click("벽 치수")
+    expect(app.button("벽 치수")?.getAttribute("aria-pressed")).toBe("false")
   })
   it("shows camera controls during editing and remembers the plan dimension switch across view changes", async () => {
     const app = await setup()

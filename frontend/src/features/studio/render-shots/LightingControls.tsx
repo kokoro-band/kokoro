@@ -1,4 +1,4 @@
-import { presetLighting } from "./lighting"
+import { presetLighting, temperatureRange } from "./lighting"
 import type { ShotLighting, ShotSettings } from "./types"
 
 const sliders = [
@@ -16,6 +16,8 @@ export function LightingControls({
   onChange: (next?: ShotLighting) => void
 }) {
   const values = settings.lighting ?? presetLighting(settings.time)
+  const kelvin = values.colorTemperature
+  const temperatureLabel = kelvin === undefined ? "시간대 기본" : kelvin + " K"
   return (
     <details className="shot-lighting">
       <summary>조명 조절</summary>
@@ -46,6 +48,25 @@ export function LightingControls({
             </label>
           )
         })}
+        <label>
+          <span>
+            조명 색온도
+            <span>{temperatureLabel}</span>
+          </span>
+          <input
+            type="range"
+            aria-label="조명 색온도"
+            aria-valuetext={temperatureLabel}
+            min={temperatureRange.min}
+            max={temperatureRange.max}
+            step={temperatureRange.step}
+            value={kelvin ?? temperatureRange.neutral}
+            onChange={(e) =>
+              onChange({ ...values, colorTemperature: e.target.valueAsNumber })
+            }
+          />
+          <small>낮추면 따뜻한 빛이 되고 높이면 차가운 빛이 돼요.</small>
+        </label>
         <button
           type="button"
           className="shot-button"

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from "vite-plus/test"
 import { sampleProject } from "./data"
+import { switchFloor } from "./floors"
 import {
   activateLocalProject,
   deleteLocalProject,
@@ -45,6 +46,32 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
   localStorage.clear()
+})
+
+it("archives an upper-floor edit without replacing the downstairs plan or other floor metadata", async () => {
+  const imported = {
+    ...a,
+    floors: a.floors.map((floor) => ({
+      ...floor,
+      ceilingProfile: { finish: "lime" },
+    })),
+  }
+  await saveLocalProject(imported)
+  const upper = switchFloor(getLocalProject(a.id), "floor-b")
+  const upstairsChair = { ...a.furniture[0], id: "upstairs-only" }
+  const viewed = await saveLocalProject({
+    ...upper,
+    furniture: [upstairsChair],
+  })
+  expect(viewed.activeFloorId).toBe("floor-b")
+  expect(viewed.furniture).toEqual([upstairsChair])
+  const stored = getLocalProject(a.id)
+  expect(stored.activeFloorId).toBeUndefined()
+  expect(stored.furniture).toEqual(a.furniture)
+  expect(stored.floors?.[1]).toMatchObject({
+    furniture: [upstairsChair],
+    ceilingProfile: { finish: "lime" },
+  })
 })
 
 it("keeps the legacy house and its floor metadata independently editable across tabs", async () => {

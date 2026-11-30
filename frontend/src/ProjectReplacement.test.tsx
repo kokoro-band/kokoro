@@ -95,7 +95,23 @@ describe("guest project library", () => {
       room: undefined,
       furniture: [],
     }
-    for (const item of [different, blank])
+    const upstairs = {
+      ...blank,
+      id: "only-upstairs",
+      name: "윗층만 있는 집",
+      floors: [
+        { id: "ground", name: "1층", height: 2.4, elevation: 0 },
+        {
+          id: "upper",
+          name: "2층",
+          height: 2.4,
+          elevation: 2.4,
+          room: sampleProject.room,
+          furniture: [],
+        },
+      ],
+    }
+    for (const item of [different, blank, upstairs])
       localStorage.setItem("kokoro-project-v2:" + item.id, JSON.stringify(item))
     const ui = await setup(mine)
     await ui.click("우리 집 프로젝트 메뉴")
@@ -115,6 +131,9 @@ describe("guest project library", () => {
       )
       expect(button.querySelector("button, [tabindex]")).toBeNull()
     }
+    const upper = ui.find("윗층만 있는 집 열기")!
+    expect(upper.querySelector(".room-outline-walls")).not.toBeNull()
+    expect(upper.getAttribute("aria-description")).toBeNull()
     const empty = ui.find("우리 집 3 열기")!
     expect(empty.querySelector('[aria-hidden="true"]')?.textContent).toContain(
       "빈 도면"

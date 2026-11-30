@@ -1,3 +1,4 @@
+import { Color, MathUtils } from "three"
 import type { ShotLighting, ShotSettings } from "./types"
 
 const presets = {
@@ -21,6 +22,23 @@ const presets = {
   },
 }
 
+export const temperatureRange = {
+  min: 2700,
+  neutral: 6500,
+  max: 8500,
+  step: 100,
+}
+
+function lightColor(kelvin: number) {
+  const { min, neutral, max } = temperatureRange
+  const value = MathUtils.clamp(kelvin, min, max)
+  // These tints approximate the appearance of warmer and cooler room light.
+  const white = new Color("#fff6e8")
+  const tint = new Color(value < neutral ? "#ffb875" : "#b9d2ff")
+  const span = value < neutral ? neutral - min : max - neutral
+  return "#" + white.lerp(tint, Math.abs(value - neutral) / span).getHexString()
+}
+
 export function presetLighting(time: ShotSettings["time"]): ShotLighting {
   const [x, y, z] = presets[time].position
   const toDegrees = 180 / Math.PI
@@ -37,7 +55,14 @@ export function renderLighting(
 ) {
   const preset = presets[settings.time]
   const controls = settings.lighting
-  if (!controls) return { ...preset, sunIntensity: 2.2, ambientIntensity: 1.9 }
+  const roomLight = "#fffaf0"
+  if (!controls)
+    return { ...preset, roomLight, sunIntensity: 2.2, ambientIntensity: 1.9 }
+
+  const tint =
+    controls.colorTemperature === undefined
+      ? undefined
+      : lightColor(controls.colorTemperature)
 
   // North points to the top of the plan (-Z); east is +X.
   const radians = Math.PI / 180
@@ -47,6 +72,8 @@ export function renderLighting(
   const horizontal = Math.cos(height) * distance
   return {
     ...preset,
+    sun: tint ?? preset.sun,
+    roomLight: tint ?? roomLight,
     position: [
       Math.sin(direction) * horizontal,
       Math.sin(height) * distance,

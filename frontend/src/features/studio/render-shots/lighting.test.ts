@@ -34,3 +34,22 @@ describe("lighting a render", () => {
     expect(east.ambientIntensity).toBeCloseTo(1.9 * 1.5)
   })
 })
+
+it("renders warmer and cooler colors without changing the preset intensity or sky", () => {
+  const time = "day"
+  const original = renderLighting({ time })
+  const lighting = presetLighting(time)
+  const warmSettings = { ...lighting, colorTemperature: 2700 }
+  const coolSettings = { ...lighting, colorTemperature: 8500 }
+  const warm = renderLighting({ time, lighting: warmSettings })
+  const cool = renderLighting({ time, lighting: coolSettings })
+  const colorBalance = (color: string) =>
+    parseInt(color.slice(1, 3), 16) - parseInt(color.slice(5, 7), 16)
+  expect(colorBalance(warm.sun)).toBeGreaterThan(colorBalance(original.sun))
+  expect(colorBalance(cool.sun)).toBeLessThan(colorBalance(original.sun))
+  for (const result of [warm, cool]) {
+    expect(result.sky).toBe(original.sky)
+    expect(result.sunIntensity).toBe(original.sunIntensity)
+    expect(result.ambientIntensity).toBe(original.ambientIntensity)
+  }
+})

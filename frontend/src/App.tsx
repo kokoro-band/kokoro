@@ -240,6 +240,17 @@ function Studio() {
                 }
                 onDirtyChange={setStructureDirty}
                 onDraftChange={studio.rememberRoomDraft}
+                onCreateFromPlan={
+                  studio.project.room ||
+                  studio.floors.length > 1 ||
+                  studio.project.furniture.length
+                    ? async (name, room) => {
+                        const created = await studio.createProject(name, room)
+                        if (created) resetNavigation("arrange")
+                        return created
+                      }
+                    : undefined
+                }
                 onApply={(nextRoom) => {
                   setApplying(true)
                   void studio.applyRoom(nextRoom).then((saved) => {

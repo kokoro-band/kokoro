@@ -16,6 +16,7 @@ import {
   sendCommand,
   uploadPlan,
 } from "./project-api"
+import { canonicalProject } from "./floors"
 import type { Point2, Project, RoomModel } from "./types"
 
 export const projectKeys = {
@@ -61,7 +62,10 @@ export function executeProjectMutation<TData, TVariables>(
 }
 
 function cacheProject(queryClient: QueryClient, project: Project) {
-  queryClient.setQueryData(projectKeys.detail(project.id), project)
+  queryClient.setQueryData(
+    projectKeys.detail(project.id),
+    project.activeFloorId ? canonicalProject(project) : project
+  )
 }
 
 export function createProjectMutationOptions(queryClient: QueryClient) {

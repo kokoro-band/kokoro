@@ -1,4 +1,10 @@
 import {
+  maxFloorCount,
+  maxFloorNameLength,
+  maxFloorHeight,
+  minFloorHeight,
+} from "./floors"
+import {
   restoreSourceDefaults,
   sourceCatalog,
   studioCatalog,
@@ -10,6 +16,7 @@ import {
   type FurnitureSize,
   type Point2,
   type Project,
+  type ProjectFloor,
   type RoomModel,
 } from "./types"
 import {
@@ -284,33 +291,59 @@ function furnitureOptions(
   }
 }
 
+function storedFurniture(input: unknown): Furniture[] {
+  const ids = new Set<string>()
+  return list(input, maxFurnitureCount).map((value) => {
+    const item = record(value)
+    const catalogId = id(item.catalogId)
+    const size = furnitureSizeOf(catalogId, item.size)
+    return {
+      id: id(item.id, ids),
+      catalogId,
+      name: text(item.name, 256),
+      category: choice(item.category, furnitureCategories),
+      // Valid out-of-room furniture stays available to the existing repair UI.
+      x: number(item.x),
+      z: number(item.z),
+      rotation: number(item.rotation),
+      color: text(item.color, 64),
+      ...furnitureOptions(item),
+      ...(size ? { size } : {}),
+    }
+  })
+}
+
+function storedFloors(value: unknown): ProjectFloor[] {
+  const ids = new Set<string>()
+  return list(value, maxFloorCount, 1).map((value, index) => {
+    const floor = record(value)
+    const name = text(floor.name, maxFloorNameLength)
+    check(name.trim() === name)
+    const base = {
+      id: id(floor.id, ids),
+      name,
+      elevation: number(floor.elevation, 0, maxFloorCount * maxFloorHeight),
+      height: number(floor.height, minFloorHeight, maxFloorHeight),
+    }
+    if (index === 0) {
+      check(floor.room === undefined && floor.furniture === undefined)
+      return base
+    }
+    return {
+      ...base,
+      ...(floor.room != null ? { room: parseStoredRoom(floor.room) } : {}),
+      furniture: storedFurniture(floor.furniture ?? []),
+    }
+  })
+}
+
 export function parseStoredProject(value: unknown): Project {
   const project = record(value)
   const projectId = text(project.id, 64)
   check(/^[A-Za-z0-9_-]+$/.test(projectId))
   const dimensions = record(project.dimensions)
   const plan = record(project.floorPlan)
-  const ids = new Set<string>()
-  const furniture: Furniture[] = list(project.furniture, maxFurnitureCount).map(
-    (value) => {
-      const item = record(value)
-      const catalogId = id(item.catalogId)
-      const size = furnitureSizeOf(catalogId, item.size)
-      return {
-        id: id(item.id, ids),
-        catalogId,
-        name: text(item.name, 256),
-        category: choice(item.category, furnitureCategories),
-        // Valid out-of-room furniture stays available to the existing repair UI.
-        x: number(item.x),
-        z: number(item.z),
-        rotation: number(item.rotation),
-        color: text(item.color, 64),
-        ...furnitureOptions(item),
-        ...(size ? { size } : {}),
-      }
-    }
-  )
+  const furniture = storedFurniture(project.furniture)
   const size = number(plan.size, 0)
   check(Number.isSafeInteger(size))
   return {
@@ -324,6 +357,7 @@ export function parseStoredProject(value: unknown): Project {
     },
     ...(project.room != null ? { room: parseStoredRoom(project.room) } : {}),
     furniture,
+    ...(project.floors != null ? { floors: storedFloors(project.floors) } : {}),
     floorPlan: {
       fileName: text(plan.fileName, 255, true),
       size,

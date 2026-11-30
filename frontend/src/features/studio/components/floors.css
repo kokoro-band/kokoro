@@ -1,0 +1,79 @@
+.app-bar-start .project-switcher {
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+.project-switcher .project-switcher-name,
+.floor-trigger .floor-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.floor-control {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--seed-dimension-x0_5);
+  padding-left: var(--seed-dimension-x2);
+  border-left: 1px solid var(--line);
+}
+
+.floor-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seed-dimension-x4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.floor-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 8rem) auto;
+  gap: var(--seed-dimension-x2) var(--seed-dimension-x3);
+  align-items: end;
+}
+
+.floor-row > .seed-text,
+.floor-row > p,
+.floor-row > span {
+  grid-column: 1 / -1;
+}
+
+.floor-row-actions {
+  display: flex;
+  gap: var(--seed-dimension-x1);
+}
+
+.floor-dialog-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--seed-dimension-x3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.floor-dialog {
+  width: min(32rem, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+}
+.floor-dialog .seed-content-dialog__body {
+  overflow: auto;
+}
+.floor-control .floor-trigger {
+  max-width: 6.5rem;
+}
+@media (max-width: 650px) {
+  .floor-control {
+    padding-inline-start: 0;
+    border: 0;
+  }
+  .floor-control .floor-trigger {
+    max-width: 5rem;
+  }
+  .floor-dialog .floor-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 5.5rem) auto;
+  }
+}

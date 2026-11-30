@@ -80,6 +80,22 @@ export class ProjectWriteQueue {
     return this.running !== null || this.pending.length > 0
   }
 
+  whenIdle() {
+    return this.idle
+  }
+
+  selectFloor(project: Project) {
+    if (
+      this.busy ||
+      this.closed ||
+      this.conflict ||
+      project.id !== this.projectId
+    )
+      throw new Error("저장이 끝난 뒤 층을 바꿔 주세요.")
+    this.savedProject = project
+    this.interruptedUnlocks.clear()
+  }
+
   /** Explicit recovery only: never call this just because a background GET completed. */
   resumeWith(project: Project) {
     if (this.closed || this.busy || project.id !== this.projectId)

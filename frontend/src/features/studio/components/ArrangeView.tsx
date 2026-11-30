@@ -378,7 +378,7 @@ export function ArrangeView({
       selected={selected}
       issue={selectedIssue?.reason}
       bounds={studio.roomBounds}
-      onResize={studio.resizeSelected}
+      onEditPhotoFurniture={studio.editSelectedPhotoFurniture}
       onPlace={placeSelected}
       onPreview={(update) => studio.previewSelected(update)}
       onCommitPreview={commitMove}

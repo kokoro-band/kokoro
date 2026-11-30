@@ -556,6 +556,118 @@ describe("PlanImport file recovery with real SEED and analysis", () => {
     }
   )
 
+  it.each([
+    [
+      "인천가정 루원시티루에블리 49A형 (4층 이상)",
+      ["침실 1", "침실 2"],
+      ["공용욕실", "현관"],
+      "대피공간",
+    ],
+    [
+      "부산기장 웨이브리즈 55A형",
+      [
+        "침실 1",
+        "침실 2",
+        "침실 3",
+        "팬트리",
+        "다용도실",
+        "드레스룸",
+        "파우더룸",
+      ],
+      ["공용욕실", "다용도실", "부부욕실", "현관"],
+      "기본형",
+    ],
+    [
+      "부산기장 웨이브리즈 59A형",
+      [
+        "침실 1",
+        "침실 2",
+        "침실 3",
+        "팬트리",
+        "다용도실",
+        "드레스룸",
+        "파우더룸",
+      ],
+      ["공용욕실", "다용도실", "부부욕실", "현관"],
+      "기본형",
+    ],
+    ["부산만덕5 e편한세상 금정산 39형", ["침실"], ["욕실", "현관"], "비확장형"],
+    [
+      "부산만덕5 e편한세상 금정산 51형",
+      ["침실 1", "침실 2"],
+      ["욕실", "현관"],
+      "확장형",
+    ],
+  ] as const)(
+    "imports and restores the named LH spaces of %s",
+    async (name, bedrooms, tiles, scope) => {
+      const ui = setup()
+      ui.click("공개 도면 찾기")
+      ui.click(name)
+      await ui.decode()
+      await ui.analyze()
+      expect(ui.imported).not.toHaveBeenCalled()
+      ui.click("이 배치로 시작")
+      const draft: RoomDraft = ui.imported.mock.lastCall![0]
+      const model = buildRoomModel(draft)
+      const names = model.rooms.map((r) => r.name)
+      expect(names).toEqual(
+        expect.arrayContaining(["주방/식당", "거실", ...bedrooms, ...tiles])
+      )
+      expect(names).not.toContain("발코니")
+      expect(ui.text()).toContain(scope)
+      expect(
+        model.rooms
+          .filter((r) => r.floorFinish === "stone")
+          .map((r) => r.name)
+          .sort()
+      ).toEqual(tiles)
+      const kitchen = draft.rooms.find((r) => r.name === "주방/식당")!
+      const living = draft.rooms.find((r) => r.name === "거실")!
+      expect(kitchen.z + kitchen.depth).toBeCloseTo(living.z)
+      const center =
+        (Math.max(kitchen.x, living.x) +
+          Math.min(kitchen.x + kitchen.width, living.x + living.width)) /
+        2
+      expect(
+        model.walls.some(
+          ({ a, b }) =>
+            a[1] === living.z &&
+            b[1] === living.z &&
+            Math.min(a[0], b[0]) < center &&
+            Math.max(a[0], b[0]) > center
+        )
+      ).toBe(false)
+      expect(
+        model.openings.filter((o) => o.type === "door").length
+      ).toBeGreaterThanOrEqual(3)
+      expect(
+        model.openings.filter((o) => o.type === "window").length
+      ).toBeGreaterThanOrEqual(2)
+      expect(buildRoomModel(draftFromModel(model), model.openings)).toEqual(
+        model
+      )
+      for (const flip of ["좌우 반전", "상하 반전", "좌우 반전"]) {
+        ui.click(flip)
+        ui.click("이 배치로 시작")
+        const mirrored = buildRoomModel(ui.imported.mock.lastCall![0])
+        expect(mirrored.rooms.map((r) => r.name)).toEqual(names)
+        expect(mirrored.openings).toHaveLength(model.openings.length)
+      }
+      for (const area of [5, 30, 100]) {
+        ui.area(String(area))
+        ui.click("다시 찾기")
+        await ui.analyze()
+        ui.click("이 배치로 시작")
+        const sized: RoomDraft = ui.imported.mock.lastCall![0]
+        expect(Math.abs(draftAreaPyeong(sized) - area)).toBeLessThan(0.7)
+        expect(buildRoomModel(sized).openings).toHaveLength(
+          model.openings.length
+        )
+      }
+    }
+  )
+
   it("reads the chosen pixels for a Galmae crop or a separately uploaded file of the same name", async () => {
     const ui = setup()
     ui.click("공개 도면 찾기")

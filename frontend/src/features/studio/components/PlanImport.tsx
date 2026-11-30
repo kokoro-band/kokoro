@@ -614,8 +614,9 @@ export function PlanImport({
                   </Type>
                   {traced && (
                     <Type variant="caption">
-                      발코니와 대피공간을 제외한 가구 배치용 초안이에요. 방
-                      크기와 문 위치는 구조에서 조정할 수 있어요.
+                      {source.publicPlan.trace?.note ??
+                        "발코니와 대피공간을 제외한 가구 배치용 초안이에요."}{" "}
+                      방 크기와 문 위치는 구조에서 조정할 수 있어요.
                     </Type>
                   )}
                   <PublicPlanOrientation

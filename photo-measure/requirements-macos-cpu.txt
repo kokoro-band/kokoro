@@ -1,0 +1,11 @@
+-r requirements-test.txt
+
+# Apple Silicon과 Python 3.12에서 확인한 PyTorch, torchvision, SAM 조합.
+torch==2.15.0
+torchvision==0.29.2
+transformers==5.24.1
+
+# requirements-moge.txt의 MoGe-2 추론에 필요한 패키지.
+opencv-python-headless
+scipy>=1.8
+utils3d_moge @ git+https://github.com/EasternJournalist/utils3d-moge.git@62f09d58509485564e24d5d9f6aac9ee9ebc0c37

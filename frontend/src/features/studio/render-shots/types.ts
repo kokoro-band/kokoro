@@ -13,6 +13,13 @@ export type ReadCamera = () => {
   interior?: boolean
   doorAngles: Map<string, number>
 }
+export type ShotLighting = {
+  azimuth: number
+  elevation: number
+  sunlight: number
+  ambient: number
+}
+
 export type ShotSettings = {
   camera: CameraMode
   resolution: number
@@ -20,6 +27,7 @@ export type ShotSettings = {
   room: number
   quality: "standard" | "high"
   time: "day" | "morning" | "sunset"
+  lighting?: ShotLighting
 }
 export function imageDimensions(settings: ShotSettings) {
   if (settings.camera === "panorama")

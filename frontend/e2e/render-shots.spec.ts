@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test"
+import { expect, type Locator } from "@playwright/test"
 import { suite as test } from "./helpers"
 import { openRenderStudio } from "./render-studio"
 import { readFile } from "node:fs/promises"
@@ -136,4 +136,60 @@ test("room panoramas download as 2:1 PNGs and turn with the keyboard", async ({
   await page.keyboard.press("ArrowRight")
   await page.keyboard.press("ArrowUp")
   expect((await viewer.screenshot()).equals(before)).toBe(false)
+})
+
+async function centerBrightness(image: Locator) {
+  return image.evaluate(async (element) => {
+    const photo = element as HTMLImageElement
+    await photo.decode()
+    const canvas = document.createElement("canvas")
+    canvas.width = canvas.height = 16
+    const context = canvas.getContext("2d")!
+    context.drawImage(
+      photo,
+      photo.naturalWidth / 4,
+      photo.naturalHeight / 4,
+      photo.naturalWidth / 2,
+      photo.naturalHeight / 2,
+      0,
+      0,
+      16,
+      16
+    )
+    const { data } = context.getImageData(0, 0, 16, 16)
+    let sum = 0
+    for (let i = 0; i < data.length; i += 4)
+      sum += (data[i] + data[i + 1] + data[i + 2]) / 3
+    return sum / (16 * 16)
+  })
+}
+
+test("manual sunlight changes preview and saved PNG and resets to the chosen preset @narrow", async ({
+  page,
+  projectIds,
+}) => {
+  const dialog = await openRenderStudio(page, projectIds)
+  await dialog.getByLabel("카메라", { exact: true }).selectOption("top")
+  await dialog.getByLabel("시간대").selectOption("morning")
+  const preview = dialog.getByRole("img", { name: "집 전체 위에서 미리보기" })
+  await expect(preview).toBeVisible()
+  const lit = await centerBrightness(preview)
+  await expect(dialog.getByText("조명 조절", { exact: true })).toBeVisible()
+  await dialog.getByText("조명 조절", { exact: true }).click()
+  const direction = dialog.getByRole("slider", { name: "햇빛 방향" })
+  const presetDirection = await direction.inputValue()
+  await direction.press("Home")
+  await dialog.getByRole("slider", { name: "햇빛 높이" }).press("End")
+  await dialog.getByRole("slider", { name: "햇빛 밝기" }).press("Home")
+  await dialog.getByRole("slider", { name: "실내 밝기" }).press("Home")
+  await expect.poll(() => centerBrightness(preview)).toBeLessThan(lit - 18)
+  await dialog.getByRole("button", { name: "촬영하기", exact: true }).click()
+  await dialog.getByRole("button", { name: /집 전체 위에서.*열기/ }).click()
+  const original = dialog.locator(".shot-stage img")
+  expect(await centerBrightness(original)).toBeLessThan(lit - 18)
+  await dialog.getByRole("button", { name: "촬영", exact: true }).click()
+  await dialog.getByText("조명 조절", { exact: true }).click()
+  await dialog.getByRole("button", { name: "조명 초기화" }).click()
+  await expect(direction).toHaveValue(presetDirection)
+  await expect.poll(() => centerBrightness(preview)).toBeCloseTo(lit, 0)
 })

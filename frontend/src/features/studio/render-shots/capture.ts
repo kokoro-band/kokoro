@@ -10,28 +10,8 @@ import {
 import { makeFurnitureModel, disposeGroup } from "../scene-models"
 import { overviewDistance } from "../overview-camera"
 import type { Project, RoomLabel, Point2 } from "../types"
+import { renderLighting } from "./lighting"
 import { imageDimensions, type ShotSettings, type ReadCamera } from "./types"
-
-const palettes = {
-  day: {
-    sky: "#ecf0f1",
-    sun: "#fff4de",
-    ground: "#c8c4b9",
-    position: [-4, 9, -4],
-  },
-  morning: {
-    sky: "#e2eef7",
-    sun: "#ffe1aa",
-    ground: "#c0beb1",
-    position: [-7, 5, 2],
-  },
-  sunset: {
-    sky: "#efcbb8",
-    sun: "#ffb274",
-    ground: "#bba6a6",
-    position: [7, 3, -3],
-  },
-}
 
 function png(canvas: HTMLCanvasElement) {
   return new Promise<Blob>((resolve, reject) =>
@@ -261,13 +241,20 @@ export async function captureShot(
     renderer.toneMapping = THREE.ACESFilmicToneMapping
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = THREE.PCFShadowMap
-    const palette = palettes[settings.time]
+    const palette = renderLighting(settings)
     const bounds = project.room?.bounds ?? project.dimensions
     const extent = Math.max(bounds.width, bounds.depth)
     const scene = new THREE.Scene()
     scene.background = new THREE.Color(palette.sky)
-    scene.add(stage, new THREE.HemisphereLight("#fffaf0", palette.ground, 1.9))
-    light = new THREE.DirectionalLight(palette.sun, 2.2)
+    scene.add(
+      stage,
+      new THREE.HemisphereLight(
+        "#fffaf0",
+        palette.ground,
+        palette.ambientIntensity
+      )
+    )
+    light = new THREE.DirectionalLight(palette.sun, palette.sunIntensity)
     light.position
       .fromArray(palette.position)
       .multiplyScalar(Math.max(extent / 7, 1))

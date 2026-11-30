@@ -37,6 +37,22 @@ describe("isolated E2E runtime", () => {
       expect(result.stderr).not.toContain("UNEXPECTED_CHILD_PROCESS")
     }
   )
+  it("gives the combined run time to finish both viewports while retaining the narrower deadline for a single suite", () => {
+    expect(serverTestSetup([], "/repo/frontend")).toHaveProperty(
+      "timeoutMs",
+      20 * 60_000
+    )
+    for (const args of [
+      ["--project=desktop"],
+      ["--project=narrow"],
+      ["--suite=uploads"],
+      ["--ollama"],
+    ])
+      expect(serverTestSetup(args, "/repo/frontend")).toHaveProperty(
+        "timeoutMs",
+        15 * 60_000
+      )
+  })
   it("runs every configured project by default", () => {
     expect(playwrightArguments()).toEqual(["exec", "playwright", "test"])
     expect(playwrightArguments([])).toEqual(["exec", "playwright", "test"])
@@ -89,6 +105,7 @@ describe("isolated E2E runtime", () => {
       serverTestSetup([], "/repo/frontend", { KOKORO_E2E_BACKEND: "/other" })
     ).toEqual({
       backend: "/repo/backend",
+      timeoutMs: 20 * 60_000,
       args: ["exec", "playwright", "test"],
     })
   })
@@ -99,6 +116,7 @@ describe("isolated E2E runtime", () => {
       })
     ).toEqual({
       backend: "/dependency/backend",
+      timeoutMs: 15 * 60_000,
       args: [
         "exec",
         "playwright",
@@ -109,6 +127,7 @@ describe("isolated E2E runtime", () => {
     })
     expect(serverTestSetup(["--ollama"], "/repo/frontend", {})).toEqual({
       backend: "/repo/backend",
+      timeoutMs: 15 * 60_000,
       args: [
         "exec",
         "playwright",
@@ -131,6 +150,7 @@ describe("isolated E2E runtime", () => {
       )
     ).toEqual({
       backend: "/repo/backend",
+      timeoutMs: 15 * 60_000,
       args: [
         "exec",
         "playwright",

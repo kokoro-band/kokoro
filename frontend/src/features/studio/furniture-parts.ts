@@ -18,6 +18,7 @@ interface FurniturePart {
   y?: number[]
   z?: number[]
   color?: string
+  radial?: { axis: string; count: number; center: number[] }
   opacity?: number
   metal?: number
 }
@@ -46,20 +47,27 @@ function partGeometry(part: FurniturePart) {
   if (part.path) {
     const segments = part.path
       .slice(1)
-      .map((end, index) => barGeometry([part.path![index], end], part.radius!))
+      .map((end, index) =>
+        barGeometry([part.path![index], end], part.radius!, part.segments)
+      )
     const joined = mergeGeometries(segments)
     for (const segment of segments) segment.dispose()
     return joined
   }
-  return barGeometry(part.bar!, part.radius!)
+  return barGeometry(part.bar!, part.radius!, part.segments)
 }
 
-function barGeometry(points: number[][], radius: number) {
+function barGeometry(points: number[][], radius: number, sides = 12) {
   const [start, end] = points.map((point) =>
     new THREE.Vector3().fromArray(point)
   )
   const axis = end.clone().sub(start)
-  const geometry = new THREE.CylinderGeometry(radius, radius, axis.length(), 12)
+  const geometry = new THREE.CylinderGeometry(
+    radius,
+    radius,
+    axis.length(),
+    sides
+  )
   geometry.applyQuaternion(
     new THREE.Quaternion().setFromUnitVectors(
       new THREE.Vector3(0, 1, 0),
@@ -81,6 +89,27 @@ export function makeFurnitureFromParts(id: string, color: string) {
       for (const y of part.y ?? [0]) {
         for (const z of part.z ?? [0])
           copies.push(source.clone().translate(x, y, z))
+      }
+    }
+    if (part.radial) {
+      const { axis, count, center } = part.radial
+      const originals = [...copies]
+      const direction =
+        axis === "y" ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1)
+      const [cx, cy, cz] = center
+      for (let i = 1; i < count; i++) {
+        const rotation = new THREE.Matrix4().makeRotationAxis(
+          direction,
+          (2 * Math.PI * i) / count
+        )
+        for (const original of originals)
+          copies.push(
+            original
+              .clone()
+              .translate(-cx, -cy, -cz)
+              .applyMatrix4(rotation)
+              .translate(cx, cy, cz)
+          )
       }
     }
     // Each repeated lattice strip shares one draw call with its neighbours.

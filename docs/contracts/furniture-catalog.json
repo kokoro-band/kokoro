@@ -805,6 +805,60 @@
         "modelAsset": "laundry-drying-rack.glb",
         "modelSha256": "68643ff111fffb9e25db5cdccec7018a645a9accaeb9abb51b96c6d96333e508"
       }
+    },
+    {
+      "id": "air-floor-ac",
+      "name": "스탠드 에어컨",
+      "category": "설비",
+      "description": "높이 174cm의 슬림 냉방기. 세로 송풍구와 하단 흡기구가 있는 코코로 예제 가전",
+      "price": 799000,
+      "width": 0.42,
+      "depth": 0.32,
+      "color": "#CAD5C8",
+      "modelUrl": "/models/air-floor-ac.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "air-floor-ac.glb",
+        "modelSha256": "2a94e295463f8dae4a8d5ff93b79ebf9de4b1bee8cbfd57873e3d905287cdfa2"
+      }
+    },
+    {
+      "id": "air-cylinder-purifier",
+      "name": "원통형 공기청정기",
+      "category": "설비",
+      "description": "높이 56cm의 세이지 공기청정기. 하부 필터 흡기구와 상단 토출구가 있는 코코로 예제 가전",
+      "price": 179000,
+      "width": 0.32,
+      "depth": 0.32,
+      "color": "#9BAF99",
+      "modelUrl": "/models/air-cylinder-purifier.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "air-cylinder-purifier.glb",
+        "modelSha256": "7c5f8473a5739143f7b1cba1b06b6e070fbb833eeee4590dea6b5da9e938e8c3"
+      }
+    },
+    {
+      "id": "air-pedestal-fan",
+      "name": "스탠드 선풍기",
+      "category": "설비",
+      "description": "높이 112cm의 받침형 선풍기. 보호망 안쪽의 다섯 날개와 금속 지지대를 갖춘 코코로 예제 가전",
+      "price": 89000,
+      "width": 0.4,
+      "depth": 0.36,
+      "color": "#D2DACA",
+      "modelUrl": "/models/air-pedestal-fan.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "air-pedestal-fan.glb",
+        "modelSha256": "5c5fdec371dfe79bbcf9443f764995f39efb87cfc600a00198ad8781e3c5fbac"
+      }
     }
   ],
   "dimensionKind": "mixed",

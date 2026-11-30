@@ -14,7 +14,7 @@ from math import cos, pi, radians, sin
 from pathlib import Path
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 
 def rgba(color):
@@ -420,12 +420,15 @@ def furniture_from_parts(item):
         if "opacity" in part:
             surface.node_tree.nodes.get("Principled BSDF").inputs["Alpha"].default_value = part["opacity"]
             surface.surface_render_method = "BLENDED"
+        radial = part.get("radial")
+        if radial:
+            before = set(scene.objects)
         for x, y, z in product(*(part.get(axis, [0]) for axis in "xyz")):
             center = (x, -z, y)
             if "path" in part or "bar" in part:
                 points = [(px + x, -pz - z, py + y)
                           for px, py, pz in (part.get("path") or part["bar"])]
-                sides = 16 if "path" in part else 12
+                sides = part.get("segments", 16 if "path" in part else 12)
                 for start, end in pairwise(points):
                     rod(label, start, end, part["radius"], part["radius"], surface, sides)
                 continue
@@ -443,6 +446,20 @@ def furniture_from_parts(item):
                     obj.location = center
                 else:
                     ring(label, center, profile, surface, segments, caps=False)
+
+        if radial:
+            bpy.context.view_layer.update()
+            originals = [obj for obj in scene.objects if obj not in before]
+            x, y, z = radial["center"]
+            origin = Vector((x, -z, y))
+            axis = Vector((0, 0, 1) if radial["axis"] == "y" else (0, -1, 0))
+            for i in range(1, radial["count"]):
+                rotation = Matrix.Rotation(2 * pi * i / radial["count"], 4, axis)
+                transform = Matrix.Translation(origin) @ rotation @ Matrix.Translation(-origin)
+                for original in originals:
+                    duplicate = original.copy()
+                    scene.collection.objects.link(duplicate)
+                    duplicate.matrix_world = transform @ original.matrix_world
 
 
 def poang_chair(item):
@@ -1410,6 +1427,9 @@ builders = {
     "bath-slim-vanity": (furniture_from_parts, 0.98),
     "bath-glass-shower": (furniture_from_parts, 2.02),
     "kitchen-induction-base": (furniture_from_parts, 0.9),
+    "air-floor-ac": (furniture_from_parts, 1.74),
+    "air-cylinder-purifier": (furniture_from_parts, 0.56),
+    "air-pedestal-fan": (furniture_from_parts, 1.12),
     "laundry-drum-washer": (furniture_from_parts, 0.8),
     "laundry-woven-basket": (furniture_from_parts, 0.52),
     "laundry-drying-rack": (furniture_from_parts, 0.95),

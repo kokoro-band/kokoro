@@ -24,6 +24,7 @@ import {
   isUpperFloorActive,
 } from "../floors"
 import { saveFloors } from "../project-api"
+import { kallaxColorOptions } from "../kallax-color-options"
 import { importRecentFinishes } from "../local-finish-import"
 import { finishSelection, type Surface } from "../room-finishes"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
@@ -1020,6 +1021,28 @@ export function useStudioController() {
     commitFurniture(
       furniture.map((item) =>
         item.id === current.id ? { ...item, [axis]: !item[axis] } : item
+      )
+    )
+  }
+
+  function changeSelectedKallaxColor(catalogId: string) {
+    const furniture = projectRef.current.furniture
+    const current = furniture.find((item) => item.id === selectedId)
+    if (!current || current.locked || current.catalogId === catalogId) return
+    const color = kallaxColorOptions(current.catalogId).find(
+      ({ item }) => item.id === catalogId
+    )?.item
+    if (!color) return
+    commitFurniture(
+      furniture.map((item) =>
+        item.id === current.id
+          ? {
+              ...item,
+              catalogId: color.id,
+              name: color.name,
+              color: color.color,
+            }
+          : item
       )
     )
   }
@@ -2449,6 +2472,7 @@ export function useStudioController() {
     moveSelectedToFloor,
     deleteSelected,
     flipSelected,
+    changeSelectedKallaxColor,
     toggleSelectedLock,
     hiddenFurniture,
     setFurnitureHidden,

@@ -253,7 +253,22 @@ suite(
     const saved = savedResponse(page, "/projects/" + initial.id + "/room")
     await page.getByRole("button", { name: "구조 저장", exact: true }).click()
     const project = await projectResponse(await saved)
-    expect(project.room!.rooms.length).toBeGreaterThan(1)
+    expect(project.room!.rooms.map((room) => room.name)).toEqual(
+      expect.arrayContaining([
+        "침실 1",
+        "침실 2",
+        "침실 3",
+        "부부욕실",
+        "공용욕실",
+        "주방/식당",
+      ])
+    )
+    expect(
+      project.room!.openings.filter((opening) => opening.type === "door")
+    ).toHaveLength(7)
+    expect(
+      project.room!.openings.filter((opening) => opening.type === "window")
+    ).toHaveLength(4)
     await page.reload()
     expect((await read(request, initial.id)).room).toEqual(project.room)
   }
@@ -328,7 +343,14 @@ suite(
     expect(project.id).not.toBe(source.id)
     expect(project.name).toBe(name)
     expect(project.furniture).toEqual([])
-    expect(project.room.rooms.length).toBeGreaterThan(1)
+    expect(project.room.rooms).toHaveLength(11)
+    expect(project.room.openings).toHaveLength(11)
+    expect(project.room.openings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: "door" }),
+        expect.objectContaining({ type: "window" }),
+      ])
+    )
     expectPersistedProject(await read(request, project.id), project)
     await page.reload()
     await expect(

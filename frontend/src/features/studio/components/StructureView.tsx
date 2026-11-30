@@ -496,7 +496,8 @@ export function StructureView({
   }
 
   function importPlan(next: RoomDraft, areaPyeong: number) {
-    history.reset({ draft: next, openings: [] })
+    const { initialOpenings = [], ...draft } = next
+    history.reset({ draft, openings: initialOpenings })
     setAreaInput(areaPyeong)
     setSelectedId(next.rooms[0]?.id ?? null)
     setTool("select")

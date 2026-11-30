@@ -8,6 +8,7 @@ Pass catalog IDs after the output path to rebuild individual pieces.
 import argparse
 import json
 import random
+import runpy
 import sys
 from itertools import pairwise, product
 from math import cos, pi, radians, sin
@@ -15,6 +16,8 @@ from pathlib import Path
 
 import bpy
 from mathutils import Vector
+
+surfaces = runpy.run_path(str(Path(__file__).with_name("furniture_surfaces.py")))
 
 
 def rgba(color):
@@ -680,6 +683,7 @@ def finish_model(item, height):
         obj for obj in bpy.context.selected_objects if obj.type == "MESH"
     )
     bpy.ops.object.convert(target="MESH")
+    textured = not item["id"].startswith("ikea-") and surfaces["unwrap"](bpy.context.selected_objects)
     bpy.ops.object.join()
     obj = bpy.context.object
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
@@ -703,8 +707,12 @@ def finish_model(item, height):
         export_yup=True,
         export_cameras=False,
         export_lights=False,
-        export_texcoords=False,
+        export_texcoords=textured,
     )
+    if textured:
+        if not surface_images:
+            surfaces["write_maps"](output / "surfaces")
+        surfaces["publish"](output / f"{item['id']}.glb", obj, surface_images)
     return obj
 
 
@@ -1417,7 +1425,8 @@ builders = {
 
 
 def generate(catalog, output_dir, ids):
-    global output, scene
+    global output, scene, surface_images
+    surface_images = {}
     output = Path(output_dir).resolve()
     (output / "thumbnails").mkdir(parents=True, exist_ok=True)
     items = {item["id"]: item for item in catalog}
@@ -1426,7 +1435,7 @@ def generate(catalog, output_dir, ids):
         raise ValueError("Unknown catalog item or missing builder")
     # An MCP call may share a Blender session with an open user project.
     # Keep existing datablocks, including unused ones the user has kept for later.
-    resources = (bpy.data.meshes, bpy.data.cameras, bpy.data.lights, bpy.data.materials)
+    resources = (bpy.data.meshes, bpy.data.cameras, bpy.data.lights, bpy.data.materials, bpy.data.images)
     existing = {block.as_pointer() for library in resources for block in library}
     previous = bpy.context.window.scene
     scene = bpy.data.scenes.new("Kokoro product photography")

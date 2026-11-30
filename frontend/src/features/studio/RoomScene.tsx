@@ -82,6 +82,7 @@ type SceneRuntime = {
   scene: THREE.Scene
   furnitureGroup: THREE.Group
   bounds: Bounds
+  setOverviewRoomNames: (visible: boolean) => void
   setInteriorRoomNames: (visible: boolean) => void
   refreshPlanLabels: (furniture: Furniture[]) => void
   interaction: ReturnType<typeof bindSceneInteraction> | null
@@ -97,6 +98,7 @@ type Props = {
   onWalkUnavailable?: () => void
   onDropFinish?: ApplyFinish
   catalogPlacement?: CatalogPlacement
+  showOverviewRoomNames?: boolean
   showInteriorRoomNames?: boolean
   showDimensions?: boolean
   onCameraTools?: (tools: ViewportCameraTools | null) => void
@@ -171,6 +173,7 @@ export function RoomScene({
   xrEntryContainer,
   catalogPlacement,
   onDropFinish,
+  showOverviewRoomNames = true,
   showInteriorRoomNames = false,
   showDimensions = true,
   onCameraTools,
@@ -185,6 +188,14 @@ export function RoomScene({
   )
   const hostRef = useRef<HTMLDivElement>(null)
   const runtimeRef = useRef<SceneRuntime | null>(null)
+  const overviewRoomNamesRef = useRef(showOverviewRoomNames)
+  useEffect(
+    function updateOverviewRoomNames() {
+      overviewRoomNamesRef.current = showOverviewRoomNames
+      runtimeRef.current?.setOverviewRoomNames(showOverviewRoomNames)
+    },
+    [showOverviewRoomNames]
+  )
   const interiorRoomNamesRef = useRef(showInteriorRoomNames)
   useEffect(
     function updateInteriorRoomNames() {
@@ -405,6 +416,17 @@ export function RoomScene({
           floorMaps.get("oak")
         )
       }
+      function setOverviewRoomNames(visible: boolean) {
+        for (const label of roomGroup.children) {
+          // The projected label layout owns sprite visibility when badges overlap.
+          if (
+            label instanceof THREE.Sprite &&
+            label.userData.overviewRoomArea !== undefined
+          )
+            label.material.visible = visible
+        }
+      }
+      setOverviewRoomNames(overviewRoomNamesRef.current)
       const interiorRoomNames = roomGroup.children.filter(
         (node) => node.userData.interiorRoomName !== undefined
       )
@@ -714,6 +736,7 @@ export function RoomScene({
         scene,
         furnitureGroup,
         bounds,
+        setOverviewRoomNames,
         setInteriorRoomNames,
         refreshPlanLabels,
         interaction,

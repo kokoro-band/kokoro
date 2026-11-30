@@ -2,6 +2,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type ChangeEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react"
 import { IconXmarkLine } from "@karrotmarket/react-monochrome-icon"
@@ -33,15 +34,27 @@ import {
 } from "@/features/studio/photo-measure"
 import { furnitureCategories, type Furniture } from "@/features/studio/types"
 
+import { photoSizeReference } from "../photo-size-reference"
 import { MeterField } from "./MeterField"
 
+const sides = [
+  ["width", "가로"],
+  ["depth", "세로"],
+  ["height", "높이"],
+] as const
+type Side = (typeof sides)[number][0]
+
 type Step = "pick" | "box" | "measuring" | "result"
+
+function validSide(value: number | null) {
+  return value !== null && value >= minSideCm && value <= maxSideCm
+}
 
 const photoTips = [
   "가구 위에 올려 둔 물건은 치워 주세요.",
   "바닥이 같이 보이게 찍어 주세요.",
   "정면보다 모서리 쪽에서, 가구 전체가 들어오게 찍어 주세요.",
-  "메신저로 보내면 사진이 압축돼요. 케이블이나 원본 전송으로 옮겨 주세요.",
+  "자동으로 재려면 촬영한 원본 사진을 골라 주세요.",
 ]
 
 /**
@@ -70,10 +83,26 @@ export function PhotoFurnitureDialog({
   } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [measured, setMeasured] = useState<MeasuredSize | null>(null)
-  const [size, setSize] = useState({ width: 0, depth: 0, height: 0 })
+  const [edits, setEdits] = useState<Partial<Record<Side, number | null>>>({})
   const [name, setName] = useState("내 가구")
   const [category, setCategory] = useState<Furniture["category"]>("기타")
+  const reference = measured ? null : photoSizeReference(category)
+  const initialSize = measured
+    ? {
+        width: Math.round(measured.widthCm),
+        depth: Math.round(measured.depthCm),
+        height: Math.round(measured.heightCm),
+      }
+    : reference
+  function dimension(side: Side) {
+    return side in edits ? (edits[side] ?? null) : (initialSize?.[side] ?? null)
+  }
+  const validSize = sides.every(([side]) => validSide(dimension(side)))
+  const invalidDimension = sides.some(([side]) =>
+    side in edits || initialSize ? !validSide(dimension(side)) : false
+  )
   const fileRef = useRef<HTMLInputElement>(null)
+  const cameraRef = useRef<HTMLInputElement>(null)
   const imageRef = useRef<HTMLImageElement>(null)
   const pending = useRef<AbortController | null>(null)
 
@@ -95,6 +124,7 @@ export function PhotoFurnitureDialog({
     setDrag(null)
     setError(null)
     setMeasured(null)
+    setEdits({})
     setName("내 가구")
     setCategory("기타")
   }
@@ -109,9 +139,24 @@ export function PhotoFurnitureDialog({
     setError(null)
     setBox(null)
     setMeasured(null)
+    setEdits({})
+    setCategory("기타")
     setPhoto(file)
     setPreview(URL.createObjectURL(file))
     setStep("box")
+  }
+
+  function chooseFile(event: ChangeEvent<HTMLInputElement>) {
+    pick(event.currentTarget.files?.[0])
+    event.currentTarget.value = ""
+  }
+
+  function enterManually() {
+    pending.current?.abort()
+    pending.current = null
+    setMeasured(null)
+    setError(null)
+    setStep("result")
   }
 
   const point = (event: ReactPointerEvent): [number, number] => [
@@ -147,11 +192,7 @@ export function PhotoFurnitureDialog({
       const result = await measure(photo, box, { signal: controller.signal })
       if (controller.signal.aborted) return
       setMeasured(result)
-      setSize({
-        width: Math.round(result.widthCm),
-        depth: Math.round(result.depthCm),
-        height: Math.round(result.heightCm),
-      })
+      setEdits({})
       setStep("result")
     } catch (caught) {
       if (controller.signal.aborted) return
@@ -167,14 +208,19 @@ export function PhotoFurnitureDialog({
   }
 
   function add() {
+    const widthCm = dimension("width")
+    const depthCm = dimension("depth")
+    const heightCm = dimension("height")
+    if (!validSize || widthCm === null || depthCm === null || heightCm === null)
+      return
     try {
       const placed = onAdd(
         makeCustomFurniture({
           name,
           category,
-          widthCm: size.width,
-          depthCm: size.depth,
-          heightCm: size.height,
+          widthCm,
+          depthCm,
+          heightCm,
         })
       )
       if (placed) close(false)
@@ -221,9 +267,11 @@ export function PhotoFurnitureDialog({
             <ContentDialog.Title>사진으로 가구 추가</ContentDialog.Title>
             <ContentDialog.Description>
               {step === "result"
-                ? "사진으로 추정한 값이라 ±10% 정도 틀릴 수 있어요. 줄자로 잰 값이 있으면 고쳐 주세요."
+                ? measured
+                  ? "사진으로 추정한 치수예요. 촬영 조건에 따라 ±10%보다 차이가 클 수 있어요."
+                  : "가구 종류를 골라 예시 치수로 시작하거나 직접 잰 치수를 입력해 주세요."
                 : step === "pick"
-                  ? "휴대폰으로 찍은 가구 사진을 PC로 옮겨 원본 그대로 골라 주세요."
+                  ? "가구 전체와 바닥이 보이는 사진을 골라 주세요."
                   : "사진 위를 끌어서 가구 전체를 감싸는 상자를 그려 주세요."}
             </ContentDialog.Description>
             <ContentDialog.CloseButton aria-label="닫기">
@@ -237,10 +285,16 @@ export function PhotoFurnitureDialog({
               accept="image/*"
               hidden
               aria-label="가구 사진 파일"
-              onChange={(event) => {
-                pick(event.currentTarget.files?.[0])
-                event.currentTarget.value = ""
-              }}
+              onChange={chooseFile}
+            />
+            <input
+              ref={cameraRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              hidden
+              aria-label="가구 촬영 파일"
+              onChange={chooseFile}
             />
             {step === "pick" && (
               <ul className="photo-tips">
@@ -258,6 +312,7 @@ export function PhotoFurnitureDialog({
                 onPointerDown={startDrag}
                 onPointerMove={moveDrag}
                 onPointerUp={endDrag}
+                onPointerCancel={() => setDrag(null)}
               >
                 <img
                   ref={imageRef}
@@ -284,9 +339,9 @@ export function PhotoFurnitureDialog({
                 크기를 재고 있어요. 10초쯤 걸려요.
               </Type>
             )}
-            {step === "result" && measured && (
+            {step === "result" && (
               <div className="photo-result">
-                {!measured.floorFound && (
+                {measured && !measured.floorFound && (
                   <Callout
                     tone="warning"
                     description="바닥이 잘 보이지 않아 높이가 덜 정확할 수 있어요."
@@ -317,32 +372,55 @@ export function PhotoFurnitureDialog({
                     </SelectGroup>
                   </SelectContent>
                 </SelectRoot>
+                {reference && (
+                  <Type variant="description" as="p">
+                    카탈로그의 ‘{reference.name}’ 치수를 참고했어요.
+                  </Type>
+                )}
                 <div className="photo-size-fields">
-                  {(
-                    [
-                      ["width", "가로"],
-                      ["depth", "세로"],
-                      ["height", "높이"],
-                    ] as const
-                  ).map(([key, label]) => (
-                    <MeterField
-                      key={key}
-                      label={label}
-                      value={size[key]}
-                      min={minSideCm}
-                      max={maxSideCm}
-                      suffix="cm"
-                      step={1}
-                      precision={0}
-                      onCommit={(value) =>
-                        setSize((current) => ({ ...current, [key]: value }))
-                      }
-                    />
+                  {sides.map(([key, label]) => (
+                    <div key={key}>
+                      <MeterField
+                        label={label}
+                        value={dimension(key)}
+                        min={minSideCm}
+                        max={maxSideCm}
+                        suffix="cm"
+                        step={1}
+                        precision={0}
+                        onDraftChange={(value) => {
+                          setError(null)
+                          setEdits((current) => ({ ...current, [key]: value }))
+                        }}
+                      />
+                      <Type as="span" variant="description">
+                        {key in edits || !initialSize
+                          ? "직접 입력"
+                          : measured
+                            ? "사진 추정"
+                            : "카탈로그 예시"}
+                      </Type>
+                    </div>
                   ))}
                 </div>
+                {invalidDimension && (
+                  <Type as="p" variant="description" role="status">
+                    각 치수는 {minSideCm}~{maxSideCm}cm로 입력해 주세요.
+                  </Type>
+                )}
               </div>
             )}
             {error && <Callout tone="critical" description={error} />}
+            {photo && step !== "result" && (
+              <ActionButton
+                size="small"
+                variant="neutralWeak"
+                disabled={!box}
+                onClick={enterManually}
+              >
+                종류와 치수 입력
+              </ActionButton>
+            )}
           </ContentDialog.Body>
           <ContentDialog.Footer>
             {step === "result" ? (
@@ -360,6 +438,7 @@ export function PhotoFurnitureDialog({
                 <ActionButton
                   variant="neutralSolid"
                   size="medium"
+                  disabled={!validSize || !name.trim()}
                   onClick={add}
                 >
                   추가하기
@@ -379,7 +458,17 @@ export function PhotoFurnitureDialog({
                 </ActionButton>
               </ResponsivePair>
             ) : (
-              pickButton
+              <div className="photo-entry-actions">
+                <ActionButton
+                  className="photo-camera"
+                  variant="neutralWeak"
+                  size="medium"
+                  onClick={() => cameraRef.current?.click()}
+                >
+                  사진 찍기
+                </ActionButton>
+                {pickButton}
+              </div>
             )}
           </ContentDialog.Footer>
         </ContentDialog.Content>

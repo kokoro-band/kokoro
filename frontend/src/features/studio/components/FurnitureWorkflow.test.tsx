@@ -171,6 +171,72 @@ async function setup(overrides: Partial<Project> = {}, isMobile = false) {
 }
 
 describe("furniture search and real local workflow", () => {
+  it.each([false, true])(
+    "changes only the listed KALLAX color in place and restores it through history (mobile %s)",
+    async (mobile) => {
+      const white: Furniture = {
+        id: "placed-kallax",
+        catalogId: "ikea-70351886",
+        name: "칼락스 4칸 선반 화이트",
+        category: "수납",
+        color: "#ECEBE5",
+        x: 2,
+        z: 3,
+        rotation: 37,
+        flipX: true,
+        flipZ: true,
+      }
+      const similar: Furniture = {
+        ...white,
+        id: "other",
+        catalogId: "storage-open",
+        name: "다른 수납장",
+        x: 5,
+      }
+      const black = {
+        ...white,
+        catalogId: "ikea-50351892",
+        name: "칼락스 4칸 선반 블랙브라운",
+        color: "#382D28",
+      }
+      const ui = await setup({ furniture: [white, similar] }, mobile)
+      const select = async (item: Furniture) => {
+        await act(async () => ui.controller.current!.selectFurniture(item.id))
+        if (mobile) await ui.click(item.name + " 자세히")
+      }
+      await select(white)
+      expect(ui.button("화이트").getAttribute("aria-pressed")).toBe("true")
+      await ui.click("화이트")
+      expect(ui.controller.current!.canUndo).toBe(false)
+      await ui.click("블랙브라운")
+      expect(ui.saved().furniture).toEqual([black, similar])
+      expect(ui.controller.current!.selectedId).toBe(white.id)
+      expect(ui.button("블랙브라운").getAttribute("aria-pressed")).toBe("true")
+      const productInfo = ui.container.querySelector(".inspector-product-info")
+      expect(productInfo?.textContent).toContain("503.518.92")
+      expect(productInfo?.querySelector("a")?.getAttribute("href")).toContain(
+        "black-brown-50351892"
+      )
+      expect(ui.summary().textContent).toContain("₩64,900")
+
+      await act(async () => ui.controller.current!.undo())
+      expect(ui.saved().furniture).toEqual([white, similar])
+      expect(ui.button("화이트").getAttribute("aria-pressed")).toBe("true")
+      await act(async () => ui.controller.current!.redo())
+      expect(ui.saved().furniture).toEqual([black, similar])
+
+      await ui.click("위치 잠금")
+      expect(ui.button("화이트").disabled).toBe(true)
+      await ui.click("화이트")
+      await act(async () =>
+        ui.controller.current!.changeSelectedKallaxColor(white.catalogId)
+      )
+      expect(ui.saved().furniture[0]).toEqual({ ...black, locked: true })
+      await act(async () => ui.controller.current!.selectFurniture(similar.id))
+      expect(() => ui.button("화이트")).toThrow("Missing button")
+    }
+  )
+
   it("lets a desktop user drag a catalogue card without adding anything until it is dropped", async () => {
     const ui = await setup()
     const card = ui.button("셸 체어 거실에 놓기")

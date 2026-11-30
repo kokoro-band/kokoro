@@ -15,7 +15,10 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-function setup(tool: CursorTool = "move") {
+function setup(
+  tool: CursorTool = "move",
+  panAtEdge?: (pointer: PointerEvent, seconds: number) => boolean
+) {
   const element = document.createElement("canvas")
   document.body.append(element)
   Object.defineProperties(element, {
@@ -56,6 +59,7 @@ function setup(tool: CursorTool = "move") {
     onMove,
     onCommit,
     onToggleDoor,
+    panAtEdge,
     setCameraEnabled: (enabled) => {
       controls.enabled = enabled
     },
@@ -182,6 +186,41 @@ describe("scene gesture ownership", () => {
     expect(s.position()).toEqual(before)
     expect(s.onCommit).toHaveBeenCalledTimes(1)
     expect(s.captures.size).toBe(0)
+  })
+
+  it("continues a held drag as the plan moves and commits once on release", () => {
+    const panAtEdge = vi.fn(() => true)
+    const s = setup("move", panAtEdge)
+    s.pointer("pointerdown")
+    s.interaction.advanceDrag(0.016)
+    expect(panAtEdge).not.toHaveBeenCalled()
+    s.pointer("pointermove", 180, 120)
+    s.interaction.advanceDrag(0.016)
+    expect(panAtEdge).toHaveBeenCalledWith(
+      expect.objectContaining({ clientX: 180 }),
+      0.016
+    )
+    expect(s.onMove).toHaveBeenCalledTimes(2)
+    s.pointer("pointerup", 180, 120)
+    s.interaction.advanceDrag(0.016)
+    expect(panAtEdge).toHaveBeenCalledTimes(1)
+    expect(s.onCommit).toHaveBeenCalledTimes(1)
+  })
+
+  it("keeps the plan still for a locked item and after capture loss", () => {
+    const panAtEdge = vi.fn(() => true)
+    const s = setup("move", panAtEdge)
+    s.onMove.mockReturnValue(false)
+    s.pointer("pointerdown")
+    s.pointer("pointermove", 180, 120)
+    s.interaction.advanceDrag(0.016)
+    expect(panAtEdge).not.toHaveBeenCalled()
+    s.onMove.mockReturnValue(true)
+    s.pointer("pointermove", 170, 110)
+    s.pointer("pointercancel")
+    s.interaction.advanceDrag(0.016)
+    expect(panAtEdge).not.toHaveBeenCalled()
+    expect(s.onCommit).toHaveBeenCalledTimes(1)
   })
 
   it("selects without moving furniture or camera", () => {

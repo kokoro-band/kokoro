@@ -19,7 +19,6 @@ import {
 import { ActionButton, BottomSheet, Icon, PrefixIcon } from "@seed-design/react"
 import { ResultSection } from "seed-design/ui/result-section"
 import { SnackbarAvoidOverlap } from "seed-design/ui/snackbar"
-import { ActionableCallout } from "seed-design/ui/callout"
 import {
   TabsContent,
   TabsList,
@@ -456,6 +455,18 @@ export function ArrangeView({
       key={studio.project.id}
       project={studio.project}
       focusRoom={room}
+      placementNotice={
+        isMobile && issues.length > 0 ? (
+          <button
+            type="button"
+            className="placement-mobile-notice"
+            aria-label={`배치 확인 필요 ${issues.length}개`}
+            onClick={() => setSheet("navigator")}
+          >
+            배치 확인 {issues.length}
+          </button>
+        ) : undefined
+      }
       selectedId={studio.selectedId}
       selectionActions={{
         rotate: () => rotate(90),
@@ -523,15 +534,6 @@ export function ArrangeView({
           : "선택한 가구"
     return (
       <div className="arrange arrange-mobile">
-        {issues.length > 0 && (
-          <ActionableCallout
-            tone="critical"
-            className="placement-mobile-notice"
-            title={`배치 확인 필요 ${issues.length}개`}
-            description="가구를 골라 위치를 수정하세요."
-            onClick={() => setSheet("navigator")}
-          />
-        )}
         {scene}
         {selected && sheet !== "selection" && (
           <SnackbarAvoidOverlap>

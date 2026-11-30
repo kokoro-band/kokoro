@@ -233,7 +233,7 @@ describe("scene tools wired to actual keyboard controls", () => {
     const app = await setup()
     for (const [name, instruction] of [
       ["선택", "가구를 눌러 선택해요"],
-      ["가구 이동", "가구는 벽에 맞춰 멈춰요"],
+      ["가구 이동", "가구를 다른 방까지 끌어"],
       ["화면 이동", "오른쪽 버튼을 누르고 끌면 회전해요"],
     ]) {
       const button = app.button(name)
@@ -245,6 +245,15 @@ describe("scene tools wired to actual keyboard controls", () => {
       expect(hint?.getAttribute("aria-hidden")).toBe("true")
       expect(hint?.closest('[role="dialog"]')).toBeNull()
     }
+  })
+
+  it("describes how to drag to an offscreen room in the 2D plan", async () => {
+    const app = await setup(0)
+    await app.click("2D")
+    const help = app.button("가구 이동").getAttribute("aria-describedby")!
+    expect(document.getElementById(help)?.textContent).toContain(
+      "도면 가장자리"
+    )
   })
 
   it("shows the focused room next to the view modes and returns to the whole house", async () => {

@@ -27,9 +27,21 @@
   width: 100%;
 }
 
+.arrange-mobile .viewport-scope {
+  min-height: 32px;
+}
+
 .placement-mobile-notice {
   flex: none;
-  margin: var(--seed-dimension-x2) var(--seed-dimension-x3);
+  margin-inline-start: auto;
+  min-height: 32px;
+  padding-inline: var(--seed-dimension-x2);
+  border-radius: var(--seed-radius-r2);
+  background: var(--seed-color-bg-critical-weak);
+  color: var(--seed-color-fg-critical-contrast);
+  font-size: var(--seed-font-size-t3);
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .arrange-inspector {

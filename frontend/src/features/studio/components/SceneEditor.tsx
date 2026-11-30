@@ -99,7 +99,7 @@ const cursorShortcuts: Record<CursorTool, ShortcutId> = {
 
 const hints: Record<CursorTool, string> = {
   select: "가구를 눌러 선택해요. 문을 누르면 열고 닫을 수 있어요.",
-  move: "가구는 벽에 맞춰 멈춰요. 문을 누르면 열고 닫을 수 있어요.",
+  move: "가구를 다른 방까지 끌어 옮길 수 있어요.",
   pan: "화면을 끌어서 옮겨요. 휠로 확대해요.",
 }
 
@@ -107,6 +107,7 @@ export function SceneEditor({
   project,
   focusRoom,
   minimap,
+  placementNotice,
   isMobile,
   selectedId,
   selectionActions,
@@ -133,6 +134,7 @@ export function SceneEditor({
   catalogPlacement?: CatalogPlacement
   focusRoom: RoomLabel | null
   minimap?: ReactNode
+  placementNotice?: ReactNode
   isMobile?: boolean
   selectedId: string | null
   selectionActions?: { rotate: () => void; duplicate: () => void }
@@ -351,6 +353,7 @@ export function SceneEditor({
               </Type>
             </>
           )}
+          {placementNotice}
         </nav>
         {(isMobile || mode === "vr") && modePicker}
         <div className="viewport-toolbar-actions">
@@ -748,6 +751,9 @@ export function SceneEditor({
                       title={`${item.label} · ${shortcutText(cursorShortcuts[item.value])}`}
                       description={
                         hints[item.value] +
+                        (item.value === "move" && mode === "2d"
+                          ? " 도면 가장자리에 가구를 대면 옆방이 보여요."
+                          : "") +
                         (item.value === "pan" && mode === "3d"
                           ? " 오른쪽 버튼을 누르고 끌면 회전해요."
                           : "")

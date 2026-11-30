@@ -4,6 +4,8 @@ import { createRoot } from "react-dom/client"
 import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { PhotoMeasureError, type measurePhoto } from "../photo-measure"
+import type { PhotoCandidate as Candidate } from "../photo-candidates"
+import { makeFurnitureModel } from "../scene-models"
 import type { Furniture } from "../types"
 import { PhotoFurnitureDialog } from "./PhotoFurnitureDialog"
 
@@ -14,7 +16,13 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function setup(measure: typeof measurePhoto, canPlace = true) {
+function setup(
+  measure: typeof measurePhoto,
+  detect = vi.fn(
+    async (_photo: File, _signal: AbortSignal): Promise<Candidate[]> => []
+  ),
+  canPlace = true
+) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
   vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:photo")
   vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {})
@@ -30,6 +38,7 @@ function setup(measure: typeof measurePhoto, canPlace = true) {
   act(() =>
     root.render(
       <PhotoFurnitureDialog
+        detect={detect}
         open
         onOpenChange={openChange}
         onAdd={(item) => {
@@ -170,7 +179,7 @@ describe("사진으로 가구 추가", () => {
 
   it("측정 없이 입력한 가구가 방에 들어가지 않으면 수정할 수 있고 닫으면 집을 보존한다", () => {
     const measure = vi.fn()
-    const app = setup(measure, false)
+    const app = setup(measure, undefined, false)
     choose(app.dialog())
     expect(app.button("종류와 치수 입력")?.disabled).toBe(true)
     drawBox(app.dialog(), [30, 100], [270, 400])
@@ -293,3 +302,154 @@ describe("사진으로 가구 추가", () => {
     expect(app.added).toEqual([])
   })
 })
+
+it("lets the user choose among pixel detections and measures only the chosen object's box and category", async () => {
+  const sofa: Candidate = {
+    label: "소파",
+    category: "소파",
+    box: [0.02, 0.12, 0.51, 0.82],
+  }
+  const chair: Candidate = {
+    label: "의자",
+    category: "의자",
+    box: [0.57, 0.22, 0.92, 0.84],
+  }
+  const detect = vi.fn(async () => [sofa, chair])
+  const measure = vi.fn(async () => ({
+    widthCm: 50,
+    depthCm: 45,
+    heightCm: 87,
+    floorFound: true,
+  }))
+  const app = setup(measure, detect)
+  choose(app.dialog())
+  await flush()
+  expect(detect).toHaveBeenCalledWith(photo, expect.anything())
+  const chairChoice = app.button("2 의자")
+  expect(chairChoice).toBeDefined()
+  expect(
+    app.dialog().querySelectorAll(".photo-candidate-outline")
+  ).toHaveLength(2)
+  act(() => chairChoice!.click())
+  act(() => app.button("크기 재기")!.click())
+  await flush()
+  expect(measure).toHaveBeenCalledWith(photo, chair.box, expect.anything())
+  const thumbnail = app
+    .dialog()
+    .querySelector(".photo-model-preview img")
+    ?.getAttribute("src")
+  act(() => app.button("추가하기")!.click())
+  expect(app.added[0].category).toBe("의자")
+  const { catalogItem } = makeFurnitureModel(
+    app.added[0],
+    { width: 4, depth: 4 },
+    "3d"
+  )
+  expect(catalogItem?.id).toMatch(/^chair-/)
+  expect(thumbnail).toBe(
+    `${import.meta.env.BASE_URL}models/thumbnails/${catalogItem?.id}.webp`
+  )
+})
+
+it("never replaces a manually drawn area with late detections or results for a replaced photo", async () => {
+  const resolvers: ((rows: Candidate[]) => void)[] = []
+  const detect = vi.fn(
+    (_photo: File, _signal: AbortSignal) =>
+      new Promise<Candidate[]>((resolve) => resolvers.push(resolve))
+  )
+  const measure = vi.fn(async () => ({
+    widthCm: 45,
+    depthCm: 51,
+    heightCm: 90,
+    floorFound: true,
+  }))
+  const app = setup(measure, detect)
+  choose(app.dialog())
+  await flush()
+  const second = new File(["second"], "second.png", { type: "image/png" })
+  choose(app.dialog(), second)
+  await flush()
+  expect(detect.mock.calls[0][1].aborted).toBe(true)
+  const chair: Candidate = {
+    label: "의자",
+    category: "의자",
+    box: [0, 0, 0.7, 0.6],
+  }
+  await act(async () => resolvers[0]([chair]))
+  expect(app.button("1 의자")).toBeUndefined()
+  drawBox(app.dialog(), [30, 40], [240, 360])
+  await act(async () => resolvers[1]([chair]))
+  expect(
+    app.dialog().querySelectorAll(".photo-candidate-outline")
+  ).toHaveLength(0)
+  act(() => app.button("크기 재기")!.click())
+  await flush()
+  expect(measure).toHaveBeenCalledWith(
+    second,
+    [0.1, 0.1, 0.8, 0.9],
+    expect.anything()
+  )
+})
+it("keeps manual drawing available after offline detection and cancels an unfinished model when closed", async () => {
+  const detect = vi.fn(
+    async (_photo: File, _signal: AbortSignal): Promise<Candidate[]> => {
+      throw Error("offline")
+    }
+  )
+  const app = setup(vi.fn(), detect)
+  choose(app.dialog())
+  await flush()
+  expect(app.dialog().textContent).toContain("직접 영역을 그려")
+  drawBox(app.dialog(), [30, 40], [240, 360])
+  expect(app.button("크기 재기")?.disabled).toBe(false)
+  act(() =>
+    app
+      .dialog()
+      .querySelector<HTMLButtonElement>('[aria-label="닫기"]')!
+      .click()
+  )
+  await flush()
+  expect(detect.mock.calls[0][1].aborted).toBe(true)
+})
+
+it.each([
+  [false, "기타"],
+  [true, "테이블"],
+] as const)(
+  "uses the category that belongs to the manually redrawn area (user choice: %s)",
+  async (chooseCategory, expected) => {
+    const detect = vi.fn(async (): Promise<Candidate[]> => [
+      { label: "의자", category: "의자", box: [0.02, 0.12, 0.51, 0.82] },
+    ])
+    const measure = vi.fn(async () => ({
+      widthCm: 50,
+      depthCm: 45,
+      heightCm: 87,
+      floorFound: true,
+    }))
+    const app = setup(measure, detect)
+    choose(app.dialog())
+    await flush()
+    act(() => app.button("1 의자")!.click())
+    act(() => app.button("크기 재기")!.click())
+    await flush()
+    if (chooseCategory) {
+      act(() =>
+        app
+          .dialog()
+          .querySelector<HTMLButtonElement>('[role="combobox"]')!
+          .click()
+      )
+      const table = Array.from(
+        document.querySelectorAll<HTMLElement>('[role="option"]')
+      ).find((option) => option.textContent?.trim() === "테이블")
+      act(() => table!.click())
+    }
+    act(() => app.button("다시 재기")!.click())
+    drawBox(app.dialog(), [172, 70], [290, 390])
+    act(() => app.button("크기 재기")!.click())
+    await flush()
+    act(() => app.button("추가하기")!.click())
+    expect(app.added[0].category).toBe(expected)
+  }
+)

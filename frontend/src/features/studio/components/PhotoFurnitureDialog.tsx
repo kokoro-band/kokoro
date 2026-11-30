@@ -25,6 +25,7 @@ import { TextField, TextFieldInput } from "seed-design/ui/text-field"
 import { Type } from "@/components/kokoro/Type"
 import {
   boxFromDrag,
+  customFurnitureColor,
   makeCustomFurniture,
   maxSideCm,
   measurePhoto,
@@ -32,9 +33,21 @@ import {
   type MeasuredSize,
   type PhotoBox,
 } from "@/features/studio/photo-measure"
-import { furnitureCategories, type Furniture } from "@/features/studio/types"
+import {
+  customFurnitureId,
+  furnitureCategories,
+  type Furniture,
+} from "@/features/studio/types"
 
+import { matchPhotoFurnitureModel } from "../photo-furniture-model"
 import { photoSizeReference } from "../photo-size-reference"
+import {
+  detectPhoto,
+  usePhotoCandidates,
+  type DetectPhoto,
+} from "../use-photo-candidates"
+import { PhotoCandidates, PhotoCandidateOutlines } from "./PhotoCandidates"
+import { FurnitureThumb } from "./FurnitureThumb"
 import { MeterField } from "./MeterField"
 
 const sides = [
@@ -66,14 +79,17 @@ export function PhotoFurnitureDialog({
   onOpenChange,
   onAdd,
   measure = measurePhoto,
+  detect = detectPhoto,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   onAdd: (item: Furniture) => boolean
+  detect?: DetectPhoto
   measure?: typeof measurePhoto
 }) {
   const [step, setStep] = useState<Step>("pick")
   const [photo, setPhoto] = useState<File | null>(null)
+  const candidates = usePhotoCandidates(open ? photo : null, detect)
   const [preview, setPreview] = useState<string | null>(null)
   const [box, setBox] = useState<PhotoBox | null>(null)
   const [drag, setDrag] = useState<{
@@ -85,7 +101,13 @@ export function PhotoFurnitureDialog({
   const [measured, setMeasured] = useState<MeasuredSize | null>(null)
   const [edits, setEdits] = useState<Partial<Record<Side, number | null>>>({})
   const [name, setName] = useState("내 가구")
-  const [category, setCategory] = useState<Furniture["category"]>("기타")
+  const [chosenCategory, setChosenCategory] = useState<
+    Furniture["category"] | null
+  >(null)
+  const suggestedCategory = candidates?.find(
+    (candidate) => candidate.box === box
+  )?.category
+  const category = chosenCategory ?? suggestedCategory ?? "기타"
   const reference = measured ? null : photoSizeReference(category)
   const initialSize = measured
     ? {
@@ -97,7 +119,19 @@ export function PhotoFurnitureDialog({
   function dimension(side: Side) {
     return side in edits ? (edits[side] ?? null) : (initialSize?.[side] ?? null)
   }
-  const validSize = sides.every(([side]) => validSide(dimension(side)))
+  const widthCm = dimension("width")
+  const depthCm = dimension("depth")
+  const heightCm = dimension("height")
+  const validSize =
+    validSide(widthCm) && validSide(depthCm) && validSide(heightCm)
+  const previewModel =
+    validSize && widthCm !== null && depthCm !== null && heightCm !== null
+      ? matchPhotoFurnitureModel(category, {
+          width: Math.round(widthCm) / 100,
+          depth: Math.round(depthCm) / 100,
+          height: Math.round(heightCm) / 100,
+        })
+      : undefined
   const invalidDimension = sides.some(([side]) =>
     side in edits || initialSize ? !validSide(dimension(side)) : false
   )
@@ -126,7 +160,7 @@ export function PhotoFurnitureDialog({
     setMeasured(null)
     setEdits({})
     setName("내 가구")
-    setCategory("기타")
+    setChosenCategory(null)
   }
 
   function close(next: boolean) {
@@ -140,7 +174,8 @@ export function PhotoFurnitureDialog({
     setBox(null)
     setMeasured(null)
     setEdits({})
-    setCategory("기타")
+    setChosenCategory(null)
+    setDrag(null)
     setPhoto(file)
     setPreview(URL.createObjectURL(file))
     setStep("box")
@@ -208,9 +243,6 @@ export function PhotoFurnitureDialog({
   }
 
   function add() {
-    const widthCm = dimension("width")
-    const depthCm = dimension("depth")
-    const heightCm = dimension("height")
     if (!validSize || widthCm === null || depthCm === null || heightCm === null)
       return
     try {
@@ -272,7 +304,7 @@ export function PhotoFurnitureDialog({
                   : "가구 종류를 골라 예시 치수로 시작하거나 직접 잰 치수를 입력해 주세요."
                 : step === "pick"
                   ? "가구 전체와 바닥이 보이는 사진을 골라 주세요."
-                  : "사진 위를 끌어서 가구 전체를 감싸는 상자를 그려 주세요."}
+                  : "찾은 가구를 고르거나 가구 전체를 감싸는 영역을 그려 주세요."}
             </ContentDialog.Description>
             <ContentDialog.CloseButton aria-label="닫기">
               <Icon svg={<IconXmarkLine />} size="x5" />
@@ -320,6 +352,9 @@ export function PhotoFurnitureDialog({
                   alt="고른 가구 사진"
                   draggable={false}
                 />
+                {step === "box" && !box && !drag && (
+                  <PhotoCandidateOutlines candidates={candidates} />
+                )}
                 {shownBox && (
                   <span
                     className="photo-box"
@@ -333,6 +368,16 @@ export function PhotoFurnitureDialog({
                   />
                 )}
               </div>
+            )}
+            {step === "box" && (
+              <PhotoCandidates
+                candidates={candidates}
+                box={box}
+                onChoose={(candidate) => {
+                  setBox(candidate.box)
+                  setError(null)
+                }}
+              />
             )}
             {step === "measuring" && (
               <Type variant="description" as="p" role="status">
@@ -360,7 +405,7 @@ export function PhotoFurnitureDialog({
                   size="medium"
                   value={[category]}
                   onValueChange={([value]) => {
-                    if (value) setCategory(value as Furniture["category"])
+                    if (value) setChosenCategory(value as Furniture["category"])
                   }}
                 >
                   <SelectTrigger />
@@ -403,6 +448,25 @@ export function PhotoFurnitureDialog({
                     </div>
                   ))}
                 </div>
+                {validSize && (
+                  <div className="photo-model-preview">
+                    <FurnitureThumb
+                      catalogId={previewModel?.id ?? customFurnitureId}
+                      category={category}
+                      color={previewModel?.color ?? customFurnitureColor}
+                    />
+                    <div>
+                      <Type as="p" variant="label">
+                        {previewModel ? previewModel.name : "기본 사각형"}
+                      </Type>
+                      <Type as="p" variant="description">
+                        {previewModel
+                          ? "3D에서 이 모델을 입력한 치수로 조정해 표시해요."
+                          : "3D에서 입력한 치수의 사각형으로 표시해요."}
+                      </Type>
+                    </div>
+                  </div>
+                )}
                 {invalidDimension && (
                   <Type as="p" variant="description" role="status">
                     각 치수는 {minSideCm}~{maxSideCm}cm로 입력해 주세요.

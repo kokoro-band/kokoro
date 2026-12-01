@@ -159,7 +159,7 @@ describe("storage recovery through the actual controller", () => {
     expect(app.get().project.id).toBe("server-project")
     expect(app.get().notice).toBeNull()
   })
-  it("keeps a new local project unsaved after a failed first write and retries the whole project", async () => {
+  it("keeps the previous saved house open when switching would exceed quota and retries with the same name", async () => {
     const raw = JSON.stringify(sampleProject)
     values.set(key, raw)
     setItem.mockImplementation(() => {
@@ -167,70 +167,42 @@ describe("storage recovery through the actual controller", () => {
     })
     const app = await setup()
     await act(async () => {
-      await app.get().createProject("내 새 프로젝트")
+      expect(await app.get().createProject("내 새 프로젝트")).toBe(false)
     })
-    await flush()
-    const id = app.get().project.id
-    expect(id).not.toBe(sampleProject.id)
-    expect(app.get().dirty).toBe(true)
-    expect(app.get().saveFailed).toBe(true)
+    expect(app.get().project.id).toBe(sampleProject.id)
     expect(values.get(key)).toBe(raw)
-    const noticeId = app.get().notice!.id
-    const unload = new window.Event("beforeunload", { cancelable: true })
-    window.dispatchEvent(unload)
-    expect(unload.defaultPrevented).toBe(true)
-    const confirm = vi.mocked(window.confirm)
-    act(() => app.get().openSampleProject())
-    expect(confirm).toHaveBeenCalled()
-    expect(app.get().project.id).toBe(id)
-    setItem.mockImplementation((name, value) => {
-      values.set(name, value)
-    })
-    act(() => app.get().retryFailedSave(noticeId))
-    await flush()
     expect(app.get().dirty).toBe(false)
-    expect(app.get().saveFailed).toBe(false)
-    expect(JSON.parse(values.get(key)!).id).toBe(id)
-  })
-  it("marks the first local project durable when a later room write succeeds", async () => {
-    setItem.mockImplementation(() => {
-      throw new DOMException("quota", "QuotaExceededError")
-    })
-    const app = await setup()
-    await act(async () => {
-      await app.get().createProject("빈 프로젝트")
-    })
-    await flush()
-    expect(app.get().dirty).toBe(true)
     setItem.mockImplementation((name, value) => {
       values.set(name, value)
     })
+    await act(async () => {
+      expect(await app.get().createProject("내 새 프로젝트")).toBe(true)
+    })
+    expect(app.get().project.id).not.toBe(sampleProject.id)
+    expect(JSON.parse(values.get(key)!).name).toBe("내 새 프로젝트")
+    expect(
+      JSON.parse(values.get("kokoro-project-v2:" + sampleProject.id)!)
+    ).toEqual(sampleProject)
     const room = buildRoomModel(createDraft(20))
     await act(async () => {
       expect(await app.get().applyRoom(room)).toBe(true)
     })
-    await flush()
     expect(app.get().dirty).toBe(false)
     expect(JSON.parse(values.get(key)!).room).toEqual(room)
-    expect(app.get().saveFailed).toBe(false)
   })
+
   it.each(["command", "upload", "confirmation"])(
-    "recovers a failed first project write through %s but not a no-op or preview",
+    "keeps changes made through %s in the selected guest project",
     async (path) => {
-      setItem.mockImplementation(() => {
-        throw new DOMException("quota", "QuotaExceededError")
-      })
       const app = await setup()
       await act(async () => {
-        await app.get().createProject("복구할 프로젝트")
+        expect(await app.get().createProject("새 집")).toBe(true)
       })
-      await flush()
-      setItem.mockImplementation((name, value) => {
-        values.set(name, value)
+      await act(async () => {
+        expect(await app.get().applyRoom(buildRoomModel(createDraft(20)))).toBe(
+          true
+        )
       })
-      act(() => app.get().sendMessage("지원하지 않는 요청"))
-      await flush()
-      expect(app.get().dirty).toBe(true)
       if (path === "upload") {
         vi.useFakeTimers()
         act(() =>
@@ -243,22 +215,23 @@ describe("storage recovery through the actual controller", () => {
         await act(async () => {
           await vi.advanceTimersByTimeAsync(350)
         })
-      } else if (path === "confirmation") {
-        act(() => app.get().sendMessage("전부삭제"))
-        await flush()
-        expect(app.get().commandReview).not.toBeNull()
-        expect(app.get().dirty).toBe(true)
-        act(() => app.get().confirmCommandReview())
       } else {
         act(() => app.get().sendMessage("의자를 놓아줘"))
+        await flush()
+        if (path === "confirmation") {
+          act(() => app.get().sendMessage("전부삭제"))
+          await flush()
+          expect(app.get().commandReview).not.toBeNull()
+          act(() => app.get().confirmCommandReview())
+        }
       }
       await flush()
       expect(app.get().dirty).toBe(false)
       expect(app.get().saveFailed).toBe(false)
       expect(JSON.parse(values.get(key)!).id).toBe(app.get().project.id)
-      const unload = new window.Event("beforeunload", { cancelable: true })
-      window.dispatchEvent(unload)
-      expect(unload.defaultPrevented).toBe(false)
+      expect(
+        JSON.parse(values.get("kokoro-project-v2:" + sampleProject.id)!).id
+      ).toBe(sampleProject.id)
     }
   )
   it("rejects a corrupt active server ID without requesting a different project", async () => {
@@ -271,11 +244,6 @@ describe("storage recovery through the actual controller", () => {
   })
 
   it("treats an example that carries the user's uploaded floor plan as saved work", async () => {
-    values.set(key, JSON.stringify(sampleProject))
-    expect((await setup()).get().replacesSavedWork).toBe(false)
-    cleanups.splice(0).forEach((cleanup) => cleanup())
-
-    // A local upload keeps the example geometry and records only the file.
     values.set(
       key,
       JSON.stringify({
@@ -289,6 +257,12 @@ describe("storage recovery through the actual controller", () => {
     )
     const app = await setup()
     expect(app.get().project.floorPlan.fileName).toBe("my-home.png")
-    expect(app.get().replacesSavedWork).toBe(true)
+    await act(async () => {
+      await app.get().createProject("다른 집")
+    })
+    expect(
+      JSON.parse(values.get("kokoro-project-v2:" + sampleProject.id)!).floorPlan
+        .fileName
+    ).toBe("my-home.png")
   })
 })

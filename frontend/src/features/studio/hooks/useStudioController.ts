@@ -9,7 +9,12 @@ import {
 } from "@/lib/auth-session"
 import { ApiError } from "@/lib/http-client"
 import { commandLayoutKey, CommandReviewExpiredError } from "../command-review"
-import { parseStoredProject } from "../project-validation"
+import {
+  activateLocalProject,
+  deleteLocalProject,
+  getLocalProject,
+  saveLocalProject,
+} from "../local-project-store"
 import { proposeBrowserIntent } from "../browser-ai-command"
 import { requestLocalLayoutIntent, type LocalLayoutIntent } from "../local-ai"
 import type { BrowserIntent } from "../browser-ai-intent"
@@ -105,13 +110,6 @@ export type ProjectConflict = {
 
 /** Wait this long without another notice before announcing an autosave. */
 const autosaveNoticeQuietMs = 45_000
-
-/** The example as opened directly and as reloaded from browser storage. */
-const untouchedSampleKeys = new Set(
-  [sampleProject, parseStoredProject(structuredClone(sampleProject))].map(
-    commandLayoutKey
-  )
-)
 
 const maxFloorPlanBytes = 15 * 1024 * 1024
 const supportedFloorPlanTypes = ["application/pdf", "image/png", "image/jpeg"]
@@ -248,8 +246,6 @@ export function useStudioController() {
   const projectRef = useRef(project)
   const transientBaseRef = useRef<Furniture[] | null>(null)
   const queueRef = useRef<ProjectWriteQueue | null>(null)
-  // A newly opened local project has no durable snapshot until its first write.
-  const pendingLocalProjectRef = useRef<ProjectWriteQueue | null>(null)
   const closingWritesRef = useRef(new ClosingWrites())
   /** Increases on every project switch so a slower load or create cannot replace a newer project. */
   const navigationRef = useRef(0)
@@ -278,17 +274,6 @@ export function useStudioController() {
     return queueRef.current === queue && !queue.closed
   }, [])
 
-  const markLocalProjectStored = useCallback(
-    function markLocalProjectStored(queue: ProjectWriteQueue) {
-      if (pendingLocalProjectRef.current !== queue) return
-      pendingLocalProjectRef.current = null
-      if (!isCurrent(queue)) return
-      setSaveError(null)
-      saveFailureRef.current = null
-    },
-    [isCurrent]
-  )
-
   const syncSaveState = useCallback(function syncSaveState() {
     const queue = queueRef.current
     if (!queue) return
@@ -303,7 +288,6 @@ export function useStudioController() {
       queue.busy ||
         conflictRef.current !== null ||
         pendingRoomRef.current !== null ||
-        pendingLocalProjectRef.current === queue ||
         transientBaseRef.current !== null ||
         !sameFurniture(projectRef.current.furniture, queue.saved.furniture)
     )
@@ -319,7 +303,6 @@ export function useStudioController() {
             saveProjectMutationOptions(queryClient, base.id),
             { ...base, furniture }
           )
-          markLocalProjectStored(queue)
           return saved
         },
         onChange: () => {
@@ -328,7 +311,7 @@ export function useStudioController() {
       })
       return queue
     },
-    [queryClient, syncSaveState, markLocalProjectStored]
+    [queryClient, syncSaveState]
   )
 
   const currentQueue = useCallback(
@@ -348,7 +331,6 @@ export function useStudioController() {
         queue.busy ||
         conflictRef.current !== null ||
         pendingRoomRef.current !== null ||
-        pendingLocalProjectRef.current === queue ||
         transientBaseRef.current !== null ||
         !sameFurniture(projectRef.current.furniture, queue.saved.furniture)
       )
@@ -397,7 +379,7 @@ export function useStudioController() {
   )
 
   /**
-   * Reopen a project only after its previous requests finish. The local demo has one shared storage slot, so it waits for every project.
+   * Wait for outstanding writes before reopening. Guest tabs share the legacy slot that identifies the last opened house.
    */
   const closingFor = useCallback(function closingFor(projectId: string) {
     return isServerMode
@@ -408,7 +390,6 @@ export function useStudioController() {
   const openProject = useCallback(
     function openProject(saved: Project) {
       noticeIdRef.current += 1
-      pendingLocalProjectRef.current = null
       queueRef.current = makeQueue(saved, closingFor(saved.id))
       layoutPromiseRef.current = null
       transientBaseRef.current = null
@@ -523,45 +504,6 @@ export function useStudioController() {
       return promise
     },
     [currentQueue, isCurrent, reportSaveFailure, setNotice]
-  )
-
-  const persistLocalProject = useCallback(
-    function persistLocalProject(snapshot: Project) {
-      if (isServerMode) return
-      const queue = currentQueue()
-      pendingLocalProjectRef.current = queue
-      return queue
-        .run("project", async () => {
-          const saved = await executeProjectMutation(
-            queryClient,
-            saveProjectMutationOptions(queryClient, snapshot.id),
-            snapshot
-          )
-          markLocalProjectStored(queue)
-          return { project: saved, result: saved }
-        })
-        .then(() => {
-          if (!isCurrent(queue)) return false
-          setSaveError(null)
-          saveFailureRef.current = null
-          syncSaveState()
-          return true
-        })
-        .catch((error: unknown) => {
-          if (!isCurrent(queue)) return false
-          if (error instanceof WriteCancelledError) return false
-          reportSaveFailure(error)
-          return false
-        })
-    },
-    [
-      currentQueue,
-      isCurrent,
-      queryClient,
-      reportSaveFailure,
-      syncSaveState,
-      markLocalProjectStored,
-    ]
   )
 
   const loadServerProject = useCallback(
@@ -1079,11 +1021,7 @@ export function useStudioController() {
         !(await applyRoom(pendingRoom, true))
       )
         return
-      if (pendingLocalProjectRef.current === queue) {
-        if (!(await persistLocalProject(projectRef.current))) return
-      } else {
-        await persistLayout(projectRef.current.furniture)
-      }
+      await persistLayout(projectRef.current.furniture)
       if (!isCurrent(queue)) return
       setNotice(
         isServerMode ? "저장했어요." : "이 브라우저에 저장했어요.",
@@ -1296,7 +1234,6 @@ export function useStudioController() {
                   response.project
                 )
         // Preview/no-op responses have not written anything to local storage.
-        if (confirming || result !== saved) markLocalProjectStored(queue)
         if (isCurrent(queue)) {
           const rebase = (furniture: Furniture[]) =>
             mergeFurniture(saved.furniture, result.furniture, furniture)
@@ -1493,7 +1430,6 @@ export function useStudioController() {
               saveProjectMutationOptions(queryClient, saved.id),
               response
             )
-        markLocalProjectStored(queue)
         if (
           isServerMode &&
           commandLayoutKey(saved) !== commandLayoutKey(result)
@@ -1572,7 +1508,7 @@ export function useStudioController() {
     navigationRef.current += 1
     void closeQueue()
     activeProjectIdRef.current = saved.id
-    rememberActiveProject(saved.id)
+    if (isServerMode) rememberActiveProject(saved.id)
     queryClient.setQueryData(projectKeys.detail(saved.id), saved)
     openProject(saved)
     setMessages(initialMessages)
@@ -1580,15 +1516,16 @@ export function useStudioController() {
   }
 
   async function openManagedProject(id: string) {
-    if (!isServerMode || isConfirmationPending(commandReviewRef.current))
-      return false
+    if (isConfirmationPending(commandReviewRef.current)) return false
     const navigation = (navigationRef.current += 1)
     await closingFor(id)
-    const saved = await queryClient.fetchQuery({
-      ...projectQueryOptions(id),
-      staleTime: 0,
-      retry: false,
-    })
+    const saved = isServerMode
+      ? await queryClient.fetchQuery({
+          ...projectQueryOptions(id),
+          staleTime: 0,
+          retry: false,
+        })
+      : getLocalProject(id)
     if (
       navigation !== navigationRef.current ||
       isConfirmationPending(commandReviewRef.current)
@@ -1608,17 +1545,29 @@ export function useStudioController() {
       )
         return false
     } else if (!confirmLeave()) return false
-    enterManagedProject(saved)
-    return saved
+    const opened = isServerMode
+      ? saved
+      : await activateLocalProject(saved, currentQueue().saved, {
+          existing: true,
+          isCurrent: () => navigation === navigationRef.current,
+        })
+    if (navigation !== navigationRef.current) return false
+    enterManagedProject(opened)
+    return opened
   }
 
   async function renameManagedProject(name: string) {
-    if (!isServerMode || isConfirmationPending(commandReviewRef.current))
-      return false
+    if (isConfirmationPending(commandReviewRef.current)) return false
     const queue = currentQueue()
     try {
       const updated = await queue.run("rename", async (saved) => {
-        const renamed = await renameServerProject(saved, name)
+        const renamed = isServerMode
+          ? await renameServerProject(saved, name)
+          : await saveLocalProject({
+              ...saved,
+              name,
+              updatedAt: new Date().toISOString(),
+            })
         return { project: renamed, result: renamed }
       })
       if (!isCurrent(queue)) return false
@@ -1639,8 +1588,7 @@ export function useStudioController() {
   }
 
   async function copyManagedProject(name: string) {
-    if (!isServerMode || isConfirmationPending(commandReviewRef.current))
-      return false
+    if (isConfirmationPending(commandReviewRef.current)) return false
     const queue = currentQueue()
     const copy = await queue.run("copy", async (saved) => {
       if (pendingRoomRef.current)
@@ -1650,7 +1598,22 @@ export function useStudioController() {
         !sameFurniture(projectRef.current.furniture, saved.furniture)
       )
         throw new Error("가구 배치를 저장한 뒤 사본을 만들어 주세요.")
-      const copied = await copyServerProject(saved, name)
+      const copied = isServerMode
+        ? await copyServerProject(saved, name)
+        : await activateLocalProject(
+            {
+              ...structuredClone(saved),
+              id: crypto.randomUUID(),
+              name:
+                name ||
+                (projectNameError(saved.name + " 사본")
+                  ? "프로젝트 사본"
+                  : saved.name + " 사본"),
+              updatedAt: new Date().toISOString(),
+            },
+            saved,
+            { isCurrent: () => isCurrent(queue) }
+          )
       return { project: saved, result: copied }
     })
     if (!isCurrent(queue)) return false
@@ -1675,6 +1638,11 @@ export function useStudioController() {
       const created = await createProjectMutation.mutateAsync(trimmedName)
       // The user opened another project while this one was being created.
       if (navigationRef.current !== navigation) return false
+      if (!isServerMode)
+        await activateLocalProject(created, currentQueue().saved, {
+          isCurrent: () => navigation === navigationRef.current,
+        })
+      if (navigationRef.current !== navigation) return false
       navigationRef.current += 1
       if (isServerMode) {
         activeProjectIdRef.current = created.id
@@ -1683,7 +1651,6 @@ export function useStudioController() {
       }
       void closeQueue()
       openProject(created)
-      void persistLocalProject(created)
       setMessages(initialMessages)
       setLeftTab("furniture")
       setNotice("새 프로젝트를 만들었어요. 먼저 집 구조를 잡아 주세요.")
@@ -1739,13 +1706,40 @@ export function useStudioController() {
       void loadServerProject(sampleProject.id, undefined, onOpened)
       return
     }
-    navigationRef.current += 1
-    void closeQueue()
-    const sample = structuredClone(sampleProject)
-    openProject(sample)
-    void persistLocalProject(sample)
-    setNotice("예제 집을 열었어요.")
-    onOpened?.()
+    const navigation = ++navigationRef.current
+    const sample = {
+      ...structuredClone(sampleProject),
+      id: crypto.randomUUID(),
+      updatedAt: new Date().toISOString(),
+    }
+    void activateLocalProject(sample, currentQueue().saved, {
+      isCurrent: () => navigation === navigationRef.current,
+    })
+      .then((saved) => {
+        if (navigation !== navigationRef.current) return
+        enterManagedProject(saved)
+        setNotice("예제 집을 열었어요.")
+        onOpened?.()
+      })
+      .catch((error: unknown) => {
+        if (navigation === navigationRef.current)
+          setNotice(
+            error instanceof Error ? error.message : "예제 집을 열지 못했어요.",
+            "critical"
+          )
+      })
+  }
+
+  async function removeManagedLocalProject(id: string) {
+    if (isServerMode || isConfirmationPending(commandReviewRef.current))
+      return false
+    const current = projectRef.current
+    if (current.id === id && !confirmLeave()) return false
+    const next = await deleteLocalProject(id, current)
+    if (next) enterManagedProject(next)
+    queryClient.removeQueries({ queryKey: projectKeys.detail(id), exact: true })
+    await queryClient.invalidateQueries({ queryKey: projectKeys.list })
+    return next ?? true
   }
 
   async function applyRoom(room: RoomModel, finishEdit = false) {
@@ -1768,7 +1762,6 @@ export function useStudioController() {
           saveRoomMutationOptions(queryClient, saved.id),
           { project: saved, room }
         )
-        markLocalProjectStored(queue)
         if (isCurrent(queue) && pendingRoomRef.current === room) {
           setDraft({
             ...projectRef.current,
@@ -2005,16 +1998,6 @@ export function useStudioController() {
     retryProjectLoad: () => void loadStartupProject(),
     openSampleProject,
     exportProject,
-    // The local demo keeps one project, so opening another one overwrites it.
-    replacesSavedWork:
-      !isServerMode &&
-      (Boolean(project.room) || project.furniture.length > 0) &&
-      !(
-        untouchedSampleKeys.has(commandLayoutKey(project)) &&
-        // An uploaded plan keeps the example layout but is still the user's.
-        project.floorPlan.fileName === sampleProject.floorPlan.fileName &&
-        project.floorPlan.size === sampleProject.floorPlan.size
-      ),
     saveProject: () => void handleSave(),
     retryFailedSave,
     restoreSavedProject: restoreSaved,
@@ -2054,5 +2037,6 @@ export function useStudioController() {
     openManagedProject,
     renameManagedProject,
     copyManagedProject,
+    removeManagedLocalProject,
   }
 }

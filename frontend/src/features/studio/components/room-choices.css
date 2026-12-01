@@ -24,7 +24,8 @@
   background: var(--seed-color-bg-layer-fill);
 }
 
-.room-outline-thumb {
+.room-outline-thumb,
+.room-outline-empty {
   display: grid;
   flex: none;
   place-items: center;
@@ -33,6 +34,16 @@
   padding: var(--seed-dimension-x1_5);
   border-radius: var(--seed-radius-r2);
   background: var(--seed-color-bg-layer-fill);
+}
+
+.room-outline-empty {
+  align-content: center;
+  gap: 2px;
+  border: 1px dashed var(--seed-color-stroke-neutral-weak);
+  color: var(--seed-color-fg-neutral-subtle);
+  font-size: 10px;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 .room-outline-thumb svg {

@@ -49,10 +49,11 @@ const kitchen = rooms.findIndex((room) => room.name === "주방 · 식당")
 
 async function setup(initialRoom: number | null = living) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
-  localStorage.setItem(
-    "kokoro-remodel-project-v1",
-    JSON.stringify({ ...sampleProject, id: "focus-test" })
-  )
+  // This saved house has its chair 40 cm inside the living room so one nudge crosses into the kitchen.
+  const project = structuredClone(sampleProject)
+  project.id = "focus-test"
+  project.furniture.find((item) => item.id === "chair-01")!.z = 3
+  localStorage.setItem("kokoro-remodel-project-v1", JSON.stringify(project))
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })

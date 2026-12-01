@@ -220,6 +220,38 @@ describe("furniture search and real local workflow", () => {
     expect(sources?.textContent).toContain("503.518.92")
   })
 
+  it("opens the POÄNG manufacturer article, cancels and places the matching saved chair", async () => {
+    const ui = await setup()
+    for (const term of ["192.407.88", "포엥", "POÄNG", "POANG"]) {
+      await ui.type("가구 검색", term)
+      expect(ui.catalogButtons()).toHaveLength(1)
+    }
+    await ui.click("포엥 암체어 라이트베이지 상세 보기")
+    const detail = ui.container.querySelector(
+      '[aria-label="포엥 암체어 라이트베이지 상세"]'
+    )!
+    for (const value of [
+      "가로68 cm",
+      "깊이83 cm",
+      "높이100 cm",
+      "₩99,900",
+      "192.407.88",
+    ]) {
+      expect(detail.textContent).toContain(value)
+    }
+    expect(detail.querySelector('a[href$="s19240788/"]')).not.toBeNull()
+    expect(
+      detail.querySelector('a[href="https://store.ohou.se/goods/2022158"]')
+    ).not.toBeNull()
+    await ui.click("가구 목록으로")
+    expect(ui.saved().furniture).toHaveLength(0)
+    await ui.type("가구 검색", "19240788")
+    await ui.click("포엥 암체어 라이트베이지 거실에 놓기")
+    expect(ui.saved().furniture.map((item) => item.catalogId)).toEqual([
+      "ikea-19240788",
+    ])
+  })
+
   it("compares matching furniture by price and clears the search without losing the category", async () => {
     const ui = await setup()
     await ui.click("의자")

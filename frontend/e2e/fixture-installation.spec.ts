@@ -1,0 +1,67 @@
+import { expect } from "@playwright/test"
+
+import {
+  createRoom,
+  openFurniture,
+  projectResponse,
+  savedResponse,
+  suite,
+  summary,
+} from "./helpers"
+
+suite(
+  "@narrow installs two example fixtures and reopens their estimate",
+  async ({ page, projectIds }, info) => {
+    const room = await createRoom(page, (id) => projectIds.push(id))
+    const narrow = info.project.name === "narrow"
+    await openFurniture(page, narrow)
+    const fixtures = [
+      {
+        id: "bath-compact-toilet",
+        name: "소형 도기 변기",
+        dimensions: "38 cm",
+        height: "78cm",
+      },
+      {
+        id: "kitchen-sink-unit",
+        name: "컴팩트 일자 싱크대",
+        dimensions: "88 cm",
+        height: "114cm",
+      },
+    ]
+    for (const [i, fixture] of fixtures.entries()) {
+      await page.getByRole("tab", { name: "설비", exact: true }).click()
+      await page
+        .getByRole("button", { name: `${fixture.name} 상세 보기` })
+        .click()
+      const detail = page.getByRole("region", { name: `${fixture.name} 상세` })
+      await expect(detail).toContainText(fixture.dimensions)
+      await expect(detail).toContainText(fixture.height)
+      await expect(detail).toContainText("예제 가격")
+      await expect(
+        detail.getByRole("link", { name: "제조사 규격" })
+      ).toHaveCount(0)
+      const writing = savedResponse(page, `/projects/${room.id}/layout`)
+      await detail.getByRole("button", { name: "거실에 놓기" }).click()
+      const saved = await projectResponse(await writing)
+      expect(saved.furniture.map((item) => item.catalogId)).toEqual(
+        fixtures.slice(0, i + 1).map((item) => item.id)
+      )
+      if (i === 0) {
+        if (narrow)
+          await page
+            .getByRole("button", { name: "가구 놓기", exact: true })
+            .click()
+        const back = page.getByRole("button", { name: "가구 목록으로" })
+        if (await back.isVisible()) await back.click()
+      } else {
+        await summary(
+          page,
+          saved,
+          fixtures.map((item) => item.name)
+        )
+        await expect(page.getByRole("main")).toContainText("₩679,000")
+      }
+    }
+  }
+)

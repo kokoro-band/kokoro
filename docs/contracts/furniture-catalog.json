@@ -515,6 +515,170 @@
         "modelAsset": "ikea-50351892.glb",
         "modelSha256": "6e1364678dfa388fae98e38837e4450cd3f0dfc52f7a5afd94dec074a7904547"
       }
+    },
+    {
+      "id": "ikea-19240788",
+      "name": "포엥 암체어 라이트베이지",
+      "category": "의자",
+      "description": "휘어진 자작나무무늬목 프레임에 크니사 라이트베이지 쿠션을 얹은 이케아 POÄNG 안락의자",
+      "price": 99900,
+      "width": 0.68,
+      "depth": 0.83,
+      "color": "#C4BCAF",
+      "modelUrl": "/models/ikea-19240788.glb",
+      "commerce": {
+        "brand": "IKEA",
+        "articleNumber": "192.407.88",
+        "height": 1,
+        "manufacturerUrl": "https://www.ikea.com/kr/ko/p/poaeng-armchair-birch-veneer-knisa-light-beige-s19240788/",
+        "priceObservedOn": "2026-11-30",
+        "offers": [
+          {
+            "store": "오늘의집",
+            "url": "https://store.ohou.se/goods/2022158",
+            "evidence": "product-page"
+          }
+        ]
+      },
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "manufacturer",
+        "priceKind": "retail-snapshot",
+        "modelAsset": "ikea-19240788.glb",
+        "modelSha256": "b67a15edb2823ffb8674f6d31eb7003a601d436a9c28749562c8c0fd23e8c735"
+      }
+    },
+    {
+      "id": "ikea-10449909",
+      "name": "라크 보조테이블 화이트",
+      "category": "테이블",
+      "description": "네 다리와 정사각 상판으로 만든 이케아 LACK 화이트 사이드테이블",
+      "price": 15900,
+      "width": 0.55,
+      "depth": 0.55,
+      "color": "#EBEBE7",
+      "modelUrl": "/models/ikea-10449909.glb",
+      "commerce": {
+        "brand": "IKEA",
+        "articleNumber": "104.499.09",
+        "height": 0.45,
+        "manufacturerUrl": "https://www.ikea.com/kr/ko/p/lack-side-table-white-10449909/",
+        "priceObservedOn": "2026-11-30",
+        "offers": [
+          {
+            "store": "오늘의집",
+            "url": "https://store.ohou.se/goods/2973351",
+            "evidence": "product-page"
+          }
+        ]
+      },
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "manufacturer",
+        "priceKind": "retail-snapshot",
+        "modelAsset": "ikea-10449909.glb",
+        "modelSha256": "c3a43d621ba4f92d5e0536fb5804ecc5f1710ff4cac35947c2f42298a7abec2a"
+      }
+    },
+    {
+      "id": "ikea-70353022",
+      "name": "홀 수납테이블 아카시아",
+      "category": "테이블",
+      "description": "열리는 격자 뚜껑을 갖춘 아카시아나무 이케아 HOL 거실 소파테이블",
+      "price": 99900,
+      "width": 0.98,
+      "depth": 0.5,
+      "color": "#B88B62",
+      "modelUrl": "/models/ikea-70353022.glb",
+      "commerce": {
+        "brand": "IKEA",
+        "articleNumber": "703.530.22",
+        "height": 0.5,
+        "manufacturerUrl": "https://www.ikea.com/kr/ko/p/hol-storage-table-acacia-70353022/",
+        "priceObservedOn": "2026-11-30",
+        "offers": [
+          {
+            "store": "오늘의집",
+            "url": "https://store.ohou.se/goods/230055",
+            "evidence": "product-page"
+          }
+        ]
+      },
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "manufacturer",
+        "priceKind": "retail-snapshot",
+        "modelAsset": "ikea-70353022.glb",
+        "modelSha256": "4eed9fdb09e4f0b515753d705e179f265e50ce4b327253057fb710b00c726d0d"
+      }
+    },
+    {
+      "id": "ikea-90534003",
+      "name": "글라돔 트레이테이블 라이트블루",
+      "category": "테이블",
+      "description": "오목한 원형 트레이와 교차하는 강철 다리의 이케아 GLADOM 라이트블루 협탁",
+      "price": 17900,
+      "width": 0.45,
+      "depth": 0.45,
+      "color": "#7DA7B6",
+      "modelUrl": "/models/ikea-90534003.glb",
+      "commerce": {
+        "brand": "IKEA",
+        "articleNumber": "905.340.03",
+        "height": 0.53,
+        "manufacturerUrl": "https://www.ikea.com/kr/ko/p/gladom-tray-table-light-blue-90534003/",
+        "priceObservedOn": "2026-11-30",
+        "offers": [
+          {
+            "store": "오늘의집",
+            "url": "https://store.ohou.se/goods/4200152",
+            "evidence": "product-page"
+          }
+        ]
+      },
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "manufacturer",
+        "priceKind": "retail-snapshot",
+        "modelAsset": "ikea-90534003.glb",
+        "modelSha256": "445eb45b0a31836cca5f1d37f25e388614989b375045bf9ba58795ad32e44579"
+      }
+    },
+    {
+      "id": "bath-compact-toilet",
+      "name": "소형 도기 변기",
+      "category": "설비",
+      "description": "높이 78cm의 물탱크와 열린 뚜껑을 갖춘 코코로 예제 양변기",
+      "price": 214000,
+      "width": 0.38,
+      "depth": 0.64,
+      "color": "#E9E8E0",
+      "modelUrl": "/models/bath-compact-toilet.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "bath-compact-toilet.glb",
+        "modelSha256": "10e65e722fa3fe391297eeab206dbb2346f42f21eec7ad6116d42307ccff3917"
+      }
+    },
+    {
+      "id": "kitchen-sink-unit",
+      "name": "컴팩트 일자 싱크대",
+      "category": "설비",
+      "description": "상판 86cm에 싱크볼과 수전을 더한 높이 114cm의 코코로 예제 주방 하부장",
+      "price": 465000,
+      "width": 0.88,
+      "depth": 0.5,
+      "color": "#A0AEA2",
+      "modelUrl": "/models/kitchen-sink-unit.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "kitchen-sink-unit.glb",
+        "modelSha256": "5676f2b2ad8d325f300158a784476ee4c9fe76a82fa8b8cf1007f5081def1b65"
+      }
     }
   ],
   "dimensionKind": "mixed",

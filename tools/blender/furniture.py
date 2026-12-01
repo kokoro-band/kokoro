@@ -9,8 +9,8 @@ import argparse
 import json
 import random
 import sys
-from itertools import pairwise
-from math import cos, pi, sin
+from itertools import pairwise, product
+from math import cos, pi, radians, sin
 from pathlib import Path
 
 import bpy
@@ -388,6 +388,117 @@ def sand_chair(item):
         "Soft back panel", (0, 0.25, 0.74), (0.49, 0.108, 0.27), textile, 0.045, 3
     )
     sling.rotation_euler.x = -0.13
+
+
+def quilted_profile(profile, pattern):
+    """Press shallow horizontal channels into the fabric face below the head cushion."""
+    result = []
+    for (depth, height), (end_depth, end_height) in pairwise(profile):
+        result.append((depth, height))
+        if end_height <= height:
+            continue
+        low = max(pattern["fromHeight"], height)
+        high = min(pattern["toHeight"], end_height)
+        samples = int((high - low) / (pattern["spacing"] / 8))
+        for i in range(1, samples + 1):
+            level = low + (high - low) * i / (samples + 1)
+            t = (level - height) / (end_height - height)
+            surface = depth + (end_depth - depth) * t
+            phase = 2 * pi * (level - pattern["fromHeight"]) / pattern["spacing"]
+            result.append((surface + pattern["relief"] * (1 - cos(phase)), level))
+    return [*result, profile[-1]]
+
+
+def furniture_from_parts(item):
+    filename = "fixture-parts.json" if item["category"] == "설비" else "retail-table-parts.json"
+    recipes = Path(__file__).resolve().parents[2] / "frontend/src/features/studio" / filename
+    parts = json.loads(recipes.read_text())[item["id"]]
+    for part in parts:
+        label = part["label"]
+        metal = part.get("metal", 0)
+        surface = mat(label, part.get("color", item["color"]), 0.4 if metal else 0.65, metal)
+        if "path" in part:
+            points = [(x, -z, y) for x, y, z in part["path"]]
+            for start, end in pairwise(points):
+                rod(label, start, end, part["radius"], part["radius"], surface, 16)
+            continue
+        if "bar" in part:
+            start, end = [(x, -z, y) for x, y, z in part["bar"]]
+            rod(label, start, end, part["radius"], part["radius"], surface, 12)
+            continue
+        for x, y, z in product(*(part.get(axis, [0]) for axis in "xyz")):
+            center = (x, -z, y)
+            if "box" in part:
+                width, height, depth = part["box"]
+                box(label, center, (width, depth, height), surface, part.get("bevel", 0))
+            else:
+                profile = [(height, radius) for radius, height in part["profile"]]
+                if "stretch" in part:
+                    obj = ring(label, (0, 0, 0), profile, surface, 64, caps=False)
+                    sx, sy, sz = part["stretch"]
+                    obj.scale = (sx, sz, sy)
+                    obj.rotation_euler.x = radians(part.get("tilt", 0))
+                    obj.location = center
+                else:
+                    ring(label, center, profile, surface, 64, caps=False)
+
+
+def poang_chair(item):
+    # Shared side profiles use positive depth towards the viewer (-Y in Blender).
+    profile_path = (
+        Path(__file__).resolve().parents[2]
+        / "frontend/src/features/studio/poang-profile.json"
+    )
+    birch = mat("Clear lacquered birch", "#D7BA89", 0.54)
+    cloth = mat("Knisa light beige", item["color"], 0.94)
+    for part in json.loads(profile_path.read_text()):
+        outline = part["profile"]
+        if "quilting" in part:
+            outline = quilted_profile(outline, part["quilting"])
+        area = sum(
+            d1 * h2 - d2 * h1
+            for (d1, h1), (d2, h2) in pairwise([*outline, outline[0]])
+        )
+        if area < 0:
+            outline.reverse()
+        n = len(outline)
+        padded = part["material"] == "cloth"
+        # A soft cushion rounds towards both side seams. The bent wooden boards keep their section.
+        sections = (
+            [(-0.5, 0.964), (-0.474, 0.99), (0, 1), (0.474, 0.99), (0.5, 0.964)]
+            if padded else [(-0.5, 1), (0.5, 1)]
+        )
+        mid_depth = (max(d for d, h in outline) + min(d for d, h in outline)) / 2
+        mid_height = (max(h for d, h in outline) + min(h for d, h in outline)) / 2
+        for center in part["centers"]:
+            verts = [
+                (
+                    center + x * part["width"],
+                    -(mid_depth + (depth - mid_depth) * scale),
+                    mid_height + (height - mid_height) * scale,
+                )
+                for x, scale in sections
+                for depth, height in outline
+            ]
+            end = (len(sections) - 1) * n
+            faces = [tuple(range(n)), tuple(reversed(range(end, end + n)))]
+            for row in range(len(sections) - 1):
+                left, right = row * n, (row + 1) * n
+                for index in range(n):
+                    following = (index + 1) % n
+                    faces.append((left + index, right + index, right + following, left + following))
+            piece = mesh(part["name"], verts, faces, cloth if padded else birch)
+            for face in list(piece.data.polygons)[2:]:
+                face.use_smooth = padded
+            bevel(piece, 0.005 if padded else 0.003, 3)
+
+    caps = mat("Recessed fasteners", "#725E4C", 0.50, 0.35)
+    for side in (-1, 1):
+        for depth, height in [(0.312, 0.36), (-0.159, 0.62)]:
+            rod(
+                "Arm joint", (side * 0.337, -depth, height), (side * 0.34, -depth, height),
+                0.005, 0.005, caps, 12,
+            )
 
 
 def olive(item):
@@ -1287,6 +1398,12 @@ builders = {
     "storage-vanity": (washstand, 1.01),
     "ikea-70351886": (kallax_four_bay, 0.765),
     "ikea-50351892": (kallax_four_bay, 0.765),
+    "ikea-19240788": (poang_chair, 1.0),
+    "ikea-10449909": (furniture_from_parts, 0.45),
+    "ikea-70353022": (furniture_from_parts, 0.5),
+    "ikea-90534003": (furniture_from_parts, 0.53),
+    "bath-compact-toilet": (furniture_from_parts, 0.78),
+    "kitchen-sink-unit": (furniture_from_parts, 1.14),
 }
 
 

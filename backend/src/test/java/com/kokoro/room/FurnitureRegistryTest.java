@@ -52,7 +52,7 @@ class FurnitureRegistryTest {
     void exposesTheExpandedCollectionAndTheirSourceInventory() throws Exception {
         mvc.perform(get("/api/furniture-catalog"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items", hasSize(26)))
+                .andExpect(jsonPath("$.items", hasSize(32)))
                 .andExpect(jsonPath("$.sourceAssetCount").value(140))
                 .andExpect(jsonPath("$.priceKind").value("mixed"))
                 .andExpect(jsonPath("$.dimensionKind").value("mixed"))
@@ -71,6 +71,10 @@ class FurnitureRegistryTest {
             assertThat(origin.path("priceKind").asString()).isEqualTo(item.has("commerce") ? "retail-snapshot" : "example");
             assertThat(origin.path("dimensionKind").asString()).isEqualTo(item.has("commerce") ? "manufacturer" : "example");
         }
+        var chair = registry.require("ikea-19240788");
+        assertThat(chair.at("/commerce/articleNumber").asString()).isEqualTo("192.407.88");
+        assertThat(chair.at("/commerce/height").doubleValue()).isEqualTo(1);
+        assertThat(chair.path("price").intValue()).isEqualTo(99900);
         var shelf = registry.require("ikea-70351886");
         assertThat(shelf.at("/commerce/articleNumber").asString()).isEqualTo("703.518.86");
         assertThat(shelf.at("/commerce/height").doubleValue()).isEqualTo(.765);

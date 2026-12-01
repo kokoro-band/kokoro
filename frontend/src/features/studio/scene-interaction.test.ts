@@ -56,6 +56,7 @@ function setup(tool: CursorTool = "move") {
     onMove,
     onCommit,
     onToggleDoor,
+    panCamera: (dx, dy) => controls.pan(dx, dy),
     setCameraEnabled: (enabled) => {
       controls.enabled = enabled
     },
@@ -110,6 +111,59 @@ function setup(tool: CursorTool = "move") {
 }
 
 describe("scene gesture ownership", () => {
+  it.each([
+    ["select", "metaKey"],
+    ["move", "shiftKey"],
+    ["pan", "shiftKey"],
+  ] as const)(
+    "temporarily pans from %s with %s without editing the picked chair",
+    (tool, modifier) => {
+      const s = setup(tool)
+      const start = s.position()
+      s.pointer("pointerdown", 100, 100, { [modifier]: true })
+      s.pointer("pointermove", 155, 130)
+      s.pointer("pointerup", 155, 130)
+      expect(s.controls.target.length()).toBeGreaterThan(0)
+      expect(s.camera.quaternion.toArray()).toEqual(start.slice(3, 7))
+      expect(s.onMove).not.toHaveBeenCalled()
+      expect(s.onSelect).not.toHaveBeenCalled()
+      expect(s.onCommit).not.toHaveBeenCalled()
+      expect(s.captures.size).toBe(0)
+      expect(s.element.style.cursor).toBe(
+        tool === "pan" ? "grab" : tool === "move" ? "move" : "default"
+      )
+      if (tool === "move") {
+        s.pointer("pointerdown")
+        s.pointer("pointermove", 140, 115)
+        s.pointer("pointerup", 140, 115)
+        expect(s.onCommit).toHaveBeenCalledOnce()
+      }
+    }
+  )
+
+  it.each(["pointercancel", "lostpointercapture", "blur", "Escape"] as const)(
+    "releases a temporary pan on %s and leaves the chair editable",
+    (method) => {
+      const s = setup("move")
+      s.pointer("pointerdown", 90, 60, { shiftKey: true })
+      s.pointer("pointermove", 120, 60)
+      const pose = s.position()
+      if (method === "blur") window.dispatchEvent(new Event("blur"))
+      else if (method === "Escape")
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))
+      else s.pointer(method, 120, 60)
+      s.pointer("pointermove", 190, 70)
+      expect(s.position()).toEqual(pose)
+      expect(s.captures.size).toBe(0)
+      expect(s.onMove).not.toHaveBeenCalled()
+      expect(s.onSelect).not.toHaveBeenCalled()
+      s.pointer("pointerdown")
+      s.pointer("pointermove", 125, 110)
+      s.pointer("pointerup", 125, 110)
+      expect(s.onCommit).toHaveBeenCalledOnce()
+    }
+  )
+
   it.each(["select", "move"] as const)(
     "toggles a door on release in %s mode without moving furniture or camera",
     (tool) => {

@@ -299,14 +299,21 @@ export async function uploadPlan(
   }
 }
 
-export async function createProject(name: string): Promise<Project> {
+export async function createProject(
+  input: string | { name: string; room: RoomModel }
+): Promise<Project> {
+  const { name, room } =
+    typeof input === "string" ? { name: input, room: undefined } : input
   const error = projectNameError(name)
   if (error) throw new Error(error)
   const project: Project = {
     ...structuredClone(sampleProject),
     id: crypto.randomUUID(),
     name,
-    room: undefined,
+    room,
+    dimensions: room
+      ? { ...room.bounds, height: room.wallHeight }
+      : sampleProject.dimensions,
     furniture: [],
     floorPlan: {
       fileName: "",
@@ -320,7 +327,12 @@ export async function createProject(name: string): Promise<Project> {
   return request<Project>({
     url: "/projects",
     method: "POST",
-    data: { name, roomType: project.roomType, dimensions: project.dimensions },
+    data: {
+      name,
+      roomType: project.roomType,
+      dimensions: project.dimensions,
+      room,
+    },
   }).then((saved) => validateServerProject(saved))
 }
 

@@ -1937,7 +1937,7 @@ export function useStudioController() {
     return copy
   }
 
-  async function handleCreate(name: string) {
+  async function handleCreate(name: string, room?: RoomModel) {
     if (floorLock.current || isConfirmationPending(commandReviewRef.current))
       return false
     const trimmedName = name.trim()
@@ -1951,7 +1951,9 @@ export function useStudioController() {
     const navigation = navigationRef.current
     setBusy("create")
     try {
-      const created = await createProjectMutation.mutateAsync(trimmedName)
+      const created = await createProjectMutation.mutateAsync(
+        room ? { name: trimmedName, room } : trimmedName
+      )
       // The user opened another project while this one was being created.
       if (navigationRef.current !== navigation) return false
       if (!isServerMode)
@@ -1969,7 +1971,11 @@ export function useStudioController() {
       openProject(created)
       setMessages(initialMessages)
       setLeftTab("furniture")
-      setNotice("새 프로젝트를 만들었어요. 먼저 집 구조를 잡아 주세요.")
+      setNotice(
+        room
+          ? "공개 도면을 새 프로젝트에 저장했어요."
+          : "새 프로젝트를 만들었어요. 먼저 집 구조를 잡아 주세요."
+      )
       return true
     } catch (error) {
       if (navigationRef.current !== navigation) return false

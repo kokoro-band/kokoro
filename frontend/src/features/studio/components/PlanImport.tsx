@@ -18,12 +18,13 @@ import {
   diagnosePlan,
   planToDraft,
   toGrayscale,
-  type PlanAnalysis,
   type PlanRect,
   type PlanWarning,
 } from "@/features/studio/floor-plan"
 import {
+  buildRoomModel,
   clampArea,
+  roomPolygon,
   squareMetersPerPyeong,
   round,
   type RoomDraft,
@@ -42,6 +43,8 @@ import {
   publicPlanSource,
   type PublicFloorPlan,
 } from "../public-floor-plans"
+import type { RoomModel } from "../types"
+import { traceFloorPlan } from "../traced-floor-plan"
 import { PublicPlanFinder, PublicPlanOrientation } from "./PublicPlanFinder"
 import { MeterField } from "./MeterField"
 
@@ -55,7 +58,12 @@ type Source = {
   publicPlan?: PublicFloorPlan
 }
 
-type Found = { draft: RoomDraft; analysis: PlanAnalysis; crop: Crop }
+type Found = {
+  draft: RoomDraft
+  regions: PlanRect[]
+  crop: Crop
+  traced?: boolean
+}
 
 type Status = "empty" | "loading" | "ready" | "analyzing" | "found" | "failed"
 
@@ -168,16 +176,21 @@ export function PlanImport({
   initialArea,
   startInFinder = false,
   onImport,
+  onCreateProject,
   onDrawBlank,
   onClose,
 }: {
   initialArea: number
   startInFinder?: boolean
   onImport: (draft: RoomDraft, areaPyeong: number) => void
+  onCreateProject?: (name: string, room: RoomModel) => Promise<boolean>
   /** 도면을 읽지 못했을 때 도면 없이 빈 집에서 그리기 */
   onDrawBlank: () => void
   onClose: () => void
 }) {
+  const [destination, setDestination] = useState<"current" | "new">("current")
+  const [savingProject, setSavingProject] = useState(false)
+  const [saveStopped, setSaveStopped] = useState(false)
   const [orientation, setOrientation] = useState(originalOrientation)
   const [source, setSource] = useState<Source | null>(null)
   const [crop, setCrop] = useState<Crop | null>(null)
@@ -257,31 +270,50 @@ export function PlanImport({
       if (found) {
         context.lineWidth = 2
         context.font = `700 14px ${getComputedStyle(document.body).fontFamily}`
-        found.analysis.regions.forEach((region, index) => {
+        found.regions.forEach((rect, index) => {
           const { x, y } = orientPlanRect(
             {
-              ...region.rect,
-              x: found.crop.x + region.rect.x,
-              y: found.crop.y + region.rect.y,
+              ...rect,
+              x: found.crop.x + rect.x,
+              y: found.crop.y + rect.y,
             },
             source,
             orientation
           )
-          context.globalAlpha = 0.6
+          context.globalAlpha = found.traced ? 0.18 : 0.6
           context.fillStyle = brandWeak
-          context.fillRect(x, y, region.rect.width, region.rect.height)
+          const room = found.draft.rooms[index]
+          if (room?.notch) {
+            context.beginPath()
+            roomPolygon(room).forEach(([px, pz], i) => {
+              const u = (px - room.x) / room.width,
+                v = (pz - room.z) / room.depth
+              const dx = x + (orientation.horizontal ? 1 - u : u) * rect.width
+              const dy = y + (orientation.vertical ? 1 - v : v) * rect.height
+              if (i === 0) context.moveTo(dx, dy)
+              else context.lineTo(dx, dy)
+            })
+            context.closePath()
+            context.fill()
+          } else context.fillRect(x, y, rect.width, rect.height)
           context.globalAlpha = 1
           context.strokeStyle = brand
-          context.strokeRect(x, y, region.rect.width, region.rect.height)
+          if (room?.notch) context.stroke()
+          else context.strokeRect(x, y, rect.width, rect.height)
           context.fillStyle = ink
-          context.fillText(String(index + 1), x + 6, y + 18)
+          if (!found.traced) context.fillText(String(index + 1), x + 6, y + 18)
         })
       }
     },
     [source, crop, found, orientation]
   )
 
-  function findRooms(target: Source, region: Crop, areaPyeong: number) {
+  function findRooms(
+    target: Source,
+    region: Crop,
+    areaPyeong: number,
+    fullImage: boolean
+  ) {
     const work = workRef.current
     cancelImportWork(work)
     const generation = work.generation
@@ -292,6 +324,15 @@ export function PlanImport({
       work.timer = null
       if (generation !== work.generation) return
       try {
+        if (fullImage && target.publicPlan?.trace) {
+          setFound({
+            ...traceFloorPlan(target.publicPlan.trace, target, areaPyeong),
+            traced: true,
+            crop: region,
+          })
+          setStatus("found")
+          return
+        }
         const pixels = pixelsOf(target, region)
         if (!pixels) throw new Error(imageReadError)
         const { gray, alpha } = toGrayscale(
@@ -313,7 +354,11 @@ export function PlanImport({
           )
           return
         }
-        setFound({ draft, analysis, crop: region })
+        setFound({
+          draft,
+          regions: analysis.regions.map((r) => r.rect),
+          crop: region,
+        })
         setStatus("found")
       } catch {
         setStatus("failed")
@@ -364,6 +409,8 @@ export function PlanImport({
   }
 
   async function readPreview(input: File | PublicFloorPlan) {
+    setDestination("current")
+    setSaveStopped(false)
     const work = workRef.current
     cancelImportWork(work)
     const generation = work.generation
@@ -393,7 +440,7 @@ export function PlanImport({
         setArea(areaRef.current)
       }
       setSource(next)
-      findRooms(next, fullCrop(next), clampArea(areaRef.current))
+      findRooms(next, fullCrop(next), clampArea(areaRef.current), true)
     } catch {
       if (generation !== work.generation) return
       work.controller = null
@@ -449,6 +496,26 @@ export function PlanImport({
     )
   }
 
+  const newProject =
+    source?.publicPlan && onCreateProject && destination === "new"
+  async function applyPlan() {
+    if (!found || savingProject) return
+    const draft = orientDetectedRooms(found.draft, orientation)
+    if (!newProject) {
+      onImport(draft, clampArea(area))
+      return
+    }
+    setSavingProject(true)
+    setSaveStopped(false)
+    try {
+      const created = await onCreateProject(source.name, buildRoomModel(draft))
+      if (!created) setSaveStopped(true)
+    } finally {
+      setSavingProject(false)
+    }
+  }
+
+  const traced = found?.traced
   const busy = status === "loading" || status === "analyzing"
   const statusText =
     status === "loading"
@@ -456,7 +523,9 @@ export function PlanImport({
       : status === "analyzing"
         ? "방을 찾고 있어요"
         : found
-          ? `방 ${found.draft.rooms.length}개를 찾았어요`
+          ? traced
+            ? `원본과 대조한 공간 ${found.draft.rooms.length}곳`
+            : `방 ${found.draft.rooms.length}개를 찾았어요`
           : source
             ? crop
               ? `고른 영역 ${crop.width} × ${crop.height}px`
@@ -468,7 +537,7 @@ export function PlanImport({
       open
       size="large"
       onOpenChange={(open) => {
-        if (!open) {
+        if (!open && !savingProject) {
           validationRef.current?.abort()
           validationRef.current = null
           cancelImportWork(workRef.current)
@@ -494,14 +563,20 @@ export function PlanImport({
             </ContentDialog.Title>
             <ContentDialog.Description>
               {finderOpen
-                ? "LH가 공개한 부산 단지의 평면도를 골라 방 배치 초안을 만들어요."
+                ? "단지명이나 주소로 LH 평면도를 찾아 방 배치 초안을 만들어요."
                 : "도면을 읽어 방 배치 초안을 만들어요. 초안은 구조에서 바로 고칠 수 있어요."}
             </ContentDialog.Description>
-            <ContentDialog.CloseButton aria-label="닫기">
+            <ContentDialog.CloseButton
+              aria-label="닫기"
+              disabled={savingProject}
+            >
               <Icon svg={<IconXmarkLine />} size="x5" />
             </ContentDialog.CloseButton>
           </ContentDialog.Header>
-          <ContentDialog.Body className="plan-import-body">
+          <ContentDialog.Body
+            className="plan-import-body"
+            inert={savingProject}
+          >
             {finderOpen && (
               <PublicPlanFinder
                 onChoose={(plan) => {
@@ -571,6 +646,36 @@ export function PlanImport({
                   <Type variant="caption">
                     전용 {source.publicPlan.areaM2}㎡
                   </Type>
+                  {onCreateProject && (
+                    <label className="public-plan-destination">
+                      <Type variant="label">도면 적용 위치</Type>
+                      <select
+                        value={destination}
+                        onChange={(event) => {
+                          setDestination(
+                            event.currentTarget.value === "new"
+                              ? "new"
+                              : "current"
+                          )
+                          setSaveStopped(false)
+                        }}
+                      >
+                        <option value="current">
+                          현재 층 (기존 가구 유지)
+                        </option>
+                        <option value="new">
+                          새 프로젝트 (가구 없이 시작)
+                        </option>
+                      </select>
+                    </label>
+                  )}
+                  {traced && (
+                    <Type variant="caption">
+                      {source.publicPlan.trace?.note ??
+                        "발코니와 대피공간을 제외한 가구 배치용 초안이에요."}{" "}
+                      방 크기와 문 위치는 구조에서 조정할 수 있어요.
+                    </Type>
+                  )}
                   <PublicPlanOrientation
                     orientation={orientation}
                     onChange={setOrientation}
@@ -631,14 +736,15 @@ export function PlanImport({
               </Type>
 
               {error && <Callout tone="critical" description={error} />}
-              {warnings.map((warning) => (
-                <Callout
-                  key={warning}
-                  tone="warning"
-                  title={warningText[warning].title}
-                  description={warningText[warning].description}
-                />
-              ))}
+              {!traced &&
+                warnings.map((warning) => (
+                  <Callout
+                    key={warning}
+                    tone="warning"
+                    title={warningText[warning].title}
+                    description={warningText[warning].description}
+                  />
+                ))}
 
               <div className="plan-import-guide">
                 <Type variant="heading" as="h3">
@@ -683,6 +789,12 @@ export function PlanImport({
               >
                 {statusText}
               </Type>
+              {saveStopped && (
+                <Type variant="caption" role="alert">
+                  새 프로젝트를 저장하지 않았어요. 다시 저장하거나 닫을 수
+                  있어요.
+                </Type>
+              )}
               <div className="plan-import-actions">
                 {status === "failed" && (
                   <ActionButton
@@ -697,11 +809,13 @@ export function PlanImport({
                   <ActionButton
                     variant="neutralWeak"
                     size="medium"
+                    disabled={savingProject}
                     onClick={() =>
                       findRooms(
                         source,
                         crop ?? fullCrop(source),
-                        clampArea(area)
+                        clampArea(area),
+                        crop === null
                       )
                     }
                   >
@@ -711,16 +825,11 @@ export function PlanImport({
                 <ActionButton
                   variant="brandSolid"
                   size="medium"
-                  disabled={!found}
-                  onClick={() =>
-                    found &&
-                    onImport(
-                      orientDetectedRooms(found.draft, orientation),
-                      clampArea(area)
-                    )
-                  }
+                  disabled={!found || savingProject}
+                  loading={savingProject}
+                  onClick={() => void applyPlan()}
                 >
-                  이 배치로 시작
+                  {newProject ? "새 프로젝트로 저장" : "이 배치로 시작"}
                 </ActionButton>
               </div>
             </ContentDialog.Footer>

@@ -25,16 +25,7 @@ import {
   type RoomDraft,
 } from "./room-builder"
 
-function draftOf(
-  rooms: {
-    id: string
-    name: string
-    x: number
-    z: number
-    width: number
-    depth: number
-  }[]
-): RoomDraft {
+function draftOf(rooms: RoomDraft["rooms"]): RoomDraft {
   return { rooms, wallHeight: 2.4 }
 }
 
@@ -207,6 +198,29 @@ describe("layout integrity", () => {
     expect(Math.min(...draft.rooms.map((room) => room.x))).toBe(0)
     expect(Math.min(...draft.rooms.map((room) => room.z))).toBe(0)
     expect(model.outline).toContainEqual([0, 0])
+  })
+
+  it("preserves the open kitchen boundary when dividing and rejoining the room", () => {
+    const draft = draftOf([
+      {
+        id: "kitchen",
+        name: "주방",
+        x: 0,
+        z: 0,
+        width: 4,
+        depth: 4,
+        openSides: ["south"],
+      },
+      { id: "living", name: "거실", x: 0, z: 4, width: 4, depth: 4 },
+    ])
+    const original = buildRoomModel(draft)
+    const split = splitRoom(draft, "kitchen", "horizontal", 2)
+    const partition = (z: number) =>
+      buildRoomModel(split).walls.some((w) => w.a[1] === z && w.b[1] === z)
+    expect(partition(2)).toBe(true)
+    expect(partition(4)).toBe(false)
+    const rejoined = mergeRooms(split, "kitchen", split.rooms[1].id)
+    expect(buildRoomModel(rejoined).walls).toEqual(original.walls)
   })
 
   it("normalizes coordinates after a room is removed", () => {

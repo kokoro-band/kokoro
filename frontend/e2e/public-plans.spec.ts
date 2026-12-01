@@ -11,15 +11,20 @@ import { apiURL } from "../playwright.config"
 const importDialog = (page: Page) =>
   page.getByRole("dialog", { name: "도면 이미지로 시작" })
 
-async function selectPlan(page: Page) {
+async function selectPlan(
+  page: Page,
+  query = "만덕동 818 51",
+  name = "부산만덕5 e편한세상 금정산 51형",
+  area?: string
+) {
   await page.getByRole("button", { name: "새로 시작", exact: true }).click()
   await page.getByRole("menuitem", { name: /^공개 도면 찾기/ }).click()
   const finder = page.getByRole("dialog", { name: "공개 도면 찾기" })
   await expect(finder.getByRole("searchbox")).toBeFocused()
-  await finder.getByRole("searchbox").fill("만덕동 818 51")
-  await finder
-    .getByRole("button", { name: "부산만덕5 e편한세상 금정산 51형" })
-    .click()
+  await finder.getByRole("searchbox").fill(query)
+  if (area)
+    await finder.getByRole("combobox", { name: "전용면적" }).selectOption(area)
+  await finder.getByRole("button", { name, exact: true }).click()
   const dialog = importDialog(page)
   await expect(
     dialog.getByRole("button", { name: "이 배치로 시작" })
@@ -203,3 +208,222 @@ suite(
     expect((await read(request, initial.id)).room).toEqual(mirrored)
   }
 )
+
+suite(
+  "finds and applies verified capital-area plans while preserving the original until save @narrow",
+  async ({ page, request, projectIds }, info) => {
+    const initial = await prepare(
+      page,
+      info.project.name === "narrow",
+      projectIds
+    )
+    const plans = [
+      ["오부자로99", "고양지축 A-1블록 신혼희망타운 46A형", "small", "46.98"],
+      [
+        "고양 지축 55a",
+        "고양지축 A-1블록 신혼희망타운 55A형",
+        "medium",
+        "55.76",
+      ],
+      [
+        "인천시서구 봉오재1로49",
+        "인천가정 루원시티루에블리 49A형 (4층 이상)",
+        "small",
+        "49.99",
+      ],
+    ]
+    for (const [query, name, area, meters] of plans) {
+      const dialog = await selectPlan(page, query, name, area)
+      await expect(dialog).toContainText(`전용 ${meters}㎡`)
+      await expect(dialog).toContainText(/원본과 대조한 공간 (7|9|11)곳/)
+      await dialog.getByRole("button", { name: "닫기" }).click()
+      await expect(
+        page.getByRole("textbox", { name: "이름", exact: true })
+      ).toHaveValue("내 미저장 거실")
+    }
+    const galmae = await selectPlan(
+      page,
+      "구리 갈매 6단지",
+      "구리갈매 6단지 74A형",
+      "large"
+    )
+    await expect(galmae).toContainText("전용 74.95㎡")
+    await galmae.getByRole("button", { name: "이 배치로 시작" }).click()
+    expectPersistedProject(await read(request, initial.id), initial)
+    const saved = savedResponse(page, "/projects/" + initial.id + "/room")
+    await page.getByRole("button", { name: "구조 저장", exact: true }).click()
+    const project = await projectResponse(await saved)
+    expect(project.room!.rooms.map((room) => room.name)).toEqual(
+      expect.arrayContaining([
+        "침실 1",
+        "침실 2",
+        "침실 3",
+        "부부욕실",
+        "공용욕실",
+        "주방/식당",
+      ])
+    )
+    expect(
+      project.room!.openings.filter((opening) => opening.type === "door")
+    ).toHaveLength(7)
+    expect(
+      project.room!.openings.filter((opening) => opening.type === "window")
+    ).toHaveLength(4)
+    expect(
+      project
+        .room!.rooms.filter((r) => r.floorFinish === "stone")
+        .map((r) => r.name)
+        .sort()
+    ).toEqual(["공용욕실", "부부욕실", "현관"])
+    await page.reload()
+    expect((await read(request, initial.id)).room).toEqual(project.room)
+  }
+)
+
+suite(
+  "@narrow opens the chosen public plan as a separate unfurnished home",
+  async ({ page, request, projectIds }, info) => {
+    const furnished = await prepare(
+      page,
+      info.project.name === "narrow",
+      projectIds
+    )
+    const height = furnished.room!.wallHeight
+    const floors = await request.put(
+      apiURL + `/projects/${furnished.id}/floors`,
+      {
+        data: {
+          expectedRevision: furnished.revision,
+          room: furnished.room,
+          furniture: furnished.furniture,
+          floors: [
+            { id: "floor-1", name: "1층", elevation: 0, height },
+            {
+              id: "floor-2",
+              name: "2층",
+              elevation: height,
+              height,
+              room: furnished.room,
+              furniture: [],
+            },
+          ],
+        },
+      }
+    )
+    expect(floors.ok()).toBe(true)
+    const source = await read(request, furnished.id)
+    await page.reload()
+    await page.getByRole("button", { name: "구조", exact: true }).click()
+    await field(page, "이름", "보존할 구조 초안")
+    const name = "구리갈매 6단지 74A형"
+    const open = async () => {
+      const dialog = await selectPlan(page, "갈매", name)
+      await dialog
+        .getByRole("combobox", { name: "도면 적용 위치" })
+        .selectOption("new")
+      return dialog
+    }
+
+    let dialog = await open()
+    await dialog.getByRole("button", { name: "닫기" }).click()
+    await expect(
+      page.getByRole("textbox", { name: "이름", exact: true })
+    ).toHaveValue("보존할 구조 초안")
+    expectPersistedProject(await read(request, source.id), source)
+    dialog = await open()
+    page.on("dialog", (confirmation) => confirmation.accept())
+    const save = dialog.getByRole("button", { name: "새 프로젝트로 저장" })
+    const url = apiURL + "/projects"
+    await page.route(url, (route) => route.fulfill({ status: 503, body: "" }), {
+      times: 1,
+    })
+    await save.click()
+    await expect(dialog.getByRole("alert")).toBeVisible()
+    expectPersistedProject(await read(request, source.id), source)
+    const response = savedResponse(page, "/projects", "POST")
+    await save.click()
+    const created = await response
+    expect(created.ok()).toBe(true)
+    const project = await created.json()
+    projectIds.push(project.id)
+    expect(project.id).not.toBe(source.id)
+    expect(project.name).toBe(name)
+    expect(project.furniture).toEqual([])
+    expect(project.room.rooms.length).toBeGreaterThan(1)
+    expectPersistedProject(await read(request, project.id), project)
+    await page.reload()
+    await expect(
+      page.getByRole("button", { name: name + " 프로젝트 메뉴" })
+    ).toBeVisible()
+    expectPersistedProject(await read(request, source.id), source)
+  }
+)
+
+for (const [name, roomCount, tiles, doors, windows] of [
+  ["고양지축 A-1블록 신혼희망타운 46A형", 9, ["욕실", "현관"], 4, 2],
+  [
+    "고양지축 A-1블록 신혼희망타운 55A형",
+    11,
+    ["공용욕실", "부부욕실", "현관"],
+    6,
+    5,
+  ],
+  ["인천가정 루원시티루에블리 49A형 (4층 이상)", 7, ["공용욕실", "현관"], 4, 3],
+  [
+    "부산기장 웨이브리즈 55A형",
+    13,
+    ["공용욕실", "다용도실", "부부욕실", "현관"],
+    9,
+    7,
+  ],
+  [
+    "부산기장 웨이브리즈 59A형",
+    13,
+    ["공용욕실", "다용도실", "부부욕실", "현관"],
+    9,
+    7,
+  ],
+  ["부산만덕5 e편한세상 금정산 39형", 5, ["욕실", "현관"], 3, 2],
+  ["부산만덕5 e편한세상 금정산 51형", 6, ["욕실", "현관"], 4, 3],
+] as const) {
+  suite(
+    `@narrow saves the ${name} interior and reopens it in 3D`,
+    async ({ page, request, projectIds }, info) => {
+      const initial = await prepare(
+        page,
+        info.project.name === "narrow",
+        projectIds
+      )
+      const dialog = await selectPlan(page, name.split(" ")[0], name)
+      await expect(dialog).toContainText(`원본과 대조한 공간 ${roomCount}곳`)
+      if (info.project.name === "narrow")
+        await dialog.getByRole("button", { name: "좌우 반전" }).click()
+      await dialog.getByRole("button", { name: "이 배치로 시작" }).click()
+      expectPersistedProject(await read(request, initial.id), initial)
+      const saved = savedResponse(page, "/projects/" + initial.id + "/room")
+      await page.getByRole("button", { name: "구조 저장", exact: true }).click()
+      const project = await projectResponse(await saved)
+      expect(
+        project
+          .room!.rooms.filter((r) => r.floorFinish === "stone")
+          .map((r) => r.name)
+          .sort()
+      ).toEqual(tiles)
+      expect(project.room!.rooms).toHaveLength(roomCount)
+      expect(project.room!.rooms.some((r) => r.name === "알파룸")).toBe(
+        name === "고양지축 A-1블록 신혼희망타운 55A형"
+      )
+      expect(
+        project.room!.openings.filter((o) => o.type === "door")
+      ).toHaveLength(doors)
+      expect(
+        project.room!.openings.filter((o) => o.type === "window")
+      ).toHaveLength(windows)
+      await page.reload()
+      await expect(
+        page.getByRole("radio", { name: "3D", exact: true })
+      ).toBeChecked()
+      expectPersistedProject(await read(request, initial.id), project)
+    }
+  )
+}

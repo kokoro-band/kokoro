@@ -12,6 +12,15 @@ export type Corner = "nw" | "ne" | "se" | "sw"
 
 export type Notch = { corner: Corner; width: number; depth: number }
 
+export type RoomSide = "north" | "east" | "south" | "west"
+export const oppositeSide: Record<RoomSide, RoomSide> = {
+  north: "south",
+  east: "west",
+  south: "north",
+  west: "east",
+}
+export const tracedPlanPreset = "traced-public-plan-v1"
+
 export type RoomRect = RoomFinishes & {
   id: string
   name: string
@@ -20,9 +29,12 @@ export type RoomRect = RoomFinishes & {
   width: number
   depth: number
   notch?: Notch
+  openSides?: RoomSide[]
 }
 
 export type RoomDraft = {
+  /** Initial openings supplied with an imported draft, before the editor takes ownership. */
+  initialOpenings?: Opening[]
   rooms: RoomRect[]
   wallHeight: number
   source?: RoomSource
@@ -154,6 +166,14 @@ export function splitRoom(
           depth: second,
         }
 
+  if (target.openSides?.length) {
+    const divider = axis === "vertical" ? "east" : "south"
+    head.openSides = target.openSides.filter((side) => side !== divider)
+    tail.openSides = target.openSides.filter(
+      (side) => side !== oppositeSide[divider]
+    )
+  }
+
   const cutOut = notchArea(target)
   const corner = target.notch?.corner
   const carvedHead = cutOut && corner ? carveNotch(head, cutOut, corner) : head
@@ -284,6 +304,16 @@ export function mergeRooms(
     depth: sameColumn ? round(left.depth + right.depth) : left.depth,
   }
 
+  if (left.openSides?.length || right.openSides?.length) {
+    merged.openSides = (Object.keys(oppositeSide) as RoomSide[]).filter(
+      (side) => {
+        const { fixed } = sideLine(merged, side)
+        return [left, right]
+          .filter((room) => sideLine(room, side).fixed === fixed)
+          .every((room) => room.openSides?.includes(side))
+      }
+    )
+  }
   const rooms = draft.rooms
     .filter((room) => room.id !== second)
     .map((room) => (room.id === first ? merged : room))
@@ -392,7 +422,7 @@ export function fitToArea(
     return [
       {
         ...opening,
-        wallId: wallId({ a, b, exterior: false }),
+        wallId: wallId({ a, b }),
         from,
         to: round(Math.min(from + size, length)),
       },
@@ -785,7 +815,7 @@ function mergeSegments(segments: Segment[]): Segment[] {
   return merged
 }
 
-function wallId(segment: Segment) {
+export function wallId(segment: Pick<Wall, "a" | "b">) {
   return `w-${segment.a[0]}-${segment.a[1]}-${segment.b[0]}-${segment.b[1]}`
 }
 
@@ -795,7 +825,7 @@ function wallLength(wall: Wall) {
 
 export function buildRoomModel(
   draft: RoomDraft,
-  openings: Opening[] = []
+  openings: Opening[] = draft.initialOpenings ?? []
 ): RoomModel {
   const rooms = normalize(draft)
   const xs = axisValues(rooms, "x")
@@ -814,21 +844,25 @@ export function buildRoomModel(
 
       const neighbors = [
         {
+          side: "north",
           owner: roomAtCell(rooms, (x0 + x1) / 2, z0 - gridStep / 2),
           a: [x0, z0],
           b: [x1, z0],
         },
         {
+          side: "east",
           owner: roomAtCell(rooms, x1 + gridStep / 2, (z0 + z1) / 2),
           a: [x1, z0],
           b: [x1, z1],
         },
         {
+          side: "south",
           owner: roomAtCell(rooms, (x0 + x1) / 2, z1 + gridStep / 2),
           a: [x1, z1],
           b: [x0, z1],
         },
         {
+          side: "west",
           owner: roomAtCell(rooms, x0 - gridStep / 2, (z0 + z1) / 2),
           a: [x0, z1],
           b: [x0, z0],
@@ -842,7 +876,12 @@ export function buildRoomModel(
           exterior: !neighbor.owner,
         }
         if (!neighbor.owner) outlineSegments.push(segment)
-        else if (neighbor.owner.id !== owner.id) interiorSegments.push(segment)
+        else if (
+          neighbor.owner.id !== owner.id &&
+          !owner.openSides?.includes(neighbor.side) &&
+          !neighbor.owner.openSides?.includes(oppositeSide[neighbor.side])
+        )
+          interiorSegments.push(segment)
       }
     }
   }
@@ -870,7 +909,8 @@ export function buildRoomModel(
 
   const labels: RoomLabel[] = rooms.map((room) => ({
     name: room.name,
-    polygon: roomPolygon(room),
+    // Keep label corners on the same centimeter coordinates as walls and outline.
+    polygon: roomPolygon(room).map<Point2>(([x, z]) => [round(x), round(z)]),
     ...(room.finish && { finish: room.finish }),
     ...(room.floorFinish && { floorFinish: room.floorFinish }),
     ...(room.wallFinish && { wallFinish: room.wallFinish }),
@@ -914,9 +954,15 @@ function dedupe(segments: Segment[]): Segment[] {
 
 function keepOpenings(openings: Opening[], walls: Wall[]): Opening[] {
   const byId = new Map(walls.map((wall) => [wall.id, wall]))
-  return openings.filter((opening) => {
+  return openings.flatMap((opening) => {
     const wall = byId.get(opening.wallId)
-    return wall !== undefined && opening.to <= wallLength(wall)
+    if (!wall) return []
+    const length = wallLength(wall)
+    if (opening.to <= length) return [opening]
+    // Rebuilding or reflecting a wall can subtract decimal coordinates in a different order.
+    return opening.to - length <= 1e-8 && opening.from < length
+      ? [{ ...opening, to: length }]
+      : []
   })
 }
 
@@ -935,7 +981,7 @@ export function addOpening(
     Math.min(Math.max(center - half, 0), Math.max(length - width, 0))
   )
   const to = round(Math.min(from + width, length))
-  if (to - from < 0.3) return model
+  if (round(to - from) < 0.3) return model
 
   const used = new Set(model.openings.map((item) => item.id))
   let index = model.openings.length + 1
@@ -1055,6 +1101,17 @@ export function isConnected(draft: RoomDraft): boolean {
   return visited.size === draft.rooms.length
 }
 
+export function sideLine(room: RoomRect, side: RoomSide) {
+  const horizontal = side === "north" || side === "south"
+  const axis = horizontal ? 0 : 1
+  const fixed = horizontal
+    ? round(room.z + (side === "south" ? room.depth : 0))
+    : round(room.x + (side === "east" ? room.width : 0))
+  const start = horizontal ? room.x : room.z
+  const end = round(start + (horizontal ? room.width : room.depth))
+  return { axis, fixed, start, end }
+}
+
 export function draftFromModel(model: RoomModel): RoomDraft {
   const rooms: RoomRect[] = model.rooms.map((room, index) => {
     const xs = room.polygon.map((point) => point[0])
@@ -1077,6 +1134,26 @@ export function draftFromModel(model: RoomModel): RoomDraft {
       notch: notchFromPolygon(room.polygon, x, z, width, depth),
     }
   })
+  // Traced plans share some room boundaries without placing a partition there.
+  // The saved walls carry the edited layout even after users rename or resize rooms.
+  if (model.source?.preset === tracedPlanPreset) {
+    for (const room of rooms) {
+      const openSides = (Object.keys(oppositeSide) as RoomSide[]).filter(
+        (side) => {
+          const { axis, fixed, start, end } = sideLine(room, side)
+          const cross = 1 - axis
+          return !model.walls.some(
+            ({ a, b }) =>
+              a[cross] === fixed &&
+              b[cross] === fixed &&
+              Math.min(a[axis], b[axis]) < end &&
+              Math.max(a[axis], b[axis]) > start
+          )
+        }
+      )
+      if (openSides.length) room.openSides = openSides
+    }
+  }
   return {
     rooms: rooms.length
       ? rooms

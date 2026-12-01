@@ -59,6 +59,40 @@ describe("project API paths", () => {
     }
   })
 
+  it("opens the furnished starter home with tiled wet areas and keeps the owner's next choices", async () => {
+    vi.stubEnv("VITE_API_MODE", "local")
+    const storage = new Map<string, string>()
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+    })
+    try {
+      const { readSavedProjectWithRecovery, saveProject } =
+        await import("./project-api")
+      const { roomQuote } = await import("./room-finishes")
+      const starter = readSavedProjectWithRecovery().project
+      expect(starter.name).toBe("성수동 단독주택")
+      expect(starter.room!.rooms).toHaveLength(10)
+      expect(starter.furniture).toHaveLength(10)
+      const bath = starter.room!.rooms.find((room) => room.name === "화장실")!
+      const entry = starter.room!.rooms.find((room) => room.name === "현관")!
+      expect(roomQuote(starter.room!, bath).floor.name).toBe("샌드 타일")
+      expect(roomQuote(starter.room!, entry).floor.name).toBe("샌드 타일")
+      const living = starter.room!.rooms.find((room) => room.name === "거실")!
+      expect(roomQuote(starter.room!, living).floor.name).toBe("내추럴 오크")
+      entry.floorFinish = "walnut"
+      starter.furniture.pop()
+      await saveProject(starter)
+      const reopened = readSavedProjectWithRecovery().project
+      expect(reopened.furniture).toHaveLength(9)
+      expect(
+        reopened.room!.rooms.find((room) => room.name === "현관")!.floorFinish
+      ).toBe("walnut")
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it("rejects IDs that can change the request path", async () => {
     const { getProject } = await import("./project-api")
 

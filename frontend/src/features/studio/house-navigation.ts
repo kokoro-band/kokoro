@@ -1,6 +1,6 @@
 import { catalog } from "./data"
 import { labelPoint } from "./room-builder"
-import type { Furniture, Point2, Project, RoomLabel } from "./types"
+import type { Furniture, Point2, Project, RoomLabel, RoomModel } from "./types"
 
 export function containsPoint(polygon: Point2[], x: number, z: number) {
   let inside = false
@@ -39,4 +39,15 @@ export function furniturePrice(item: Furniture) {
 
 export function projectTotal(project: Pick<Project, "furniture">) {
   return project.furniture.reduce((sum, item) => sum + furniturePrice(item), 0)
+}
+
+/** Shared geometry for the room selector and project library thumbnails. */
+export function roomOutlineDrawing(model: RoomModel) {
+  return {
+    viewBox: `-0.3 -0.3 ${model.bounds.width + 0.6} ${model.bounds.depth + 0.6}`,
+    outline: `M ${model.outline.join(" L ")} Z`,
+    walls: model.walls
+      .map(({ a, b }) => `M${a.join(",")}L${b.join(",")}`)
+      .join(" "),
+  }
 }

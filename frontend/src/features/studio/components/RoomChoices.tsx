@@ -2,9 +2,14 @@ import { ChevronRight } from "lucide-react"
 
 import { Type } from "@/components/kokoro/Type"
 import { formatPrice } from "../format"
-import { furniturePrice, roomArea, roomForFurniture } from "../house-navigation"
+import {
+  furniturePrice,
+  roomArea,
+  roomForFurniture,
+  roomOutlineDrawing,
+} from "../house-navigation"
 import type { Furniture, RoomModel } from "../types"
-import "./room-choices.css"
+import { RoomOutlineThumb } from "./RoomOutlineThumb"
 
 export function RoomChoices({
   model,
@@ -30,10 +35,7 @@ export function RoomChoices({
     }
   }
   choices.sort((a, b) => b.area - a.area)
-  const { width, depth } = model.bounds
-  const walls = model.walls
-    .map(({ a, b }) => `M${a.join(",")}L${b.join(",")}`)
-    .join(" ")
+  const drawing = roomOutlineDrawing(model)
 
   return (
     <ul
@@ -53,13 +55,7 @@ export function RoomChoices({
               aria-description={`면적 ${size}`}
               onClick={() => onEnter(index)}
             >
-              <span className="room-outline-thumb" aria-hidden="true">
-                <svg viewBox={`-0.3 -0.3 ${width + 0.6} ${depth + 0.6}`}>
-                  <path d={`M ${model.outline.join(" L ")} Z`} />
-                  <polygon points={room.polygon.join(" ")} />
-                  <path className="room-outline-walls" d={walls} />
-                </svg>
-              </span>
+              <RoomOutlineThumb drawing={drawing} highlight={room.polygon} />
               <span className="room-choice-details">
                 <span className="room-choice-title">
                   <Type variant="heading">{room.name}</Type>

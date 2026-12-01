@@ -23,7 +23,6 @@ import {
 } from "@/features/studio/components/ProjectManagerDialog"
 import { NewProjectDialog } from "@/features/studio/components/NewProjectDialog"
 import { ProjectStartup } from "@/features/studio/components/ProjectStartup"
-import { ReplaceProjectDialog } from "@/features/studio/components/ReplaceProjectDialog"
 import { ProjectConflictDialog } from "@/features/studio/components/ProjectConflictDialog"
 import { ShortcutGuide } from "@/features/studio/components/ShortcutGuide"
 import { StructureView } from "@/features/studio/components/StructureView"
@@ -116,7 +115,6 @@ function Studio() {
   const [structureDirty, setStructureDirty] = useState(false)
   const [manager, setManager] = useState<ProjectManagerMode | null>(null)
   const [newProjectOpen, setNewProjectOpen] = useState(false)
-  const [replacing, setReplacing] = useState<"sample" | "create" | null>(null)
   const [floorPlanOpen, setFloorPlanOpen] = useState(false)
   const [applying, setApplying] = useState(false)
   const [guideOpen, setGuideOpen] = useState(false)
@@ -164,11 +162,6 @@ function Studio() {
     }
     studio.openSampleProject(() => resetNavigation("arrange"))
   }
-  const requestTarget = (target: "sample" | "create") => {
-    if (studio.replacesSavedWork) setReplacing(target)
-    else openTarget(target)
-  }
-
   const signOut = () => {
     if (
       studio.dirty &&
@@ -208,14 +201,12 @@ function Studio() {
         onViewChange={setView}
         onSave={studio.saveProject}
         onRestoreSaved={() => studio.restoreSavedProject()}
-        onCreateProject={() => requestTarget("create")}
+        onCreateProject={() => openTarget("create")}
         // The server sample belongs to the local owner, so signed-in accounts cannot open it.
         onOpenSample={
-          authRequired && isServerMode
-            ? undefined
-            : () => requestTarget("sample")
+          authRequired && isServerMode ? undefined : () => openTarget("sample")
         }
-        onManageProjects={isServerMode ? setManager : undefined}
+        onManageProjects={setManager}
         onOpenFloorPlan={() => setFloorPlanOpen(true)}
         onExport={studio.exportProject}
         onOpenShortcuts={() => setGuideOpen(true)}
@@ -299,25 +290,33 @@ function Studio() {
           event.target.value = ""
         }}
       />
-      <ReplaceProjectDialog
-        open={replacing !== null}
-        projectName={studio.project.name}
-        target={replacing ?? "sample"}
-        onExport={studio.exportProject}
-        onCancel={() => setReplacing(null)}
-        onConfirm={() => {
-          const target = replacing
-          setReplacing(null)
-          if (target) openTarget(target)
-        }}
-      />
-      {isServerMode && manager && (
+      {manager && (
         <ProjectManagerDialog
           mode={manager}
           project={ready ? studio.project : null}
           conflict={Boolean(studio.conflict)}
           onClose={() => setManager(null)}
           onRename={studio.renameManagedProject}
+          onCreate={
+            isServerMode
+              ? undefined
+              : () => {
+                  setManager(null)
+                  setNewProjectOpen(true)
+                }
+          }
+          onDelete={
+            isServerMode
+              ? undefined
+              : async (id) => {
+                  const result = await studio.removeManagedLocalProject(id)
+                  if (result && result !== true)
+                    resetNavigation(
+                      result.room?.rooms?.length ? "arrange" : "structure"
+                    )
+                  return Boolean(result)
+                }
+          }
           onOpen={async (id) => {
             if (
               structureDirty &&

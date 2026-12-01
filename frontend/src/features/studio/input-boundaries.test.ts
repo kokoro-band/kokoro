@@ -20,7 +20,7 @@ beforeEach(() => {
       ? { project: { ...sampleProject, revision: 0 } }
       : { ...sampleProject, revision: 0 }
   )
-  vi.stubGlobal("localStorage", { setItem })
+  vi.stubGlobal("localStorage", { getItem: () => null, setItem })
 })
 afterEach(() => {
   vi.unstubAllGlobals()

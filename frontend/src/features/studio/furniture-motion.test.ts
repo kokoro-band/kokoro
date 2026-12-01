@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test"
 import { sampleProject } from "./data"
 import {
   arrayFurniture,
+  canDropFurniture,
   constrainFurniturePose,
   findFreePlacement,
   findFurniturePlacement,
@@ -16,6 +17,14 @@ import {
 } from "./placement-issues"
 import { buildRoomModel } from "./room-builder"
 import type { Furniture, Project, RoomModel, Wall } from "./types"
+
+it("lets every furnished starter room accept its furniture at the original position", () => {
+  const blocked = sampleProject.furniture
+    .filter((item) => !canDropFurniture(sampleProject, item))
+    .map((item) => item.id)
+
+  expect(blocked).toEqual([])
+})
 
 const room: RoomModel = {
   version: 2,

@@ -31,13 +31,11 @@ import type {
 } from "./types"
 import type { LocalLayoutIntent } from "./local-ai"
 import { commandLayoutKey, CommandReviewExpiredError } from "./command-review"
-import {
-  assertFurnitureWrite,
-  maxStoredProjectLength,
-  parseStoredProject,
-} from "./project-validation"
+import { assertFurnitureWrite } from "./project-validation"
 
-const storageKey = "kokoro-remodel-project-v1"
+import { saveLocalProject } from "./local-project-store"
+export { readSavedProjectWithRecovery } from "./local-project-store"
+
 const activeProjectStorageKey = "kokoro-active-server-project-v1"
 export const isServerMode = import.meta.env.VITE_API_MODE === "server"
 const projectIdPattern = /^[A-Za-z0-9_-]{1,64}$/
@@ -47,53 +45,6 @@ function projectPath(projectId: string) {
     throw new Error("올바르지 않은 프로젝트 ID입니다.")
   }
   return `/projects/${projectId}`
-}
-
-export function readSavedProjectWithRecovery(): {
-  project: Project
-  recovery: "corrupt" | "unavailable" | null
-} {
-  let raw: string | null
-  try {
-    raw = localStorage.getItem(storageKey)
-  } catch {
-    return { project: structuredClone(sampleProject), recovery: "unavailable" }
-  }
-  if (raw === null)
-    return { project: structuredClone(sampleProject), recovery: null }
-  try {
-    if (raw.length > maxStoredProjectLength)
-      throw new Error("Project too large")
-    return { project: parseStoredProject(JSON.parse(raw)), recovery: null }
-  } catch {
-    // Never erase or overwrite the original just because loading it failed.
-    return { project: structuredClone(sampleProject), recovery: "corrupt" }
-  }
-}
-
-function persistProject(project: Project): Project {
-  assertFurnitureWrite(project.furniture)
-  const canonical = canonicalProject(project)
-  for (const floor of canonical.floors ?? [])
-    if (floor.furniture) assertFurnitureWrite(floor.furniture)
-  const validated = parseStoredProject(canonical)
-  const raw = JSON.stringify(validated)
-  if (raw.length > maxStoredProjectLength)
-    throw new Error(
-      "프로젝트가 너무 커서 기기에 저장하지 못했어요. 항목 수를 줄여 주세요."
-    )
-  try {
-    localStorage.setItem(storageKey, raw)
-  } catch (cause) {
-    const quota = cause instanceof Error && cause.name === "QuotaExceededError"
-    throw new Error(
-      quota
-        ? "기기의 저장 공간이 부족해 저장하지 못했어요. 편집 내용은 화면에 남아 있어요. 공간을 확보한 뒤 다시 저장해 주세요."
-        : "기기 저장소에 저장하지 못했어요. 편집 내용은 화면에 남아 있어요. 브라우저 저장 권한을 확인한 뒤 다시 저장해 주세요.",
-      { cause }
-    )
-  }
-  return projectOnFloor(validated, project.activeFloorId)
 }
 
 /** Signed-in builds remember one project per account, so another account never inherits it. */
@@ -234,7 +185,7 @@ function validateCommandResponse(response: CommandResponse, project: Project) {
 
 export async function saveFloors(project: Project): Promise<Project> {
   const updated = { ...project, updatedAt: new Date().toISOString() }
-  if (!isServerMode) return persistProject(updated)
+  if (!isServerMode) return saveLocalProject(updated)
   const canonical = canonicalProject(updated)
   assertFurnitureWrite(canonical.furniture)
   for (const floor of canonical.floors ?? [])
@@ -277,7 +228,7 @@ export async function saveProject(project: Project): Promise<Project> {
       )
     )
   }
-  return persistProject(updated)
+  return saveLocalProject(updated)
 }
 
 export async function saveRoom(
@@ -303,7 +254,7 @@ export async function saveRoom(
       )
     )
   }
-  return persistProject(updated)
+  return saveLocalProject(updated)
 }
 
 export async function uploadPlan(
@@ -352,7 +303,7 @@ export async function createProject(name: string): Promise<Project> {
       uploadedAt: null,
     },
   }
-  if (!isServerMode) return project
+  if (!isServerMode) return { ...project, updatedAt: new Date().toISOString() }
   return request<Project>({
     url: "/projects",
     method: "POST",

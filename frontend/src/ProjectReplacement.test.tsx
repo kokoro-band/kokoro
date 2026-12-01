@@ -85,62 +85,82 @@ async function setup(saved: Project) {
   return { click, find, savedName, dialogText }
 }
 
-describe("replacing the only local project", () => {
-  it("warns before the example replaces saved work and lets the user cancel", async () => {
+describe("guest project library", () => {
+  it("shows each house's actual outline and walls and labels an empty plan in the project list", async () => {
+    const different = { ...sampleProject, id: "house-2", name: "우리 집 2" }
+    const blank = {
+      ...sampleProject,
+      id: "blank",
+      name: "우리 집 3",
+      room: undefined,
+      furniture: [],
+    }
+    for (const item of [different, blank])
+      localStorage.setItem("kokoro-project-v2:" + item.id, JSON.stringify(item))
     const ui = await setup(mine)
     await ui.click("우리 집 프로젝트 메뉴")
-    expect(ui.find("내 프로젝트")).toBeUndefined()
-    expect(ui.find("이름 변경")).toBeUndefined()
-    expect(ui.find("사본 만들기")).toBeUndefined()
-    await ui.click("예제 집 열기")
-    expect(ui.dialogText()).toContain("프로젝트를 하나만 저장해요")
-    expect(ui.dialogText()).toContain("우리 집")
+    await ui.click("내 프로젝트")
+    await vi.waitFor(() => expect(ui.find("우리 집 2 열기")).toBeDefined())
+    for (const item of [mine, different]) {
+      const button = ui.find(item.name + " 열기")!
+      const svg = button.querySelector('[aria-hidden="true"] svg')!
+      expect(svg, item.name).not.toBeNull()
+      expect(svg.querySelector("path")?.getAttribute("d")).toBe(
+        "M " + item.room!.outline.join(" L ") + " Z"
+      )
+      expect(svg.querySelector(".room-outline-walls")?.getAttribute("d")).toBe(
+        item
+          .room!.walls.map(({ a, b }) => "M" + a.join(",") + "L" + b.join(","))
+          .join(" ")
+      )
+      expect(button.querySelector("button, [tabindex]")).toBeNull()
+    }
+    const empty = ui.find("우리 집 3 열기")!
+    expect(empty.querySelector('[aria-hidden="true"]')?.textContent).toContain(
+      "빈 도면"
+    )
+    expect(empty.getAttribute("aria-description")).toContain("구조")
+  })
+
+  it("opens the saved original after copying and keeps deletion cancellation reversible", async () => {
+    const ui = await setup(mine)
+    await ui.click("우리 집 프로젝트 메뉴")
+    await ui.click("사본 만들기")
+    await ui.click("사본 만들기")
+    const copied = JSON.parse(localStorage.getItem(storageKey)!) as Project
+    expect(copied.name).toBe("우리 집 사본")
+    expect(copied.id).not.toBe(mine.id)
+    await ui.click("우리 집 사본 프로젝트 메뉴")
+    await ui.click("내 프로젝트")
+    await vi.waitFor(() => expect(ui.find("우리 집 열기")).toBeDefined())
+    await ui.click("우리 집 열기")
     expect(ui.savedName()).toBe("우리 집")
+    await ui.click("우리 집 프로젝트 메뉴")
+    await ui.click("내 프로젝트")
+    await vi.waitFor(() => expect(ui.find("우리 집 사본 삭제")).toBeDefined())
+    await ui.click("우리 집 사본 삭제")
     await ui.click("취소")
+    expect(ui.find("우리 집 사본 열기")).toBeDefined()
+    await ui.click("우리 집 사본 삭제")
+    await ui.click("삭제 확인")
+    await vi.waitFor(() => expect(ui.find("우리 집 사본 열기")).toBeUndefined())
     expect(ui.savedName()).toBe("우리 집")
   })
 
-  it("offers an export before replacing and replaces only after confirmation", async () => {
-    const create = vi.fn(() => "blob:project")
-    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: create }))
-    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {})
-    const ui = await setup(mine)
-    await ui.click("우리 집 프로젝트 메뉴")
-    await ui.click("예제 집 열기")
-    expect(ui.dialogText()).toContain("다시 열 수 없어요")
-    await ui.click("JSON으로 내보내기")
-    expect(create).toHaveBeenCalled()
-    expect(ui.savedName()).toBe("우리 집")
-    await ui.click("바꾸기")
-    expect(ui.savedName()).toBe(sampleProject.name)
-  })
-
-  it("warns before a new project replaces saved work", async () => {
+  it("starts a new house or opens the example without overwriting the saved original", async () => {
     const ui = await setup(mine)
     await ui.click("우리 집 프로젝트 메뉴")
     await ui.click("새 프로젝트")
-    expect(ui.dialogText()).toContain("프로젝트를 하나만 저장해요")
-    await ui.click("바꾸기")
     expect(ui.dialogText()).toContain("이름을 정하면")
-    expect(ui.savedName()).toBe("우리 집")
-  })
-
-  // Fixes the current result: cancelling either step keeps the saved project.
-  it("keeps a clean saved project when the new-project warning is cancelled", async () => {
-    const ui = await setup(mine)
-    const before = localStorage.getItem(storageKey)
-    await ui.click("우리 집 프로젝트 메뉴")
-    await ui.click("새 프로젝트")
     await ui.click("취소")
-    expect(ui.dialogText()).not.toContain("이름을 정하면")
-    expect(localStorage.getItem(storageKey)).toBe(before)
-    expect(ui.find("우리 집 프로젝트 메뉴")).toBeDefined()
-  })
-
-  it("opens the example directly when the saved project is the untouched example", async () => {
-    const ui = await setup(structuredClone(sampleProject))
-    await ui.click(`${sampleProject.name} 프로젝트 메뉴`)
+    expect(ui.savedName()).toBe("우리 집")
+    await ui.click("우리 집 프로젝트 메뉴")
     await ui.click("예제 집 열기")
-    expect(ui.dialogText()).not.toContain("프로젝트를 하나만 저장해요")
+    expect(ui.savedName()).toBe(sampleProject.name)
+    await ui.click(sampleProject.name + " 프로젝트 메뉴")
+    await ui.click("내 프로젝트")
+    await vi.waitFor(() => expect(ui.find("우리 집 열기")).toBeDefined())
+    await ui.click("우리 집 열기")
+    expect(ui.savedName()).toBe("우리 집")
   })
 })

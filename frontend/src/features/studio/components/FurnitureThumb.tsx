@@ -51,6 +51,7 @@ export function FurnitureThumb({
         <img
           src={thumbnail}
           alt=""
+          draggable={false}
           loading="lazy"
           decoding="async"
           onError={() => setFailedImage(thumbnail)}

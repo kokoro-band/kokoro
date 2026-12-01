@@ -37,6 +37,7 @@ export function RoomNavigator({
   onTabChange,
   onCategoryChange,
   onAddFurniture,
+  allowCatalogDrag,
   onSelectFurniture,
   issues,
   onSelectIssue,
@@ -50,6 +51,7 @@ export function RoomNavigator({
   onTabChange: (tab: "furniture" | "placed") => void
   onCategoryChange: (category: Category) => void
   onAddFurniture: (catalogId: string) => void
+  allowCatalogDrag: boolean
   onSelectFurniture: (id: string) => void
   issues: PlacementIssue[]
   onSelectIssue: (id: string) => void
@@ -151,6 +153,7 @@ export function RoomNavigator({
         <div className="panel-body">
           {issueList}
           <FurnitureLibrary
+            allowDrag={allowCatalogDrag}
             roomName={room?.name ?? "집"}
             query={query}
             sort={sort}

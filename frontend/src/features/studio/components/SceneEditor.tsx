@@ -79,6 +79,16 @@ const RoomScene = lazy(async () => {
   return { default: module.RoomScene }
 })
 
+const interiorRoomNamesKey = "kokoro-interior-room-names-v1"
+
+function readInteriorRoomNames() {
+  try {
+    return localStorage.getItem(interiorRoomNamesKey) === "true"
+  } catch {
+    return false
+  }
+}
+
 const viewModes: { value: ViewMode; label: string }[] = [
   { value: "2d", label: "2D" },
   { value: "3d", label: "3D" },
@@ -189,6 +199,27 @@ export function SceneEditor({
     null
   )
   const [showDimensions, setShowDimensions] = useState(true)
+  const [showInteriorRoomNames, setShowInteriorRoomNames] = useState(
+    readInteriorRoomNames
+  )
+  const roomNameToggle = (
+    <label className="interior-room-names">
+      <input
+        type="checkbox"
+        checked={showInteriorRoomNames}
+        onChange={(event) => {
+          const visible = event.currentTarget.checked
+          setShowInteriorRoomNames(visible)
+          try {
+            localStorage.setItem(interiorRoomNamesKey, String(visible))
+          } catch {
+            // 저장소가 차단된 브라우저에서도 이번 방문의 선택은 유지합니다.
+          }
+        }}
+      />
+      방 이름 표시
+    </label>
+  )
   const [tool, setTool] = useState<CursorTool>("move")
   const [hintTool, setHintTool] = useState<CursorTool | null>(null)
   const hintId = useId()
@@ -536,6 +567,7 @@ export function SceneEditor({
             paused={renderOpen}
             cameraRef={captureCamera}
             dimensions={project.dimensions}
+            showInteriorRoomNames={showInteriorRoomNames}
             showDimensions={showDimensions}
             onCameraTools={setCameraTools}
             furniture={visibleFurniture}
@@ -633,6 +665,7 @@ export function SceneEditor({
             >
               <Maximize size={16} />
             </button>
+            {walking && roomNameToggle}
             {mode === "2d" && roomModel && (
               <button
                 type="button"
@@ -690,6 +723,7 @@ export function SceneEditor({
           )}
         {mode === "vr" && (
           <VrEntryCard
+            roomNameToggle={roomNameToggle}
             room={project.room}
             focusRoom={focusRoom}
             minimap={minimap}

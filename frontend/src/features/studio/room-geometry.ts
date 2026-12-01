@@ -1122,6 +1122,10 @@ export function buildRoomGroup(
     )
     if (!sprite) continue
     const [x, z] = labelPoint(room.polygon)
+    if (mode === "vr") {
+      sprite.userData.interiorRoomName = room.name
+      sprite.visible = false
+    }
     if (mode === "2d") sprite.userData.planRoom = room
     sprite.position.set(x + offsetX, labelHeight, z + offsetZ)
     group.add(sprite)

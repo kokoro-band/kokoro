@@ -484,6 +484,33 @@
   align-items: center;
   padding: 2px;
 }
+.interior-room-names {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--seed-dimension-x2);
+  min-height: 32px;
+  width: fit-content;
+  padding-inline: var(--seed-dimension-x2);
+  font-size: var(--seed-font-size-t4);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.interior-room-names input {
+  accent-color: var(--seed-color-bg-brand-solid);
+}
+@media (max-width: 480px) {
+  .arrange-mobile .viewport-camera-tools .interior-room-names {
+    position: absolute;
+    top: calc(100% + var(--seed-dimension-x1));
+    left: 0;
+    border-radius: var(--seed-radius-r3);
+    background: var(--seed-color-bg-layer-floating);
+    box-shadow: var(--seed-shadow-s1);
+  }
+}
+.arrange-mobile .interior-room-names {
+  min-height: 44px;
+}
 .viewport-camera-tools select {
   height: 32px;
   padding-inline: var(--seed-dimension-x2);

@@ -554,6 +554,7 @@ export function RoomScene({
                 onMoveEnd()
               },
               zoomCamera,
+              panCamera: (dx, dy) => controls.pan(dx, dy),
               setCameraEnabled(enabled) {
                 controls.enabled = enabled
               },

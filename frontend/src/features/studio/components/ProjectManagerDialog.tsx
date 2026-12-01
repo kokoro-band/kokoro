@@ -4,7 +4,7 @@ import { ActionButton, ContentDialog, ResponsivePair } from "@seed-design/react"
 import { TextField, TextFieldInput } from "seed-design/ui/text-field"
 import { maxProjectNameLength, projectNameError } from "../input-limits"
 import { projectKeys } from "../project-queries"
-import { listServerProjects } from "../project-api"
+import { listProjects } from "../project-api"
 import type { Project } from "../types"
 import "./project-manager.css"
 
@@ -41,7 +41,7 @@ export function ProjectManagerDialog({
   const submitting = useRef(false)
   const projects = useQuery({
     queryKey: projectKeys.list,
-    queryFn: listServerProjects,
+    queryFn: listProjects,
     enabled: mode === "list",
     staleTime: 0,
     retry: false,

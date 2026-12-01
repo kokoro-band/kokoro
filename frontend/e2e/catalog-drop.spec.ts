@@ -9,7 +9,7 @@ import {
 import { apiURL } from "../playwright.config"
 
 suite(
-  "places a catalogue chair from the library and restores it in another view",
+  "places a catalogue chair from the library and restores it in another view @narrow",
   async ({ page, request, projectIds }, info) => {
     const initial = await createRoom(page, (id) => projectIds.push(id))
     const narrow = info.project.name === "narrow"

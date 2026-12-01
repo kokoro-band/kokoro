@@ -1,6 +1,11 @@
 import { finishSelection, type Surface } from "../room-finishes"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useCallback, useEffect, useRef, useState } from "react"
+import {
+  authRequired,
+  currentSession,
+  subscribeSession,
+} from "@/lib/auth-session"
 import { ApiError } from "@/lib/http-client"
 import { commandLayoutKey, CommandReviewExpiredError } from "../command-review"
 import { parseStoredProject } from "../project-validation"
@@ -13,9 +18,11 @@ import {
   isServerMode,
   fetchFurnitureCatalog,
   sendLayoutIntent,
+  forgetActiveProject,
   getProject,
   renameServerProject,
   copyServerProject,
+  listProjects,
   makeFurniture,
   readActiveProjectId,
   readSavedProjectWithRecovery,
@@ -128,13 +135,10 @@ function localCandidateIndex(
   candidates: number
 ) {
   if (!candidates) return undefined
+  const count = intent.intents?.length ?? 0
   const match = /^(\d+)번째 명령/.exec(reply)
-  const index = match
-    ? Number(match[1]) - 1
-    : intent.intents.length === 1
-      ? 0
-      : -1
-  if (index < 0 || index >= intent.intents.length)
+  const index = match ? Number(match[1]) - 1 : count === 1 ? 0 : -1
+  if (index < 0 || index >= count)
     throw new Error("대상 명령을 확인할 수 없어요. 한 가구씩 요청해 주세요.")
   return index
 }
@@ -234,7 +238,10 @@ export function useStudioController() {
     createProjectMutationOptions(queryClient)
   )
 
-  const activeProjectIdRef = useRef(readActiveProjectId() ?? sampleProject.id)
+  // A signed-in account never falls back to the shared sample, which another owner holds.
+  const activeProjectIdRef = useRef(
+    readActiveProjectId() ?? (authRequired ? null : sampleProject.id)
+  )
   const startedInitialLoadRef = useRef(false)
   /** The queue holds the server-confirmed snapshot; this ref holds the visible draft. */
   const projectRef = useRef(project)
@@ -365,6 +372,27 @@ export function useStudioController() {
       return closingWritesRef.current.add(currentQueue())
     },
     [currentQueue]
+  )
+
+  useEffect(
+    function stopPreviousAccountWork() {
+      if (!authRequired) return
+      const owner = currentSession()?.username
+      let closed = false
+      const closeOnSwitch = () => {
+        if (closed || currentSession()?.username === owner) return
+        closed = true
+        navigationRef.current += 1
+        void closeQueue()
+        queryClient.clear()
+      }
+      const unsubscribe = subscribeSession(closeOnSwitch)
+      return () => {
+        unsubscribe()
+        closeOnSwitch()
+      }
+    },
+    [closeQueue, queryClient]
   )
 
   /**
@@ -536,13 +564,17 @@ export function useStudioController() {
   )
 
   const loadServerProject = useCallback(
-    async function loadServerProject(projectId: string) {
+    async function loadServerProject(
+      projectId: string,
+      onMissing?: () => Promise<void>
+    ) {
       const navigation = (navigationRef.current += 1)
       activeProjectIdRef.current = projectId
       setProjectLoad({ status: "loading", message: "" })
       void closeQueue()
       // Reopen the same project only after its outgoing request finishes, so the load includes that change.
       await closingFor(projectId)
+      if (navigationRef.current !== navigation) return
       try {
         const loaded = await queryClient.fetchQuery(
           projectQueryOptions(projectId)
@@ -553,6 +585,8 @@ export function useStudioController() {
         setProjectLoad({ status: "ready", message: "" })
       } catch (error) {
         if (navigationRef.current !== navigation) return
+        if (onMissing && error instanceof ApiError && error.status === 404)
+          return onMissing()
         setProjectLoad({
           status: "error",
           message:
@@ -565,13 +599,52 @@ export function useStudioController() {
     [closeQueue, closingFor, openProject, queryClient]
   )
 
+  /** Opens the account's most recent project, or the first-project screen when it has none. */
+  const loadLatestProject = useCallback(
+    async function loadLatestProject() {
+      const navigation = (navigationRef.current += 1)
+      setProjectLoad({ status: "loading", message: "" })
+      try {
+        const [latest] = await listProjects()
+        if (navigationRef.current !== navigation) return
+        if (latest) return loadServerProject(latest.id)
+        setProjectLoad({ status: "empty", message: "" })
+      } catch (error) {
+        if (navigationRef.current !== navigation) return
+        setProjectLoad({
+          status: "error",
+          message:
+            error instanceof Error
+              ? error.message
+              : "프로젝트 목록을 불러오지 못했어요.",
+        })
+      }
+    },
+    [loadServerProject]
+  )
+
+  /** Opens the remembered project, or else the account's most recent one. */
+  const loadStartupProject = useCallback(
+    async function loadStartupProject() {
+      const remembered = activeProjectIdRef.current
+      if (!remembered) return loadLatestProject()
+      // A remembered project can vanish when the demo database is reset.
+      return loadServerProject(remembered, async () => {
+        forgetActiveProject()
+        activeProjectIdRef.current = null
+        await loadLatestProject()
+      })
+    },
+    [loadLatestProject, loadServerProject]
+  )
+
   useEffect(
     function loadInitialServerProject() {
       if (!isServerMode || startedInitialLoadRef.current) return
       startedInitialLoadRef.current = true
-      void loadServerProject(activeProjectIdRef.current)
+      void loadStartupProject()
     },
-    [loadServerProject]
+    [loadStartupProject]
   )
 
   useEffect(
@@ -1852,7 +1925,7 @@ export function useStudioController() {
     saveRejected: saveError === "rejected",
     canUndo: !editingLocked && past.length > 0,
     canRedo: !editingLocked && future.length > 0,
-    retryProjectLoad: () => void loadServerProject(activeProjectIdRef.current),
+    retryProjectLoad: () => void loadStartupProject(),
     openSampleProject,
     exportProject,
     // The local demo keeps one project, so opening another one overwrites it.

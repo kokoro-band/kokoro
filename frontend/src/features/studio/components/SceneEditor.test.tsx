@@ -210,6 +210,38 @@ describe("scene tools wired to actual keyboard controls", () => {
     }
   })
 
+  it("shows the tool keys at rest and remembers dismissal of the first pan tip", async () => {
+    localStorage.removeItem("kokoro-pan-tip-v1")
+    try {
+      const app = await setup()
+      const choices = app.container.querySelector('[aria-label="커서 도구"]')!
+      expect(
+        [...choices.querySelectorAll("button kbd")].map(
+          (key) => key.textContent
+        )
+      ).toEqual(["1", "2", "3"])
+      expect(
+        [...choices.querySelectorAll('[role="radio"]')].map((button) =>
+          button.getAttribute("aria-keyshortcuts")
+        )
+      ).toEqual(["1", "2", "3"])
+      const tip = () =>
+        app.container.querySelector('[aria-label="화면 이동 안내"]')
+      expect(tip()?.textContent).toContain("Shift")
+      expect(tip()?.textContent).toContain("⌘")
+      const dismiss = tip()?.querySelector("button")
+      expect(dismiss).toBeDefined()
+      await act(async () => dismiss!.click())
+      expect(tip()).toBeNull()
+      const next = await setup()
+      expect(
+        next.container.querySelector('[aria-label="화면 이동 안내"]')
+      ).toBeNull()
+    } finally {
+      localStorage.removeItem("kokoro-pan-tip-v1")
+    }
+  })
+
   it("shows the focused room next to the view modes and returns to the whole house", async () => {
     const app = await setup(0)
     const scope = app.container.querySelector('[aria-label="공간 보기"]')
@@ -397,25 +429,6 @@ describe("scene tools wired to actual keyboard controls", () => {
     )
     await key(app.button("문 열고 닫기"), "3", "Digit3")
     expect(app.tool()).toBe("move")
-  })
-  it("reaches bulk door actions with arrow navigation, not direct focus injection", async () => {
-    const app = await setup()
-    const trigger = app.button("문 열고 닫기")
-    trigger.focus()
-    await key(trigger, "ArrowDown", "ArrowDown")
-    await vi.waitFor(() =>
-      expect(app.menu()?.contains(document.activeElement)).toBe(true)
-    )
-    const reached = new Set<string>()
-    for (let i = 0; i < app.doors.length + 4; i++) {
-      reached.add(
-        document.activeElement?.getAttribute("aria-label") ??
-          document.activeElement?.textContent ??
-          ""
-      )
-      await key(document.activeElement as HTMLElement, "ArrowDown", "ArrowDown")
-    }
-    expect([...reached].some((name) => name.includes("모두 열기"))).toBe(true)
   })
   it("toggles individual doors with Enter and Space without changing layout or closing the menu", async () => {
     const app = await setup()

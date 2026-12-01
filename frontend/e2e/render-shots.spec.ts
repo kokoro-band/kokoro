@@ -3,7 +3,7 @@ import { suite as test } from "./helpers"
 import { openRenderStudio } from "./render-studio"
 import { readFile } from "node:fs/promises"
 
-test("render shots persist as PNGs and can be selected as a project cover or removed", async ({
+test("render shots persist as PNGs and can be selected as a project cover or removed @narrow", async ({
   page,
   projectIds,
 }) => {

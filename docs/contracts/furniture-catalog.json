@@ -19,7 +19,7 @@
         "priceKind": "example",
         "modelAsset": "loungeSofa.glb",
         "modelSha256": "1886b811c0d3ad0d8525a4fd43adf4112c497c8e0ed906f06877ca3517f4c7dd",
-        "publishedModelSha256": "b9f071ac8a879f0b4d760ee229f41495bcafb0d58f38f7315380e34cc7e92eb9",
+        "publishedModelSha256": "23fadc92f695cd4a88221d35cdcff1d4299de2769723a464585a9f3bd0741da2",
         "license": "CC0-1.0",
         "sourceUrl": "https://kenney.nl/assets/furniture-kit"
       }
@@ -377,7 +377,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "sofa-reading.glb",
-        "modelSha256": "89109087d4cd793b6f5161c82dfe1837c3ad59164733c62c11a12f19a2d1637e"
+        "modelSha256": "cbc5868188faa504154f38f44fd853eb5fcc8f0b9bba7e07fa264cdba81bcec0"
       }
     },
     {

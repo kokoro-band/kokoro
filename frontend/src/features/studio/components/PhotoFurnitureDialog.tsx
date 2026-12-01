@@ -33,6 +33,12 @@ import {
 } from "@/features/studio/photo-measure"
 import { furnitureCategories, type Furniture } from "@/features/studio/types"
 
+import {
+  detectPhoto,
+  usePhotoCandidates,
+  type DetectPhoto,
+} from "../use-photo-candidates"
+import { PhotoCandidates, PhotoCandidateOutlines } from "./PhotoCandidates"
 import { MeterField } from "./MeterField"
 
 type Step = "pick" | "box" | "measuring" | "result"
@@ -53,14 +59,17 @@ export function PhotoFurnitureDialog({
   onOpenChange,
   onAdd,
   measure = measurePhoto,
+  detect = detectPhoto,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   onAdd: (item: Furniture) => boolean
+  detect?: DetectPhoto
   measure?: typeof measurePhoto
 }) {
   const [step, setStep] = useState<Step>("pick")
   const [photo, setPhoto] = useState<File | null>(null)
+  const candidates = usePhotoCandidates(open ? photo : null, detect)
   const [preview, setPreview] = useState<string | null>(null)
   const [box, setBox] = useState<PhotoBox | null>(null)
   const [drag, setDrag] = useState<{
@@ -72,7 +81,13 @@ export function PhotoFurnitureDialog({
   const [measured, setMeasured] = useState<MeasuredSize | null>(null)
   const [size, setSize] = useState({ width: 0, depth: 0, height: 0 })
   const [name, setName] = useState("내 가구")
-  const [category, setCategory] = useState<Furniture["category"]>("기타")
+  const [chosenCategory, setChosenCategory] = useState<
+    Furniture["category"] | null
+  >(null)
+  const suggestedCategory = candidates?.find(
+    (candidate) => candidate.box === box
+  )?.category
+  const category = chosenCategory ?? suggestedCategory ?? "기타"
   const fileRef = useRef<HTMLInputElement>(null)
   const imageRef = useRef<HTMLImageElement>(null)
   const pending = useRef<AbortController | null>(null)
@@ -96,7 +111,7 @@ export function PhotoFurnitureDialog({
     setError(null)
     setMeasured(null)
     setName("내 가구")
-    setCategory("기타")
+    setChosenCategory(null)
   }
 
   function close(next: boolean) {
@@ -109,6 +124,8 @@ export function PhotoFurnitureDialog({
     setError(null)
     setBox(null)
     setMeasured(null)
+    setChosenCategory(null)
+    setDrag(null)
     setPhoto(file)
     setPreview(URL.createObjectURL(file))
     setStep("box")
@@ -265,6 +282,9 @@ export function PhotoFurnitureDialog({
                   alt="고른 가구 사진"
                   draggable={false}
                 />
+                {step === "box" && !box && !drag && (
+                  <PhotoCandidateOutlines candidates={candidates} />
+                )}
                 {shownBox && (
                   <span
                     className="photo-box"
@@ -278,6 +298,16 @@ export function PhotoFurnitureDialog({
                   />
                 )}
               </div>
+            )}
+            {step === "box" && (
+              <PhotoCandidates
+                candidates={candidates}
+                box={box}
+                onChoose={(candidate) => {
+                  setBox(candidate.box)
+                  setError(null)
+                }}
+              />
             )}
             {step === "measuring" && (
               <Type variant="description" as="p" role="status">
@@ -305,7 +335,7 @@ export function PhotoFurnitureDialog({
                   size="medium"
                   value={[category]}
                   onValueChange={([value]) => {
-                    if (value) setCategory(value as Furniture["category"])
+                    if (value) setChosenCategory(value as Furniture["category"])
                   }}
                 >
                   <SelectTrigger />

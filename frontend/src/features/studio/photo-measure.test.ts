@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test"
 
+import { furnitureCandidates } from "./photo-candidates"
 import { assertFurnitureWrite } from "./project-validation"
 import {
   boxFromDrag,
@@ -178,4 +179,27 @@ describe("측정값으로 만든 가구", () => {
       })
     ).toThrow()
   })
+})
+
+it("suggests distinct supported furniture before small background objects in a busy photo", () => {
+  const detection = (
+    label: string,
+    score: number,
+    xmin: number,
+    ymin: number,
+    xmax: number,
+    ymax: number
+  ) => ({ label, score, box: { xmin, ymin, xmax, ymax } })
+  const candidates = furnitureCandidates([
+    detection("vase", 0.99, 0.1, 0.1, 0.15, 0.15),
+    detection("chair", 0.9, 0.45, 0.34, 0.69, 0.84),
+    detection("chair", 0.83, 0.46, 0.36, 0.7, 0.83),
+    detection("dining table", 0.86, 0.04, 0.3, 0.93, 0.74),
+    detection("person", 0.99, 0.01, 0.01, 0.95, 0.99),
+    detection("couch", 0.4, 0.01, 0.01, 0.95, 0.99),
+    detection("bed", 0.8, NaN, 0.3, 0.6, 0.9),
+    detection("sink", 0.91, 0.4, 0.5, 0.405, 0.7),
+  ])
+  expect(candidates.map((row) => row.label)).toEqual(["테이블", "의자", "화병"])
+  expect(candidates[1].box).toEqual([0.45, 0.34, 0.69, 0.84])
 })

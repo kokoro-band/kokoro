@@ -1,6 +1,11 @@
-import { roomForFurniture } from "./features/studio/house-navigation"
+import {
+  roomCenter,
+  roomForFurniture,
+} from "./features/studio/house-navigation"
+import { FurnitureShop } from "./features/studio/components/FurnitureShop"
 import { FloorManager } from "./features/studio/components/FloorManager"
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -111,6 +116,20 @@ function Studio() {
   const [view, setView] = useState<StudioView>(() =>
     hasRooms ? "arrange" : "structure"
   )
+  const [shopVisited, setShopVisited] = useState(false)
+  const returningFromShop = useRef(false)
+  const focusArrangeAfterShop = useCallback(
+    (workspace: HTMLDivElement | null) => {
+      if (!workspace || !returningFromShop.current) return
+      returningFromShop.current = false
+      const activeControl =
+        workspace.querySelector<HTMLButtonElement>(
+          '[aria-label="보기 방식"] [role="radio"][aria-checked="true"]'
+        ) ?? workspace.querySelector<HTMLButtonElement>(".view-empty button")
+      activeControl?.focus({ preventScroll: true })
+    },
+    []
+  )
   const [roomIndex, setRoomIndex] = useState<number | null>(null)
   const [structureDirty, setStructureDirty] = useState(false)
   const [manager, setManager] = useState<ProjectManagerMode | null>(null)
@@ -148,6 +167,18 @@ function Studio() {
     studio.selectFurniture(null)
     setRoomIndex(index)
     setView("arrange")
+  }
+
+  const changeShopRoom = (index: number | null) => {
+    if (
+      index !== null &&
+      studio.selected &&
+      roomForFurniture(studio.project.room?.rooms ?? [], studio.selected) !==
+        index
+    ) {
+      studio.selectFurniture(null)
+    }
+    setRoomIndex(index)
   }
 
   const resetNavigation = (next: StudioView) => {
@@ -198,7 +229,10 @@ function Studio() {
         saveConflict={Boolean(studio.conflict)}
         onReviewConflict={studio.reviewConflict}
         saveBusy={studio.busy === "save"}
-        onViewChange={setView}
+        onViewChange={(next) => {
+          if (next === "shop") setShopVisited(true)
+          setView(next)
+        }}
         onSave={studio.saveProject}
         onRestoreSaved={() => studio.restoreSavedProject()}
         onCreateProject={() => openTarget("create")}
@@ -261,13 +295,41 @@ function Studio() {
               />
             </div>
             {view === "arrange" && (
-              <div className="workspace-view">
+              <div className="workspace-view" ref={focusArrangeAfterShop}>
                 <ArrangeView
                   studio={studio}
                   roomIndex={roomIndex}
                   isMobile={compactArrange}
                   onRoomChange={setRoomIndex}
                   onOpenStructure={() => setView("structure")}
+                />
+              </div>
+            )}
+            {shopVisited && (
+              <div
+                className="workspace-view workspace-scroll"
+                hidden={view !== "shop"}
+              >
+                <FurnitureShop
+                  key={studio.project.id}
+                  rooms={studio.project.room?.rooms ?? []}
+                  roomIndex={roomIndex}
+                  onRoomChange={changeShopRoom}
+                  floorName={
+                    studio.floors.find(
+                      (floor) => floor.id === studio.activeFloorId
+                    )?.name ?? ""
+                  }
+                  onAdd={(id, room) =>
+                    studio.addFurniture(id, roomCenter(room), room)
+                  }
+                  onOpenStructure={() => setView("structure")}
+                  onArrange={() => {
+                    returningFromShop.current = true
+                    setView("arrange")
+                  }}
+                  canUndo={studio.canUndo}
+                  onUndo={studio.undo}
                 />
               </div>
             )}

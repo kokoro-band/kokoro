@@ -23,7 +23,8 @@ import {
 import type { PlacementIssue } from "@/features/studio/placement-issues"
 
 import { FurnitureThumb } from "./FurnitureThumb"
-import { FurnitureLibrary, type CatalogSort } from "./FurnitureLibrary"
+import type { CatalogSort } from "../catalog-search"
+import { FurnitureLibrary } from "./FurnitureLibrary"
 import { RoomChoices } from "./RoomChoices"
 import { PlacementIssueList } from "./PlacementIssueList"
 

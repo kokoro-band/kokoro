@@ -519,6 +519,7 @@ export function RoomScene({
                 )
                 camera.position.copy(controls.target).add(offset)
               },
+              panCamera: (dx, dy) => controls.pan(dx, dy),
               setCameraEnabled(enabled) {
                 controls.enabled = enabled
               },

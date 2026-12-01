@@ -26,6 +26,8 @@ import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Objects;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -211,9 +213,37 @@ public class ProjectService {
     public RenovationProject saveLayout(String id, List<FurnitureItem> furniture, Long expectedRevision) {
         RenovationProject project = lock(id, expectedRevision);
         furniturePlacementValidator.validateData(furniture);
-        RenovationProject updated = copy(project, project.floorPlan(), new ArrayList<>(furniture));
-        projectRepository.replace(updated);
+        RenovationProject updated = copy(project, project.floorPlan(), preserveStoredOptions(project.furniture(), furniture));
+        projectRepository.replaceLayout(updated);
         return updated;
+    }
+
+    private List<FurnitureItem> preserveStoredOptions(List<FurnitureItem> previous, List<FurnitureItem> requested) {
+        var remaining = new HashMap<String, FurnitureItem>();
+        for (var item : previous) remaining.put(item.id(), item);
+        var next = new ArrayList<FurnitureItem>(requested.size());
+        for (var item : requested) {
+            var original = remaining.remove(item.id());
+            if (original == null) {
+                next.add(item);
+                continue;
+            }
+            boolean sameModel = original.catalogId().equals(item.catalogId()) && Objects.equals(original.size(), item.size());
+            if (original.lockEnabled() && (!sameModel || !original.x().equals(item.x())
+                    || !original.z().equals(item.z()) || !original.rotation().equals(item.rotation()))) {
+                throw new ResponseStatusException(BAD_REQUEST, "잠긴 가구는 먼저 잠금을 풀고 이동하거나 회전해 주세요.");
+            }
+            // Older clients send neither field when saving a neighboring item.
+            Boolean locked = item.locked() != null ? item.locked() : original.locked();
+            String variant = item.variantId();
+            if (variant == null && sameModel && original.color().equalsIgnoreCase(item.color())) variant = original.variantId();
+            next.add(new FurnitureItem(item.id(), item.catalogId(), item.name(), item.category(), item.x(), item.z(),
+                    item.rotation(), item.color(), locked, variant, item.size()));
+        }
+        if (remaining.values().stream().anyMatch(FurnitureItem::lockEnabled)) {
+            throw new ResponseStatusException(BAD_REQUEST, "잠긴 가구는 먼저 잠금을 풀고 삭제해 주세요.");
+        }
+        return next;
     }
 
     @Transactional
@@ -221,8 +251,8 @@ public class ProjectService {
         RenovationProject project = lock(id, expectedRevision);
         roomModelValidator.validate(room);
         RenovationProject updated = new RenovationProject(project.id(), project.ownerId(), project.name(),
-                project.roomType(), project.dimensions(), room, project.floorPlan(), project.furniture(), Instant.now(), project.revision() + 1);
-        projectRepository.replace(updated);
+                project.roomType(), project.dimensions(), room, project.floorPlan(), project.furniture(), Instant.now(), project.revision() + 1, project.floors());
+        projectRepository.replaceRoom(updated);
         return updated;
     }
 
@@ -472,8 +502,9 @@ public class ProjectService {
         for (LayoutCommand command : commands) {
             switch (command.type()) {
                 case CLEAR -> {
-                    next.clear();
-                    actions.add("전체 삭제");
+                    boolean hasLocked = next.stream().anyMatch(FurnitureItem::lockEnabled);
+                    boolean removed = next.removeIf(item -> !item.lockEnabled());
+                    if (removed || !hasLocked) actions.add(hasLocked ? "잠금이 풀린 가구 삭제" : "전체 삭제");
                 }
                 case ADD -> {
                     JsonNode definition = furnitureRegistry.require(command.catalogId());
@@ -488,6 +519,7 @@ public class ProjectService {
                 case REMOVE, ROTATE -> {
                     FurnitureItem target = next.stream().filter(item -> item.id().equals(command.furnitureId()))
                             .findFirst().orElseThrow(() -> new ResponseStatusException(BAD_REQUEST, "대상 가구를 찾을 수 없습니다."));
+                    requireUnlocked(target);
                     if (command.type() == LayoutActionType.REMOVE) {
                         next.remove(target);
                         actions.add(target.name() + " 삭제");
@@ -499,10 +531,17 @@ public class ProjectService {
                 case MOVE -> {
                     FurnitureItem target = next.stream().filter(item -> item.id().equals(command.furnitureId()))
                             .findFirst().orElseThrow(() -> new ResponseStatusException(BAD_REQUEST, "대상 가구를 찾을 수 없습니다."));
+                    requireUnlocked(target);
                     next.set(next.indexOf(target), target.moved(command.x(), command.z()));
                     actions.add(target.name() + " 이동");
                 }
             }
+        }
+    }
+
+    private static void requireUnlocked(FurnitureItem target) {
+        if (target.lockEnabled()) {
+            throw new ResponseStatusException(BAD_REQUEST, "잠긴 가구는 바꿀 수 없습니다.");
         }
     }
 
@@ -573,7 +612,7 @@ public class ProjectService {
     private RenovationProject copy(RenovationProject project, FloorPlan floorPlan, List<FurnitureItem> furniture) {
         return new RenovationProject(
                 project.id(), project.ownerId(), project.name(), project.roomType(), project.dimensions(),
-                project.room(), floorPlan, furniture, Instant.now(), project.revision() + 1);
+                project.room(), floorPlan, furniture, Instant.now(), project.revision() + 1, project.floors());
     }
 
     private RenovationProject lock(String id, Long expectedRevision) {

@@ -34,6 +34,7 @@ import {
   type DoorState,
 } from "./room-geometry"
 import { fitPlanCamera } from "./plan-view"
+import { panPlanAtEdge } from "./plan-drag-pan"
 import { loadRoomMaps } from "./floor-patterns"
 import { overviewDistance } from "./overview-camera"
 import { mountPlanDimensions } from "./plan-dimensions"
@@ -652,7 +653,25 @@ export function RoomScene({
                 return pickScene()
               },
               pointAt,
-              onSelect,
+              panAtEdge:
+                camera instanceof THREE.OrthographicCamera
+                  ? (pointer, seconds) => {
+                      const panned = panPlanAtEdge(
+                        camera,
+                        controls.target,
+                        bounds,
+                        renderer.domElement.getBoundingClientRect(),
+                        pointer,
+                        seconds
+                      )
+                      if (panned) measures?.update()
+                      return panned
+                    }
+                  : undefined,
+              onSelect(id) {
+                if (id) host.focus({ preventScroll: true })
+                onSelect(id)
+              },
               onToggleDoor: toggleDoor,
               onPickFloor([x, z]) {
                 if (focusRoom || !room) return
@@ -947,6 +966,7 @@ export function RoomScene({
       renderer.setAnimationLoop(function renderRoomFrame() {
         if (pausedRef.current && !renderer.xr.isPresenting) return
         const deltaSeconds = Math.min(doorClock.getDelta(), 0.1)
+        interaction?.advanceDrag(deltaSeconds)
         if (renderer.xr.isPresenting) {
           locomotion?.update()
           camera.getWorldPosition(headPosition)
@@ -1187,6 +1207,8 @@ export function RoomScene({
     <div
       ref={hostRef}
       className="room-renderer"
+      role="region"
+      tabIndex={mode === "vr" || walking ? undefined : -1}
       aria-label={
         mode === "2d"
           ? "가구를 드래그할 수 있는 2D 평면도"

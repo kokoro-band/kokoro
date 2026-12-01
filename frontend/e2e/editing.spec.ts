@@ -215,6 +215,53 @@ suite(
 )
 
 suite(
+  "a pointer-picked chair follows arrow steps and reopens at its saved position @narrow",
+  async ({ page, projectIds }, info) => {
+    const narrow = info.project.name === "narrow"
+    const initial = await createRoom(page, (id) => projectIds.push(id))
+    await openFurniture(page, narrow)
+    const added = await projectResponse(
+      await addFurniture(page, initial.id, "셸 체어")
+    )
+    await closeSheet(page, narrow)
+    const plan = page.getByRole("radio", { name: "2D", exact: true })
+    const model = page.getByRole("radio", { name: "3D", exact: true })
+    await plan.click()
+    await plan.press("ArrowRight")
+    await expect(model).toBeChecked()
+    await model.press("ArrowLeft")
+    await expect(plan).toBeChecked()
+    const scene = page.getByRole("region", {
+      name: "가구를 드래그할 수 있는 2D 평면도",
+    })
+    await scene.locator("canvas").click()
+    await expect(scene).toBeFocused()
+    const layoutPath = `/projects/${initial.id}/layout`
+    async function nudge(key: string) {
+      const [response] = await Promise.all([
+        savedResponse(page, layoutPath),
+        page.keyboard.press(key, { delay: 120 }),
+      ])
+      await expect(plan).toBeChecked()
+      return (await projectResponse(response)).furniture[0]
+    }
+    const near = await nudge("ArrowRight")
+    expect(near.x).toBeCloseTo(added.furniture[0].x + 0.1, 9)
+    expect(near.z).toBe(added.furniture[0].z)
+    const far = await nudge("Shift+ArrowLeft")
+    expect(far.x).toBeCloseTo(near.x - 0.5, 9)
+    expect(far.z).toBe(near.z)
+    const [undoResponse] = await Promise.all([
+      savedResponse(page, layoutPath),
+      page.getByRole("button", { name: "실행 취소", exact: true }).click(),
+    ])
+    const undone = await projectResponse(undoResponse)
+    expect(undone.furniture).toEqual([near])
+    await reloadProject(page, undone)
+  }
+)
+
+suite(
   "cursor keys route real canvas dragging to furniture or camera @narrow",
   async ({ page, request, projectIds }, info) => {
     const narrow = info.project.name === "narrow"

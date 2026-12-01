@@ -7,6 +7,7 @@ import {
   type RefObject,
 } from "react"
 import { Camera, ImageIcon, Images, X } from "lucide-react"
+import { LightingControls } from "./LightingControls"
 import { captureShot } from "./capture"
 import { isServerMode } from "../project-api"
 import { loadGallery, storeShot } from "./gallery-storage"
@@ -20,7 +21,8 @@ import {
   type ReadCamera,
   type Shot,
 } from "./types"
-import type { Project, RoomLabel } from "../types"
+import { activeFloorId, floorList } from "../floors"
+import type { Project, RoomLabel, ViewMode } from "../types"
 import "./render-studio.css"
 
 export function RenderStudio({
@@ -29,13 +31,13 @@ export function RenderStudio({
   cameraRef,
   onClose,
   initialRoom,
-  editorAvailable,
+  editorMode,
   editorFurniture,
 }: {
   project: Project
   focusRoom: RoomLabel | null
   initialRoom: number
-  editorAvailable: boolean
+  editorMode: ViewMode
   editorFurniture: Project["furniture"]
   cameraRef: RefObject<ReadCamera | null>
   onClose: () => void
@@ -44,7 +46,9 @@ export function RenderStudio({
   const job = useRef<AbortController | null>(null)
   const [tab, setTab] = useState<"capture" | "gallery">("capture")
   const [settings, setSettings] = useState<ShotSettings>({
-    camera: editorAvailable ? "editor" : "iso",
+    camera:
+      editorMode === "2d" ? "plan" : editorMode === "3d" ? "editor" : "iso",
+    planRoom: focusRoom ? project.room?.rooms.indexOf(focusRoom) : -1,
     resolution: 1280,
     ratio: "16:9",
     room: Math.max(0, initialRoom),
@@ -74,6 +78,10 @@ export function RenderStudio({
     [status, setStatus] = useState("")
   const [retry, setRetry] = useState(0)
   const [width, height] = imageDimensions(settings)
+  const plan = settings.camera === "plan"
+  const floors = floorList(project)
+  const floor =
+    floors.find((item) => item.id === activeFloorId(project)) ?? floors[0]
   const isInterior = settings.camera === "eye" || settings.camera === "panorama"
   const update = <K extends keyof ShotSettings>(
     key: K,
@@ -81,7 +89,11 @@ export function RenderStudio({
   ) => {
     setError("")
     setStatus("")
-    setSettings((prev) => ({ ...prev, [key]: value }))
+    setSettings((prev) =>
+      key === "time"
+        ? { ...prev, [key]: value, lighting: undefined }
+        : { ...prev, [key]: value }
+    )
   }
   const active = useRef(true)
   const galleryRequest = useRef(0)
@@ -136,8 +148,8 @@ export function RenderStudio({
     function renderPreview() {
       if (tab !== "capture") return
       const controller = new AbortController()
-      // Let the modal paint before creating the preview renderer.
-      const frame = requestAnimationFrame(() => {
+      // Coalesce slider input before creating a new WebGL preview.
+      const timer = window.setTimeout(() => {
         void captureShot(
           renderProject,
           { ...settings, resolution: 480, quality: "standard" },
@@ -153,10 +165,10 @@ export function RenderStudio({
           .catch(() => {
             if (!controller.signal.aborted) setPreview({ settings })
           })
-      })
+      }, 120)
       return () => {
         controller.abort()
-        cancelAnimationFrame(frame)
+        window.clearTimeout(timer)
       }
     },
     [renderProject, settings, focusRoom, cameraRef, tab, retry]
@@ -183,8 +195,9 @@ export function RenderStudio({
       const roomName = isInterior
         ? project.room?.rooms[settings.room]?.name
         : undefined
-      const name =
-        (roomName ? roomName + " " : "") + cameraNames[settings.camera]
+      const name = plan
+        ? `${floor.name} ${project.room?.rooms[settings.planRoom ?? -1]?.name ?? "전체"} ${cameraNames.plan}`
+        : (roomName ? roomName + " " : "") + cameraNames[settings.camera]
       await storeShot(
         {
           id: crypto.randomUUID(),
@@ -331,13 +344,32 @@ export function RenderStudio({
                     <option
                       key={id}
                       value={id}
-                      disabled={id === "editor" && !editorAvailable}
+                      disabled={id === "editor" && editorMode !== "3d"}
                     >
                       {name}
                     </option>
                   ))}
                 </select>
               </label>
+              {plan && (
+                <label>
+                  배치도 범위
+                  <select
+                    aria-label="배치도 범위"
+                    value={settings.planRoom ?? -1}
+                    onChange={(event) =>
+                      update("planRoom", Number(event.currentTarget.value))
+                    }
+                  >
+                    <option value={-1}>{floor.name} 전체</option>
+                    {project.room?.rooms.map((room, index) => (
+                      <option key={index} value={index}>
+                        {room.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               {isInterior && Boolean(project.room?.rooms.length) && (
                 <label>
                   촬영할 방
@@ -405,21 +437,27 @@ export function RenderStudio({
                     <option value="high">고화질</option>
                   </select>
                 </label>
-                <label>
-                  시간대
-                  <select
-                    aria-label="시간대"
-                    value={settings.time}
-                    onChange={(e) =>
-                      update("time", e.target.value as ShotSettings["time"])
-                    }
-                  >
-                    <option value="morning">아침</option>
-                    <option value="day">낮</option>
-                    <option value="sunset">해질녘</option>
-                  </select>
-                </label>
+                {!plan && (
+                  <label>
+                    시간대
+                    <select
+                      aria-label="시간대"
+                      value={settings.time}
+                      onChange={(e) =>
+                        update("time", e.target.value as ShotSettings["time"])
+                      }
+                    >
+                      <option value="morning">아침</option>
+                      <option value="day">낮</option>
+                      <option value="sunset">해질녘</option>
+                    </select>
+                  </label>
+                )}
               </div>
+              <LightingControls
+                settings={settings}
+                onChange={(lighting) => update("lighting", lighting)}
+              />
             </fieldset>
             {progress === null ? (
               <button className="shot-primary" type="submit">

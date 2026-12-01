@@ -18,6 +18,8 @@ const custom: Furniture = {
   category: "수납",
   color: "#775544",
   rotation: 90,
+  flipX: true,
+  flipZ: true,
   x: 2,
   z: 2,
   size: { width: 1.5, depth: 0.4, height: 1.8 },
@@ -38,6 +40,8 @@ describe("moving furniture between floors", () => {
     const moved = transferFurniture(source, custom.id, target)
     expect(moved.project.furniture[0]).toMatchObject({
       size: custom.size,
+      flipX: true,
+      flipZ: true,
       rotation: 90,
       color: custom.color,
     })

@@ -1,18 +1,21 @@
 import { expect } from "@playwright/test"
+import { apiURL } from "../playwright.config"
 import {
   createRoom,
   openFurniture,
   projectResponse,
+  reloadProject,
   savedResponse,
   suite,
   summary,
 } from "./helpers"
 
 suite(
-  "@narrow finds a retail shelf by article and reopens its saved variant",
-  async ({ page, projectIds }, info) => {
+  "@narrow changes the color of a placed KALLAX while preserving its placement",
+  async ({ page, request, projectIds }, info) => {
+    const mobile = info.project.name === "narrow"
     const room = await createRoom(page, (id) => projectIds.push(id))
-    await openFurniture(page, info.project.name === "narrow")
+    await openFurniture(page, mobile)
     const search = page.getByRole("searchbox", { name: "가구 검색" })
     await search.fill("703.518.86")
     await page
@@ -38,7 +41,70 @@ suite(
     const saved = await projectResponse(await response)
     expect(saved.furniture).toHaveLength(1)
     expect(saved.furniture[0].catalogId).toBe("ikea-50351892")
-    await summary(page, saved, [name])
+    const layoutPath = `/projects/${room.id}/layout`
+    const original = {
+      ...saved.furniture[0],
+      rotation: 37,
+      flipX: true,
+      flipZ: true,
+    }
+    const seed = await request.put(apiURL + layoutPath, {
+      data: { furniture: [original], expectedRevision: saved.revision },
+    })
+    expect(seed.ok()).toBe(true)
+    await reloadProject(page, await seed.json())
+
+    if (mobile) {
+      await page.getByRole("button", { name: "방과 가구", exact: true }).click()
+      await page.getByRole("tab", { name: "배치한 가구 1" }).click()
+      await page.locator(`[data-furniture-id="${original.id}"]`).click()
+      await page
+        .getByRole("button", { name: name + " 자세히", exact: true })
+        .click()
+    } else {
+      await page
+        .getByRole("button", { name: name + " 편집", exact: true })
+        .click()
+    }
+
+    const colors = page.getByRole("region", { name: "색상 옵션" })
+    const white = colors.getByRole("button", { name: "화이트", exact: true })
+    await expect(
+      colors.getByRole("button", { name: "블랙브라운" })
+    ).toHaveAttribute("aria-pressed", "true")
+    const writing = savedResponse(page, layoutPath)
+    await white.click()
+    const changed = await projectResponse(await writing)
+    const whiteName = "칼락스 4칸 선반 화이트"
+    expect(changed.furniture).toEqual([
+      {
+        ...original,
+        catalogId: "ikea-70351886",
+        name: whiteName,
+        color: "#ECEBE5",
+      },
+    ])
+    await expect(white).toHaveAttribute("aria-pressed", "true")
+    await page.locator(".inspector-product-info summary").click()
+    await expect(page.getByRole("region", { name: "상품 출처" })).toContainText(
+      "703.518.86"
+    )
+    await expect(
+      page.getByRole("link", { name: "제조사 규격" })
+    ).toHaveAttribute("href", /white-70351886\/$/)
+    if (mobile)
+      await page
+        .locator(".mobile-sheet")
+        .getByRole("button", { name: "닫기", exact: true })
+        .click()
+    const undo = savedResponse(page, layoutPath)
+    await page.getByRole("button", { name: "실행 취소", exact: true }).click()
+    expect((await projectResponse(await undo)).furniture).toEqual([original])
+    const redo = savedResponse(page, layoutPath)
+    await page.getByRole("button", { name: "다시 실행", exact: true }).click()
+    const restored = await projectResponse(await redo)
+    expect(restored.furniture).toEqual(changed.furniture)
+    await summary(page, restored, [whiteName])
     await expect(page.getByRole("main")).toContainText("₩64,900")
   }
 )

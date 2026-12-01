@@ -50,6 +50,29 @@ class ProjectFloorsIntegrationTest {
     }
 
     @Test
+    void legacyFloorMovesKeepReflectionsAndExplicitFalseClearsOnlyOneAxis() throws Exception {
+        String id = create();
+        var mirror = new HashMap<>(furniture("mirrored").get(0));
+        mirror.put("flipX", true);
+        mirror.put("flipZ", true);
+        var up = new HashMap<>(upper());
+        up.put("furniture", List.of());
+        assertEquals(200, saveFloors(id, 0, room(), List.of(mirror), List.of(base(), up)).getResponse().getStatus());
+        var legacy = new HashMap<>(furniture("mirrored").get(0));
+        up.put("furniture", List.of(legacy));
+        assertEquals(200, saveFloors(id, 1, room(), List.of(), List.of(base(), up)).getResponse().getStatus());
+        assertTrue(read(id).at("/floors/1/furniture/0/flipX").asBoolean());
+        assertTrue(read(id).at("/floors/1/furniture/0/flipZ").asBoolean());
+        legacy.put("flipX", false);
+        assertEquals(200, saveFloors(id, 2, room(), List.of(), List.of(base(), up)).getResponse().getStatus());
+        assertFalse(read(id).at("/floors/1/furniture/0/flipX").asBoolean());
+        up.put("furniture", List.of());
+        assertEquals(200, saveFloors(id, 3, room(), furniture("mirrored"), List.of(base(), up)).getResponse().getStatus());
+        assertFalse(read(id).at("/furniture/0/flipX").asBoolean());
+        assertTrue(read(id).at("/furniture/0/flipZ").asBoolean());
+    }
+
+    @Test
     void savesEveryFloorInOneRevisionAndKeepsThemAcrossOtherWrites() throws Exception {
         String id = create();
         JsonNode saved = json(saveFloors(id, 0, room(), furniture("base-chair"), twoFloors()));

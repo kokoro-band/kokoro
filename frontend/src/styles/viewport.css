@@ -584,10 +584,93 @@
   color: var(--seed-color-fg-neutral);
   cursor: pointer;
 }
+.furniture-mirror-options {
+  display: flex;
+  gap: var(--seed-dimension-x2);
+}
+.furniture-mirror-options button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--seed-dimension-x2);
+  flex: 1;
+  min-height: 44px;
+  border: 1px solid var(--seed-color-stroke-neutral-weak);
+  border-radius: var(--seed-radius-r2);
+}
+.furniture-mirror-options button:disabled {
+  opacity: 0.4;
+}
+.furniture-mirror-options button[aria-pressed="true"],
+.selection-tools button[aria-pressed="true"],
 .selection-tools button:enabled:is(:hover, :focus-visible) {
   background: var(--seed-color-bg-neutral-weak);
 }
 .selection-tools button:disabled {
   opacity: 0.4;
   cursor: default;
+}
+
+.walk-camera-settings {
+  position: relative;
+}
+.walk-camera-settings summary {
+  display: flex;
+  align-items: center;
+  gap: var(--seed-dimension-x1);
+  padding-inline: var(--seed-dimension-x2);
+  min-height: 32px;
+  font-size: var(--seed-font-size-t4);
+  cursor: pointer;
+}
+.walk-camera-settings summary::-webkit-details-marker {
+  display: none;
+}
+.walk-camera-panel {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--seed-dimension-x2));
+  display: grid;
+  gap: var(--seed-dimension-x2);
+  width: min(224px, 80vw);
+  padding: var(--seed-dimension-x3);
+  border-radius: var(--seed-radius-r3);
+  background: var(--seed-color-bg-layer-floating);
+  box-shadow: var(--seed-shadow-s2);
+  font-size: var(--seed-font-size-t4);
+}
+.walk-camera-panel label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+.walk-camera-panel output {
+  font-variant-numeric: tabular-nums;
+}
+.walk-camera-panel input {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 28px;
+  accent-color: var(--seed-color-bg-brand-solid);
+}
+.walk-camera-panel button {
+  justify-self: end;
+  padding-inline: var(--seed-dimension-x2);
+}
+.arrange-mobile .walk-camera-panel {
+  top: calc(100% + var(--seed-dimension-x1));
+  bottom: auto;
+}
+@media (max-width: 480px) {
+  .arrange-mobile .walk-camera-settings {
+    position: absolute;
+    right: 0;
+    top: calc(100% + var(--seed-dimension-x1));
+    border-radius: var(--seed-radius-r3);
+    background: var(--seed-color-bg-layer-floating);
+    box-shadow: var(--seed-shadow-s1);
+  }
+  .arrange-mobile .walk-camera-settings summary {
+    min-height: 44px;
+  }
 }

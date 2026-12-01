@@ -59,7 +59,14 @@ describe("fractional rotation persistence", () => {
       expect(request).toHaveBeenCalledWith(
         expect.objectContaining({
           method: "PUT",
-          data: { furniture: restored.furniture, expectedRevision: 0 },
+          data: {
+            furniture: restored.furniture.map((item) => ({
+              ...item,
+              flipX: false,
+              flipZ: false,
+            })),
+            expectedRevision: 0,
+          },
         })
       )
       expect(restored.furniture[0].rotation).toBe(rotation)

@@ -45,6 +45,8 @@ export function RoomNavigator({
   onAddFromPhoto,
   allowCatalogDrag,
   onSelectFurniture,
+  hidden,
+  onShowFurniture,
   issues,
   onSelectIssue,
 }: {
@@ -63,6 +65,8 @@ export function RoomNavigator({
   onAddFromPhoto?: () => void
   allowCatalogDrag: boolean
   onSelectFurniture: (id: string) => void
+  hidden?: ReadonlySet<string>
+  onShowFurniture?: (id: string) => void
   issues: PlacementIssue[]
   onSelectIssue: (id: string) => void
 }) {
@@ -89,6 +93,9 @@ export function RoomNavigator({
         (item) => roomForFurniture(rooms, item) === roomIndex
       )
     : project.furniture
+  const hiddenCount = roomFurniture.filter((item) =>
+    hidden?.has(item.id)
+  ).length
   const placeName = (item: Furniture) =>
     rooms[roomForFurniture(rooms, item)]?.name ?? "방 밖"
   const activeTab = room ? tab : houseTab
@@ -152,6 +159,18 @@ export function RoomNavigator({
           </TabsTrigger>
         </TabsList>
       </TabsRoot>
+      {hiddenCount > 0 && (finishesOpen || activeTab !== "placed") && (
+        <ActionButton
+          variant="ghost"
+          size="small"
+          onClick={() => {
+            setFinishesOpen(false)
+            changeTab("placed")
+          }}
+        >
+          숨긴 가구 {hiddenCount}개 보기
+        </ActionButton>
+      )}
       {finishesOpen && project.room && onSetFinish ? (
         <FinishPalette
           model={project.room}
@@ -217,6 +236,9 @@ export function RoomNavigator({
               <ListButtonItem
                 key={item.id}
                 data-furniture-id={item.id}
+                aria-label={
+                  hidden?.has(item.id) ? item.name + " 다시 표시" : undefined
+                }
                 highlighted={selectedId === item.id}
                 aria-pressed={selectedId === item.id}
                 // 집 전체에서는 가구가 어느 방에 있는지도 알려 줍니다. 접미 글자는
@@ -237,8 +259,12 @@ export function RoomNavigator({
                   />
                 }
                 title={item.name}
-                detail={`위치 가로 ${formatMeters(item.x)} · 세로 ${formatMeters(item.z)} · ${item.rotation}°`}
-                onClick={() => onSelectFurniture(item.id)}
+                detail={`${hidden?.has(item.id) ? "숨김 · 다시 표시 · " : ""}위치 가로 ${formatMeters(item.x)} · 세로 ${formatMeters(item.z)} · ${item.rotation}°`}
+                onClick={() =>
+                  hidden?.has(item.id)
+                    ? onShowFurniture?.(item.id)
+                    : onSelectFurniture(item.id)
+                }
               />
             ))}
           </List>

@@ -1,4 +1,5 @@
 import { useMemo } from "react"
+import { floorTextureUrl } from "../floor-patterns"
 import { formatPrice } from "../format"
 import {
   finishCatalog,
@@ -47,8 +48,8 @@ export function FinishPalette({
                   style={{
                     backgroundColor: finish.color,
                     backgroundImage:
-                      id === "oak" || id === "walnut"
-                        ? `url(${import.meta.env.BASE_URL}models/finishes/oak-floor.webp)`
+                      surface === "floorFinish"
+                        ? `url(${floorTextureUrl(id)})`
                         : undefined,
                   }}
                 />

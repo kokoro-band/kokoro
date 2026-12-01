@@ -37,7 +37,7 @@ import {
 import { fitPlanCamera } from "./plan-view"
 import { panPlanAtEdge } from "./plan-drag-pan"
 import { loadRoomMaps } from "./floor-patterns"
-import { overviewDistance } from "./overview-camera"
+import { overviewOffset } from "./overview-camera"
 import { mountPlanDimensions } from "./plan-dimensions"
 import { viewForward } from "./keyboard-nudge"
 import type { Furniture, Point2, RoomLabel, RoomModel, ViewMode } from "./types"
@@ -859,14 +859,18 @@ export function RoomScene({
         camera: THREE.PerspectiveCamera,
         outline: Point2[]
       ) {
-        const offset = camera.position.clone().sub(controls.target)
-        const distance = overviewDistance(
+        const offset = overviewOffset(
           camera,
           controls.target,
           outline,
           bounds,
-          room?.wallHeight ?? projectHeight
+          room?.wallHeight ?? projectHeight,
+          overview
+            ? initialPosition.clone().sub(initialTarget)
+            : camera.position.clone().sub(controls.target),
+          overview
         )
+        const distance = offset.length()
         controls.maxDistance = Math.max(controls.maxDistance, distance * 1.5)
         camera.far = Math.max(
           camera.far,
@@ -877,7 +881,7 @@ export function RoomScene({
               room?.wallHeight ?? projectHeight
             )
         )
-        camera.position.copy(controls.target).add(offset.setLength(distance))
+        camera.position.copy(controls.target).add(offset)
         controls.update()
       }
       let viewportWidth = 0

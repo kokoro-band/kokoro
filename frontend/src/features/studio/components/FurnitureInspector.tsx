@@ -12,6 +12,7 @@ import { formatPrice } from "@/features/studio/format"
 import type { Furniture } from "@/features/studio/types"
 
 import { FurnitureRoomMenu } from "./FurnitureRoomMenu"
+import { ProductSources } from "./ProductSources"
 import { FurnitureThumb } from "./FurnitureThumb"
 import { MeterField } from "./MeterField"
 
@@ -88,6 +89,15 @@ export function FurnitureInspector({
           </ActionButton>
         )}
       </header>
+
+      {item?.commerce && (
+        <details className="inspector-product-info">
+          <summary>
+            <Type variant="label">상품 정보</Type>
+          </summary>
+          <ProductSources product={item.commerce} />
+        </details>
+      )}
 
       {roomName && (
         <section className="inspector-room" aria-label="가구가 있는 방">

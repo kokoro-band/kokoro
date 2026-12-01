@@ -199,6 +199,73 @@ describe("furniture search and real local workflow", () => {
     ])
   })
 
+  it("finds a retail variant by article, shows the published dimensions and keeps its ID when placed", async () => {
+    const ui = await setup()
+    await ui.type("가구 검색", "703.518.87")
+    expect(ui.catalogButtons()).toHaveLength(0)
+    for (const query of ["KALLAX 화이트", "70351886", "703.518.86"]) {
+      await ui.type("가구 검색", query)
+      expect(ui.catalogButtons()).toHaveLength(1)
+    }
+    await ui.click("칼락스 4칸 선반 화이트 상세 보기")
+    const detail = ui.container.querySelector(
+      '[aria-label="칼락스 4칸 선반 화이트 상세"]'
+    )!
+    expect(detail.textContent).toContain("가로76.5 cm")
+    expect(detail.textContent).toContain("깊이39 cm")
+    expect(detail.textContent).toContain("높이76.5 cm")
+    expect(detail.textContent).toContain("703.518.86")
+    expect(detail.textContent).toContain("2026-11-30")
+    expect(detail.textContent).toContain("₩64,900")
+    expect(detail.querySelector('a[href*="ikea.com/kr/ko/p/"]')).not.toBeNull()
+    expect(
+      detail.querySelector('a[href="https://store.ohou.se/goods/2275205"]')
+    ).not.toBeNull()
+    await ui.click("가구 목록으로")
+    expect(ui.saved().furniture).toHaveLength(0)
+    await ui.type("가구 검색", "50351892")
+    await ui.click("칼락스 4칸 선반 블랙브라운 거실에 놓기")
+    expect(ui.saved().furniture.map((item) => item.catalogId)).toEqual([
+      "ikea-50351892",
+    ])
+    const sources = ui.container.querySelector(
+      '.inspector-form [aria-label="상품 출처"]'
+    )
+    expect(sources?.textContent).toContain("503.518.92")
+  })
+
+  it("opens the POÄNG manufacturer article, cancels and places the matching saved chair", async () => {
+    const ui = await setup()
+    for (const term of ["192.407.88", "포엥", "POÄNG", "POANG"]) {
+      await ui.type("가구 검색", term)
+      expect(ui.catalogButtons()).toHaveLength(1)
+    }
+    await ui.click("포엥 암체어 라이트베이지 상세 보기")
+    const detail = ui.container.querySelector(
+      '[aria-label="포엥 암체어 라이트베이지 상세"]'
+    )!
+    for (const value of [
+      "가로68 cm",
+      "깊이83 cm",
+      "높이100 cm",
+      "₩99,900",
+      "192.407.88",
+    ]) {
+      expect(detail.textContent).toContain(value)
+    }
+    expect(detail.querySelector('a[href$="s19240788/"]')).not.toBeNull()
+    expect(
+      detail.querySelector('a[href="https://store.ohou.se/goods/2022158"]')
+    ).not.toBeNull()
+    await ui.click("가구 목록으로")
+    expect(ui.saved().furniture).toHaveLength(0)
+    await ui.type("가구 검색", "19240788")
+    await ui.click("포엥 암체어 라이트베이지 거실에 놓기")
+    expect(ui.saved().furniture.map((item) => item.catalogId)).toEqual([
+      "ikea-19240788",
+    ])
+  })
+
   it("compares matching furniture by price and clears the search without losing the category", async () => {
     const ui = await setup()
     await ui.click("의자")

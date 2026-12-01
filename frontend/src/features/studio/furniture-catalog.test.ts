@@ -48,7 +48,7 @@ describe("shared furniture catalog", () => {
     }
   })
 
-  it.each(["침대", "수납"])(
+  it.each(["침대", "수납", "설비"])(
     "accepts %s as a furniture category",
     (category) => {
       const item = { ...source.items[0], category }
@@ -57,6 +57,36 @@ describe("shared furniture catalog", () => {
       ])
     }
   )
+
+  it("rejects unverifiable or duplicate retail identities", () => {
+    const product = source.items.find(
+      (item: { id: string }) => item.id === "ikea-70351886"
+    )
+    expect(product).toBeDefined()
+    const parse = (items: unknown[]) =>
+      parseFurnitureCatalog({ ...source, items })
+    expect(() =>
+      parse([product, { ...product, id: "duplicate-article" }])
+    ).toThrow()
+    for (const patch of [
+      { articleNumber: "" },
+      { height: 0 },
+      { priceObservedOn: "2026-02-31" },
+      { manufacturerUrl: "javascript:void(0)" },
+      {
+        offers: [
+          {
+            store: "오늘의집",
+            url: "http://example.com",
+            evidence: "product-page",
+          },
+        ],
+      },
+    ])
+      expect(() =>
+        parse([{ ...product, commerce: { ...product.commerce, ...patch } }])
+      ).toThrow()
+  })
 
   it("rejects duplicate IDs", () => {
     expect(() =>

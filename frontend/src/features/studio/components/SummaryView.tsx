@@ -158,7 +158,7 @@ export function SummaryView({
       ))}
 
       <Type variant="caption" as="p" className="summary-note">
-        가격은 예제 카탈로그 기준이에요. 실제 판매 가격과 다를 수 있어요.
+        예상 비용에는 예제 가격과 카탈로그에 기록된 제조사 가격을 사용해요.
       </Type>
     </div>
   )

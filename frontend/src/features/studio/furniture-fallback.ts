@@ -1,5 +1,8 @@
 import * as THREE from "three"
 
+import { makeFurnitureFromParts } from "./furniture-parts"
+import poangProfile from "./poang-profile.json"
+
 import type { CatalogItem, Furniture } from "./types"
 
 export function addBox(
@@ -24,7 +27,10 @@ export function makeFallbackModel(item: Furniture, catalogItem?: CatalogItem) {
   const width = catalogItem?.width ?? 0.6
   const depth = catalogItem?.depth ?? 0.6
 
-  if (item.category === "소파") {
+  const authored = makeFurnitureFromParts(item.catalogId, item.color)
+  if (authored) {
+    group.add(authored)
+  } else if (item.category === "소파") {
     addBox(group, [width, 0.35, depth], [0, 0.38, 0], item.color)
     addBox(group, [width, 0.5, 0.18], [0, 0.73, depth / 2 - 0.08], item.color)
     addBox(group, [0.15, 0.5, depth], [-width / 2 + 0.07, 0.6, 0], item.color)
@@ -50,6 +56,28 @@ export function makeFallbackModel(item: Furniture, catalogItem?: CatalogItem) {
           addBox(group, [0.06, 0.46, 0.06], [x, 0.23, z], "#8D633E")
       }
     }
+  } else if (item.catalogId === "ikea-19240788") {
+    for (const part of poangProfile) {
+      const shape = new THREE.Shape(
+        part.profile.map(([depth, height]) => new THREE.Vector2(depth, height))
+      )
+      for (const center of part.centers) {
+        const mesh = new THREE.Mesh(
+          new THREE.ExtrudeGeometry(shape, {
+            depth: part.width,
+            bevelEnabled: false,
+          }),
+          new THREE.MeshStandardMaterial({
+            color: part.material === "cloth" ? item.color : "#D7BA89",
+            roughness: 0.8,
+          })
+        )
+        mesh.rotation.y = -Math.PI / 2
+        mesh.position.x = center + part.width / 2
+        mesh.castShadow = mesh.receiveShadow = true
+        group.add(mesh)
+      }
+    }
   } else if (item.category === "의자") {
     addBox(group, [width, 0.12, depth], [0, 0.48, 0], item.color)
     addBox(group, [width, 0.55, 0.12], [0, 0.78, depth / 2 - 0.06], item.color)
@@ -68,11 +96,12 @@ export function makeFallbackModel(item: Furniture, catalogItem?: CatalogItem) {
     addBox(group, [width, 0.7, 0.06], [0, 0.35, -depth / 2 + 0.03], item.color)
   } else if (item.category === "수납") {
     const height =
-      item.catalogId === "storage-media"
+      catalogItem?.commerce?.height ??
+      (item.catalogId === "storage-media"
         ? 0.5
         : item.catalogId === "storage-open"
           ? 1.6
-          : 0.9
+          : 0.9)
     const panel = Math.min(0.04, width / 8, depth / 8)
     for (const side of [-1, 1]) {
       addBox(
@@ -84,6 +113,15 @@ export function makeFallbackModel(item: Furniture, catalogItem?: CatalogItem) {
     }
     for (const level of [panel / 2, height / 2, height - panel / 2]) {
       addBox(group, [width, panel, depth], [0, level, 0], item.color)
+    }
+    if (
+      item.catalogId === "ikea-70351886" ||
+      item.catalogId === "ikea-50351892"
+    ) {
+      const opening = (height - 3 * panel) / 2
+      for (const y of [panel + opening / 2, height - panel - opening / 2]) {
+        addBox(group, [panel, opening, depth], [0, y, 0], item.color)
+      }
     }
   } else if (item.catalogId === "lamp-arc") {
     const base = new THREE.Mesh(

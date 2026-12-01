@@ -13,13 +13,17 @@ export function floorTextureUrl(id: string) {
   return `${import.meta.env.BASE_URL}models/finishes/${id}-floor.webp`
 }
 
-export function loadFloorMaps(rooms: RoomLabel[], maxAnisotropy: number) {
+export function loadFloorMaps(
+  rooms: RoomLabel[],
+  maxAnisotropy: number,
+  manager?: THREE.LoadingManager
+) {
   const ids = new Set([
     "oak",
     ...rooms.map((room) => finishId(room, "floorFinish")),
   ])
   const maps = new Map<string, THREE.Texture>()
-  const loader = new THREE.TextureLoader()
+  const loader = new THREE.TextureLoader(manager)
   const white = document.createElement("canvas")
   white.width = white.height = 1
   const context = white.getContext("2d")

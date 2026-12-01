@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, useState } from "react"
+import { act, useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { SnackbarProvider } from "seed-design/ui/snackbar"
 import { afterEach, describe, expect, it, vi } from "vite-plus/test"
@@ -12,7 +12,9 @@ import type { CursorTool } from "../scene-interaction"
 
 // Keep actual SceneEditor, SEED menu/dialog and hotkeys. Replace only WebGL.
 vi.mock("../RoomScene", () => ({
-  RoomScene: ({
+  RoomScene: function MockRoomScene({
+    mode,
+    onVrGuideMode,
     tool,
     cameraMode,
     showInteriorRoomNames,
@@ -20,23 +22,30 @@ vi.mock("../RoomScene", () => ({
     highlightedDoorId,
     furniture,
   }: {
+    mode: ViewMode
+    onVrGuideMode: (mode: "headset") => void
     tool: CursorTool
     cameraMode?: string
     showInteriorRoomNames?: boolean
     doorStates: Record<string, boolean>
     highlightedDoorId: string | null
     furniture: Furniture[]
-  }) => (
-    <output
-      aria-label="장면 입력"
-      data-tool={tool}
-      data-camera={cameraMode}
-      data-room-names={showInteriorRoomNames}
-      data-furniture={JSON.stringify(furniture.map((item) => item.id))}
-      data-doors={JSON.stringify(doorStates)}
-      data-highlight={highlightedDoorId ?? ""}
-    />
-  ),
+  }) {
+    useEffect(() => {
+      if (mode === "vr") onVrGuideMode("headset")
+    }, [mode, onVrGuideMode])
+    return (
+      <output
+        aria-label="장면 입력"
+        data-tool={tool}
+        data-camera={cameraMode}
+        data-room-names={showInteriorRoomNames}
+        data-furniture={JSON.stringify(furniture.map((item) => item.id))}
+        data-doors={JSON.stringify(doorStates)}
+        data-highlight={highlightedDoorId ?? ""}
+      />
+    )
+  },
 }))
 const cleanups: (() => void)[] = []
 afterEach(() => {
@@ -357,6 +366,10 @@ describe("scene tools wired to actual keyboard controls", () => {
     expect(
       panel.querySelector(".vr-controller-guide summary")?.textContent
     ).toBe("컨트롤러 조작법")
+    expect(
+      panel.querySelector<HTMLDetailsElement>(".vr-controller-guide")?.open
+    ).toBe(true)
+    expect(panel.textContent).toContain("그립")
     expect(panel.textContent).toContain("왼쪽 스틱")
     expect(panel.textContent).toContain("오른쪽 스틱")
     expect(panel.textContent).toContain("트리거")

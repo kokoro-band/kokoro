@@ -42,6 +42,7 @@ import { mountPlanDimensions } from "./plan-dimensions"
 import { viewForward } from "./keyboard-nudge"
 import type { Furniture, Point2, RoomLabel, RoomModel, ViewMode } from "./types"
 import { mountVrEntry } from "./vr-entry"
+import type { VrGuideMode } from "./vr-guide"
 import { furnitureModelKey, planFurnitureSync } from "./scene-furniture-sync"
 import { holdStep, startHold, type Hold } from "./vr-grab"
 import { createVrLocomotion, type VrHand } from "./vr-locomotion"
@@ -94,6 +95,7 @@ type SceneRuntime = {
 
 type Props = {
   cameraMode?: DesktopCamera
+  onVrGuideMode: (mode: VrGuideMode | null) => void
   onWalkInstead: () => void
   onWalkUnavailable?: () => void
   onDropFinish?: ApplyFinish
@@ -145,6 +147,7 @@ function setDoorHighlight(
 export function RoomScene({
   paused = false,
   cameraMode = "orbit",
+  onVrGuideMode,
   onWalkInstead,
   onWalkUnavailable,
   cameraRef,
@@ -841,7 +844,8 @@ export function RoomScene({
             vrSpawn.set(point[0], 0, point[1])
             return true
           },
-          onWalkInstead
+          onWalkInstead,
+          onVrGuideMode
         )
         locomotion = createVrLocomotion({
           roomGroup,
@@ -1036,6 +1040,7 @@ export function RoomScene({
     [
       cameraRef,
       onWalkInstead,
+      onVrGuideMode,
       onWalkUnavailable,
       canDropFinish,
       mode,

@@ -1,3 +1,4 @@
+import { rememberVrGuide, type VrGuideMode } from "./vr-guide"
 import { noWalkingSpace } from "../editing/camera-math"
 
 // WebXR runtimes may offer an immersive session from the headset's own menu.
@@ -22,7 +23,8 @@ export function mountVrEntry(
   container: HTMLElement,
   renderer: { setSession(session: XRSession): Promise<void> },
   prepareSpawn: () => boolean = () => true,
-  onWalkInstead?: () => void
+  onWalkInstead?: () => void,
+  onGuideMode?: (mode: VrGuideMode | null) => void
 ) {
   const xr: HeadsetSystem | undefined = navigator.xr
   const status = document.createElement("p")
@@ -53,7 +55,11 @@ export function mountVrEntry(
   }
 
   function showUnavailable(message: string) {
-    show(message, onWalkInstead && "3D로 걸어보기", onWalkInstead)
+    onGuideMode?.(onWalkInstead ? "walk" : null)
+    show(message, onWalkInstead && "3D로 걸어보기", () => {
+      rememberVrGuide("walk")
+      onWalkInstead?.()
+    })
   }
 
   function canEnter() {
@@ -74,6 +80,7 @@ export function mountVrEntry(
     session = null
     busy = false
     if (active && canEnter()) {
+      onGuideMode?.("headset")
       show("", "VR로 들어가기")
       offer()
     }
@@ -91,6 +98,8 @@ export function mountVrEntry(
       await renderer.setSession(next)
       if (active && session === next) {
         busy = false
+        rememberVrGuide("headset")
+        onGuideMode?.(null)
         show("", "VR에서 나가기")
       }
     } catch (error) {
@@ -139,6 +148,7 @@ export function mountVrEntry(
       const supported = await xr.isSessionSupported("immersive-vr")
       if (!active || version !== checkVersion || busy || session) return
       if (supported) {
+        onGuideMode?.("headset")
         if (!canEnter()) return
         show("", "VR로 들어가기")
         if (sessionGranted) {
@@ -151,8 +161,10 @@ export function mountVrEntry(
         showUnavailable("이 기기는 VR을 지원하지 않아요")
       }
     } catch {
-      if (active && version === checkVersion && !busy && !session)
+      if (active && version === checkVersion && !busy && !session) {
+        onGuideMode?.(null)
         show("이 브라우저의 VR 사용 권한을 확인해 주세요.")
+      }
     }
   }
 
@@ -177,6 +189,7 @@ export function mountVrEntry(
   return () => {
     if (!active) return
     active = false
+    onGuideMode?.(null)
     xr?.removeEventListener("devicechange", checkDevice)
     session?.removeEventListener("end", ended)
     void session?.end().catch(() => {})

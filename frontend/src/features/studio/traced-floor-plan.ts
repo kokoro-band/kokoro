@@ -29,7 +29,12 @@ type Space = {
     type: Opening["type"],
   ][]
 }
-export type TracedFloorPlan = { width: number; height: number; spaces: Space[] }
+export type TracedFloorPlan = {
+  width: number
+  height: number
+  note?: string
+  spaces: Space[]
+}
 export const galmae74Trace: TracedFloorPlan = {
   width: 897,
   height: 697,

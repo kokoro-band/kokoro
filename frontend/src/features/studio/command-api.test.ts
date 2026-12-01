@@ -44,6 +44,31 @@ describe("local command review contract", () => {
     expect(project).toEqual(before)
     expect(localStorage.length).toBe(0)
   })
+  it("keeps a locked item for both a targeted request and clearing the layout", async () => {
+    const api = await localApi()
+    const fixed = { ...api.makeFurniture("chair-shell", 1, 1), locked: true }
+    const other = api.makeFurniture("table-oak", 3, 3)
+    const project = {
+      ...structuredClone(sampleProject),
+      furniture: [fixed, other],
+    }
+    const denied = await api.sendCommand(project, "의자를 삭제해줘")
+    expect(denied.reply).toContain("잠금")
+    expect(denied.requiresConfirmation).toBe(false)
+    const clear = await api.sendCommand(project, "가구를 전부 삭제해줘")
+    expect(clear.proposedCommands).toEqual([
+      { type: "REMOVE", furnitureId: other.id },
+    ])
+    const saved = await api.confirmCommand(project, clear.proposalId!)
+    expect(saved.project.furniture).toEqual([fixed])
+    const noChange = await api.sendCommand(
+      saved.project,
+      "가구를 전부 삭제해줘"
+    )
+    expect(noChange.requiresConfirmation).toBe(false)
+    expect(noChange.proposedCommands).toEqual([])
+  })
+
   it("asks which chair to move instead of selecting the first match", async () => {
     const api = await localApi()
     const one = api.makeFurniture("chair-shell", 1, 1)

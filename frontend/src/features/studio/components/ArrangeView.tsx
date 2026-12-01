@@ -250,7 +250,7 @@ export function ArrangeView({
   }
 
   const deleteSelected = () => {
-    if (!selected) return
+    if (!selected || selected.locked) return
     const listItems = () =>
       Array.from(
         navigatorRef.current?.querySelectorAll<HTMLElement>(
@@ -381,6 +381,7 @@ export function ArrangeView({
       onDuplicate={studio.duplicateSelected}
       onArray={studio.arraySelected}
       onDelete={deleteSelected}
+      onToggleLock={studio.toggleSelectedLock}
       roomName={selectedRoomName}
       moveTargets={isMobile && !sheetElement ? [] : moveTargets}
       onMoveToRoom={moveToRoom}
@@ -556,6 +557,7 @@ export function ArrangeView({
                   </Type>
                   <Type variant="caption" maxLines={1}>
                     {selectedRoomName ?? selected.category}
+                    {selected.locked ? " (잠김)" : ""}
                   </Type>
                 </span>
               </button>
@@ -568,7 +570,7 @@ export function ArrangeView({
               >
                 <Icon svg={<IconSquare2StackedLine />} size="x5" />
               </ActionButton>
-              {moveTargets.length > 0 && (
+              {!selected.locked && moveTargets.length > 0 && (
                 <FurnitureRoomMenu
                   targets={moveTargets}
                   onMove={moveToRoom}
@@ -579,6 +581,7 @@ export function ArrangeView({
                 variant="ghost"
                 size="small"
                 layout="iconOnly"
+                disabled={selected.locked}
                 aria-label="90도 돌리기"
                 onClick={() => rotate(90)}
               >
@@ -589,6 +592,7 @@ export function ArrangeView({
                 size="small"
                 layout="iconOnly"
                 color="fg.critical"
+                disabled={selected.locked}
                 aria-label="가구 빼기"
                 onClick={deleteSelected}
               >

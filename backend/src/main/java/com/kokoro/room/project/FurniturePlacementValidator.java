@@ -24,13 +24,10 @@ public class FurniturePlacementValidator {
      * Depth in meters kept clear directly in front of a door, within the opening width.
      */
     private static final double DOOR_CLEARANCE = 0.8;
-    private final java.util.function.Function<String, FurnitureCatalog.Size> sizeOf;
+    private final FurnitureRegistry registry;
 
     public FurniturePlacementValidator(FurnitureRegistry registry) {
-        sizeOf = id -> {
-            var item = registry.require(id);
-            return new FurnitureCatalog.Size(item.path("width").doubleValue(), item.path("depth").doubleValue());
-        };
+        this.registry = registry;
     }
 
     /**
@@ -68,7 +65,8 @@ public class FurniturePlacementValidator {
                 }
             }
             for (int other = index + 1; other < boxes.size(); other++) {
-                if (overlaps(box, boxes.get(other))) {
+                var neighbour = boxes.get(other);
+                if ((box.floorCovering() == null) == (neighbour.floorCovering() == null) && overlaps(box, neighbour)) {
                     throw furnitureOverlap(item, furniture.get(other));
                 }
             }
@@ -97,10 +95,15 @@ public class FurniturePlacementValidator {
     }
 
     private OrientedBox box(FurnitureItem item) {
-        FurnitureCatalog.Size size = item.size() != null
-                ? new FurnitureCatalog.Size(item.size().width(), item.size().depth())
-                : sizeOf.apply(item.catalogId());
-        if (size == null) throw invalid("지원하지 않는 가구입니다: " + item.catalogId());
+        FurnitureCatalog.Size size;
+        String covering = null;
+        if (item.size() != null) {
+            size = new FurnitureCatalog.Size(item.size().width(), item.size().depth());
+        } else {
+            var entry = registry.require(item.catalogId());
+            size = new FurnitureCatalog.Size(entry.path("width").doubleValue(), entry.path("depth").doubleValue());
+            covering = entry.path("floorCovering").asString(null);
+        }
         if (!Double.isFinite(item.x()) || !Double.isFinite(item.z())) {
             throw invalid("가구 위치 값이 올바르지 않습니다.");
         }
@@ -114,7 +117,7 @@ public class FurniturePlacementValidator {
                 new Axis(cos, sin),
                 new Axis(-sin, cos),
                 size.width() / 2,
-                size.depth() / 2
+                size.depth() / 2, covering
         );
     }
 
@@ -178,6 +181,20 @@ public class FurniturePlacementValidator {
      * corners happen to land in the filled part of the polygon).
      */
     private boolean insideRoom(List<Point> outline, OrientedBox box) {
+        if (box.round()) {
+            var center = new Point(box.centerX(), box.centerZ());
+            if (!contains(outline, center)) return false;
+            for (int i = 0; i < outline.size(); i++) {
+                Point a = outline.get(i);
+                Point b = outline.get((i + 1) % outline.size());
+                double dx = b.x() - a.x(), dz = b.z() - a.z();
+                double px = center.x() - a.x(), pz = center.z() - a.z();
+                double lengthSquared = dx * dx + dz * dz;
+                double t = lengthSquared == 0 ? 0 : Math.max(0, Math.min(1, (px * dx + pz * dz) / lengthSquared));
+                if (Math.hypot(px - t * dx, pz - t * dz) < box.halfWidth() - EPSILON) return false;
+            }
+            return true;
+        }
         List<Point> corners = corners(box);
         for (Point corner : corners) {
             if (!contains(outline, corner)) return false;
@@ -248,8 +265,17 @@ public class FurniturePlacementValidator {
         return (a.x() - origin.x()) * (b.z() - origin.z()) - (a.z() - origin.z()) * (b.x() - origin.x());
     }
 
-    /** Separating Axis Theorem. Touching edges are allowed; only positive overlap is rejected. */
+    /** Touching edges are allowed. Circles use the nearest point on the other footprint. */
     private boolean overlaps(OrientedBox first, OrientedBox second) {
+        if (first.round() || second.round()) {
+            var circle = first.round() ? first : second;
+            var other = first.round() ? second : first;
+            double dx = circle.centerX() - other.centerX(), dz = circle.centerZ() - other.centerZ();
+            if (other.round()) return Math.hypot(dx, dz) < circle.halfWidth() + other.halfWidth() - EPSILON;
+            double edgeX = Math.max(0, Math.abs(dx * other.axisX().x() + dz * other.axisX().z()) - other.halfWidth());
+            double edgeZ = Math.max(0, Math.abs(dx * other.axisZ().x() + dz * other.axisZ().z()) - other.halfDepth());
+            return Math.hypot(edgeX, edgeZ) < circle.halfWidth() - EPSILON;
+        }
         Axis[] axes = { first.axisX(), first.axisZ(), second.axisX(), second.axisZ() };
         for (Axis axis : axes) {
             double distance = Math.abs((second.centerX() - first.centerX()) * axis.x()
@@ -293,5 +319,10 @@ public class FurniturePlacementValidator {
 
     private record Axis(double x, double z) {}
     private record OrientedBox(double centerX, double centerZ, Axis axisX, Axis axisZ,
-                               double halfWidth, double halfDepth) {}
+                               double halfWidth, double halfDepth, String floorCovering) {
+        OrientedBox(double centerX, double centerZ, Axis axisX, Axis axisZ, double halfWidth, double halfDepth) {
+            this(centerX, centerZ, axisX, axisZ, halfWidth, halfDepth, null);
+        }
+        boolean round() { return "round".equals(floorCovering); }
+    }
 }

@@ -31,6 +31,8 @@ function model(id: string) {
 }
 it.each([
   ["sofa-cloud", "Oat linen", "linen"],
+  ["rug-stripe", "Rug field", "linen"],
+  ["rug-round", "Braided sage field", "linen"],
   ["sofa-reading", "Brick bouclé", "linen"],
   ["bed-linen", "Washed linen", "linen"],
   ["table-oak", "Warm oak", "wood"],

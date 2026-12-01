@@ -113,6 +113,8 @@ describe("shared furniture catalog", () => {
 
   it("rejects malformed display fields", () => {
     for (const patch of [
+      { floorCovering: "loose" },
+      { floorCovering: "round", width: 2, depth: 1 },
       { category: ["소파"] },
       { category: "전체" },
       { price: -1 },

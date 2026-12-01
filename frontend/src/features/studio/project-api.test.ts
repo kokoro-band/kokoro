@@ -73,6 +73,19 @@ describe("project API paths", () => {
       const starter = readSavedProjectWithRecovery().project
       expect(starter.name).toBe("성수동 단독주택")
       expect(starter.room!.rooms).toHaveLength(10)
+      expect(starter.furniture).toHaveLength(13)
+      expect(
+        starter.furniture.find((item) => item.id === "sofa-01")?.rotation
+      ).toBe(180)
+      starter.furniture = starter.furniture
+        .filter((item) => item.catalogId !== "rug-stripe")
+        .map((item) =>
+          item.id === "sofa-01" ? { ...item, rotation: 0 } : item
+        )
+      await saveProject(starter)
+      expect(readSavedProjectWithRecovery().project.furniture).toEqual(
+        starter.furniture
+      )
       expect(starter.furniture).toHaveLength(12)
       const bath = starter.room!.rooms.find((room) => room.name === "화장실")!
       const entry = starter.room!.rooms.find((room) => room.name === "현관")!

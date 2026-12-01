@@ -1,16 +1,58 @@
 import source from "../../../../docs/contracts/room-finishes.json?raw"
-import type { Point2, RoomFinishes, RoomLabel, RoomModel, Wall } from "./types"
+import original from "../../../../docs/contracts/finish-catalog.json?raw"
+import type { FinishItem, Point2, RoomLabel, RoomModel, Wall } from "./types"
 
-export type Surface = keyof RoomFinishes
-type Finish = { name: string; color: string; price: number }
-export const finishCatalog = JSON.parse(source) as Record<
-  Surface,
-  Record<string, Finish>
->
+export type Surface = "floorFinish" | "wallFinish"
+type Finish = {
+  name: string
+  color: string
+  price: number
+}
+type Catalog = Record<Surface, Record<string, Finish>>
+export const studioCatalog: Catalog = JSON.parse(source)
+export const sourceCatalog: Record<Surface, Record<string, FinishItem>> = {
+  floorFinish: {},
+  wallFinish: {},
+}
+const sourceItems: FinishItem[] = JSON.parse(original).items
+for (const item of sourceItems) {
+  sourceCatalog[item.kind === "floor" ? "floorFinish" : "wallFinish"][item.id] =
+    item
+}
+export const finishCatalog: Catalog = {
+  floorFinish: { ...studioCatalog.floorFinish, ...sourceCatalog.floorFinish },
+  wallFinish: { ...studioCatalog.wallFinish, ...sourceCatalog.wallFinish },
+}
 export const defaultFinishes = { floorFinish: "oak", wallFinish: "linen" }
+const kinds = { floorFinish: "floor", wallFinish: "wall" } as const
+
+export function selectedFinish(room: RoomLabel, surface: Surface) {
+  return (
+    room[surface] ??
+    (room.finish ? room.finish[kinds[surface]] : defaultFinishes[surface])
+  )
+}
 
 export function finishId(room: RoomLabel, surface: Surface) {
-  return room[surface] ?? defaultFinishes[surface]
+  return selectedFinish(room, surface) ?? defaultFinishes[surface]
+}
+
+// Original plans only charged selected surfaces. Mark their other rooms when reading,
+// so editing the first material does not change the cost of an untouched room.
+export function restoreSourceDefaults(model: RoomModel): RoomModel {
+  if (
+    !Array.isArray(model.rooms) ||
+    !model.rooms.some((room) => room.finish) ||
+    model.rooms.some((room) => room.floorFinish || room.wallFinish) ||
+    model.rooms.every((room) => room.finish)
+  )
+    return model
+  return {
+    ...model,
+    rooms: model.rooms.map((room) =>
+      room.finish ? room : { ...room, finish: {} }
+    ),
+  }
 }
 
 export function finishSelection(
@@ -22,10 +64,22 @@ export function finishSelection(
   if (!Object.hasOwn(finishCatalog[surface], id)) return model
   let changed = false
   const rooms = model.rooms.map((room, i) => {
-    if ((index !== null && index !== i) || finishId(room, surface) === id)
-      return room
+    if (index !== null && index !== i) return room
+    const kind = kinds[surface]
+    if (selectedFinish(room, surface) === id) return room
     changed = true
-    return { ...room, [surface]: id }
+    const next = { ...room }
+    if (Object.hasOwn(sourceCatalog[surface], id)) {
+      delete next[surface]
+      next.finish = { ...room.finish, [kind]: id }
+    } else {
+      next[surface] = id
+      if (room.finish) {
+        next.finish = { ...room.finish }
+        delete next.finish[kind]
+      }
+    }
+    return next
   })
   return changed ? { ...model, rooms } : model
 }
@@ -87,11 +141,24 @@ export function roomQuote(model: RoomModel, room: RoomLabel) {
           (opening.top - opening.bottom)
     }
   }
+  if (room.finish?.wall) {
+    wallArea = room.polygon.reduce((sum, [x, z], i, polygon) => {
+      const [nextX, nextZ] = polygon[(i + 1) % polygon.length]
+      return sum + Math.hypot(nextX - x, nextZ - z) * model.wallHeight
+    }, 0)
+  }
   wallArea = Math.max(0, wallArea - openingArea)
   const floor = finishCatalog.floorFinish[finishId(room, "floorFinish")]
   const wall = finishCatalog.wallFinish[finishId(room, "wallFinish")]
-  const floorCost = Math.round(floorArea * floor.price)
-  const wallCost = Math.round(wallArea * wall.price)
+  function cost(surface: Surface, area: number, price: number) {
+    if (room.finish && !room[surface]) {
+      if (!room.finish[kinds[surface]]) return 0
+      area = Math.round(area * 100) / 100
+    }
+    return Math.round(area * price)
+  }
+  const floorCost = cost("floorFinish", floorArea, floor.price)
+  const wallCost = cost("wallFinish", wallArea, wall.price)
   return {
     floor,
     wall,

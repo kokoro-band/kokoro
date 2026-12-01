@@ -274,6 +274,28 @@ it.each(["2d", "3d", "vr"] as const)(
   }
 )
 
+it.each(["2d", "3d", "vr"] as const)(
+  "renders the source walnut without substituting the studio walnut in %s",
+  (mode) => {
+    const model = structuredClone(sampleRoom)
+    model.rooms[0].finish = { floor: "walnut-plank", wall: "sage-paint" }
+    const group = buildRoomGroup(model, mode)
+    const floor = group.children.find(
+      (item) => item.userData.finishId === "walnut-plank"
+    ) as THREE.Mesh
+    expect(
+      (floor.material as THREE.MeshStandardMaterial).color.getHexString()
+    ).toBe("6f4d36")
+    expect(
+      group.children.some((item) => item.userData.finishId === "sage-paint")
+    ).toBe(true)
+    if (mode !== "2d")
+      expect((floor.material as THREE.MeshStandardMaterial).roughness).toBe(
+        0.58
+      )
+  }
+)
+
 describe("meter-scale floor patterns", () => {
   it.each(["2d", "3d", "vr"] as const)(
     "keeps the same wood and tile maps and world UVs in %s",

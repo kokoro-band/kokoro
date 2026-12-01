@@ -75,7 +75,26 @@ export type Opening = {
   top: number
 }
 
+export type FinishKind = "floor" | "wall"
+export type FinishItem = {
+  id: string
+  name: string
+  kind: FinishKind
+  description?: string
+  color: string
+  roughness: number
+  metalness: number
+  pattern?: {
+    type: "planks" | "tiles" | "herringbone" | "noise"
+    /** World size in meters of one repeat of the pattern. */
+    scale: number
+  }
+  /** Example KRW price per ㎡. */
+  price: number
+}
+
 export type RoomFinishes = {
+  finish?: { floor?: string; wall?: string }
   floorFinish?: string
   wallFinish?: string
 }

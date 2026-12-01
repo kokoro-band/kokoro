@@ -1,6 +1,12 @@
 import * as THREE from "three"
 
-import { finishCatalog, finishId, roomWallFaces } from "./room-finishes"
+import { createFinishMaterials } from "./finish-materials"
+import {
+  finishCatalog,
+  finishId,
+  roomWallFaces,
+  sourceCatalog,
+} from "./room-finishes"
 import { addBox } from "./furniture-fallback"
 import { labelPoint } from "./room-builder"
 import { roomArea } from "./house-navigation"
@@ -738,6 +744,7 @@ function finishRoom(
   overview: boolean,
   offsetX: number,
   offsetZ: number,
+  sourceMaterial: ReturnType<typeof createFinishMaterials>,
   floorMaps?: Map<string, THREE.Texture>
 ) {
   const floorId = finishId(room, "floorFinish")
@@ -747,7 +754,9 @@ function finishRoom(
     )
     const layer = new THREE.Mesh(
       new THREE.ShapeGeometry(shape),
-      floorMaterial(floorId, mode, floorMaps?.get(floorId))
+      mode !== "2d" && sourceCatalog.floorFinish[floorId]
+        ? sourceMaterial(sourceCatalog.floorFinish[floorId])
+        : floorMaterial(floorId, mode, floorMaps?.get(floorId))
     )
     layer.rotation.x = -Math.PI / 2
     layer.position.y = 0.003
@@ -759,11 +768,13 @@ function finishRoom(
 
   const wallId = finishId(room, "wallFinish")
   if (wallId === "linen") return
-  const color = finishCatalog.wallFinish[wallId].color
+  const { color } = finishCatalog.wallFinish[wallId]
   const material =
     mode === "2d"
       ? new THREE.MeshBasicMaterial({ color })
-      : new THREE.MeshStandardMaterial({ color, roughness: 0.92 })
+      : sourceCatalog.wallFinish[wallId]
+        ? sourceMaterial(sourceCatalog.wallFinish[wallId])
+        : new THREE.MeshStandardMaterial({ color, roughness: 0.92 })
   for (const { wall, from, to, side } of roomWallFaces(model, room)) {
     const frame = wallFrame(wall)
     const height =
@@ -871,8 +882,19 @@ export function buildRoomGroup(
       )
     )
   }
+  const sourceMaterial = createFinishMaterials()
   for (const room of model.rooms)
-    finishRoom(group, model, room, mode, overview, offsetX, offsetZ, floorMaps)
+    finishRoom(
+      group,
+      model,
+      room,
+      mode,
+      overview,
+      offsetX,
+      offsetZ,
+      sourceMaterial,
+      floorMaps
+    )
   for (const door of doors) {
     const angle = previousDoorAngles?.get(door.id)
     if (angle === undefined) continue

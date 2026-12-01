@@ -86,7 +86,10 @@ public final class ProjectModels {
     ) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record RoomLabel(String name, List<Point> polygon, String floorFinish, String wallFinish) {}
+    public record RoomLabel(String name, List<Point> polygon, String floorFinish, String wallFinish, RoomFinish finish) {}
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record RoomFinish(String floor, String wall) {}
 
     public record RoomSource(double areaPyeong, int roomCount, String preset) {}
 

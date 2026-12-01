@@ -66,10 +66,12 @@
     {"id": "chair-01", "catalogId": "chair-shell", "x": 4.5, "z": 3, "rotation": 25},
     {"id": "plant-01", "catalogId": "plant-olive", "x": 6, "z": 5.9, "rotation": 0},
     {"id": "bed-01", "catalogId": "bed-linen", "x": 1.18, "z": 4.22, "rotation": 0},
-    {"id": "dining-01", "catalogId": "table-dining", "x": 4.86, "z": 0.92, "rotation": 0},
-    {"id": "bench-01", "catalogId": "chair-bench", "x": 4.86, "z": 1.7, "rotation": 0},
+    {"id": "dining-01", "catalogId": "table-dining", "x": 4.86, "z": 1.67, "rotation": 0},
+    {"id": "bench-01", "catalogId": "chair-bench", "x": 4.86, "z": 2.34, "rotation": 0},
     {"id": "shelf-01", "catalogId": "storage-open", "x": 9.12, "z": 0.32, "rotation": 0},
     {"id": "vanity-01", "catalogId": "storage-vanity", "x": 7.56, "z": 0.74, "rotation": 90},
-    {"id": "linen-01", "catalogId": "storage-linen", "x": 1.84, "z": 1.3, "rotation": 180}
+    {"id": "linen-01", "catalogId": "storage-linen", "x": 1.84, "z": 1.3, "rotation": 180},
+    {"id": "sink-01", "catalogId": "kitchen-sink-unit", "x": 4.88, "z": 0.39, "rotation": 0},
+    {"id": "toilet-01", "catalogId": "bath-compact-toilet", "x": 6.82, "z": 0.49, "rotation": 0}
   ]
 }

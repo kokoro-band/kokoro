@@ -46,6 +46,27 @@ it.each([
   }
 )
 
+it("uses a selected same-category model across views and recovers for missing or mismatched models", () => {
+  const item = photo("의자", 65, 65, 80)
+  for (const mode of ["2d", "3d", "vr"] as const) {
+    for (const [modelCatalogId, expected] of [
+      ["chair-sand", "chair-sand"],
+      ["retired-chair", "chair-shell"],
+      ["sofa-cloud", "chair-shell"],
+    ]) {
+      const chosen = { ...item, modelCatalogId }
+      const display = makeFurnitureModel(chosen, bounds, mode)
+      expect(display.catalogItem?.id).toBe(expected)
+      expect(display.catalogItem).toMatchObject({
+        width: 0.65,
+        depth: 0.65,
+        measuredHeight: 0.8,
+      })
+      expect(furniturePrice(chosen)).toBe(0)
+    }
+  }
+})
+
 it.each([NaN, Infinity, 0, -1])(
   "leaves an invalid measured dimension %s unmatched",
   (height) => {

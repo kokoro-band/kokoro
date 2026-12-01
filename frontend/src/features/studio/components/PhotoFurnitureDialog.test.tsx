@@ -149,6 +149,84 @@ describe("사진으로 가구 추가", () => {
     expect(app.openChange).toHaveBeenCalledWith(false)
   })
 
+  it.each(["대체 외형", "자동 추천", "종류 변경", "취소"])(
+    "사진 가구의 외형 비교 후 %s 동작을 처리한다",
+    async (action) => {
+      const app = setup(
+        vi.fn(async () => ({
+          widthCm: 65,
+          depthCm: 65,
+          heightCm: 80,
+          floorFound: true,
+        }))
+      )
+      const category = (name: string) => {
+        act(() =>
+          app
+            .dialog()
+            .querySelector<HTMLButtonElement>('[role="combobox"]')!
+            .click()
+        )
+        const option = [
+          ...document.querySelectorAll<HTMLElement>('[role="option"]'),
+        ].find((entry) => entry.textContent?.trim() === name)
+        act(() => option!.click())
+      }
+
+      choose(app.dialog())
+      const image = app.dialog().querySelector("img")!
+      Object.defineProperties(image, {
+        naturalWidth: { value: 300 },
+        naturalHeight: { value: 400 },
+      })
+      act(() => {
+        image.dispatchEvent(new Event("load"))
+      })
+      drawBox(app.dialog(), [30, 100], [270, 400])
+      act(() => app.button("크기 재기")!.click())
+      await flush()
+      category("의자")
+      expect(
+        app.dialog().querySelector('img[alt="사진에서 선택한 가구 영역"]')
+      ).toBeTruthy()
+      const options = app
+        .dialog()
+        .querySelectorAll<HTMLButtonElement>(
+          '[role="group"][aria-label="가구 외형 후보"] button'
+        )
+      expect(options[0]?.getAttribute("aria-pressed")).toBe("true")
+      expect(options[0]?.textContent).toContain("셸 체어")
+      expect(options[1]?.textContent).toContain("샌드")
+      act(() => options[1]!.click())
+      expect(options[1]?.getAttribute("aria-pressed")).toBe("true")
+      type(app.field("이름"), "우리 집 의자")
+
+      if (action === "취소") {
+        act(() =>
+          app
+            .dialog()
+            .querySelector<HTMLButtonElement>('[aria-label="닫기"]')!
+            .click()
+        )
+        expect(app.added).toEqual([])
+        expect(app.openChange).toHaveBeenCalledWith(false)
+        return
+      }
+      if (action === "종류 변경") category("소파")
+      if (action === "자동 추천") act(() => options[0]!.click())
+      act(() => app.button("추가하기")!.click())
+      expect(app.added[0]).toMatchObject({
+        catalogId: "custom-box",
+        name: "우리 집 의자",
+        category: action === "종류 변경" ? "소파" : "의자",
+        size: { width: 0.65, depth: 0.65, height: 0.8 },
+      })
+      if (action === "대체 외형")
+        expect(app.added[0]).toHaveProperty("modelCatalogId", "chair-sand")
+      else expect(app.added[0]).not.toHaveProperty("modelCatalogId")
+    }
+  )
+
   it("너무 작은 상자로는 재지 않는다", () => {
     const measure = vi.fn()
     const app = setup(measure)

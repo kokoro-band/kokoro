@@ -277,7 +277,7 @@ export function assertFurnitureWrite(
 
 function furnitureOptions(
   item: Record<string, unknown>
-): Pick<Furniture, "locked" | "variantId"> {
+): Pick<Furniture, "locked" | "variantId" | "modelCatalogId"> {
   check(item.locked == null || typeof item.locked === "boolean")
   check(
     item.variantId == null ||
@@ -285,7 +285,16 @@ function furnitureOptions(
         item.variantId.length <= 100 &&
         /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(item.variantId))
   )
+  const modelCatalogId = item.modelCatalogId
+  check(
+    modelCatalogId == null ||
+      (item.catalogId === customFurnitureId &&
+        typeof modelCatalogId === "string" &&
+        modelCatalogId.length <= 100 &&
+        /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(modelCatalogId))
+  )
   return {
+    ...(modelCatalogId != null && { modelCatalogId }),
     ...(item.locked != null && { locked: item.locked }),
     ...(item.variantId != null && { variantId: item.variantId }),
   }

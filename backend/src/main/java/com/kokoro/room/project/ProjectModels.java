@@ -125,16 +125,22 @@ public final class ProjectModels {
             @NotBlank String color,
             @JsonInclude(JsonInclude.Include.NON_NULL) Boolean locked,
             @JsonInclude(JsonInclude.Include.NON_NULL) String variantId,
-            @JsonInclude(JsonInclude.Include.NON_NULL) FurnitureSize size
+            @JsonInclude(JsonInclude.Include.NON_NULL) FurnitureSize size,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String modelCatalogId
     ) {
         public FurnitureItem(String id, String catalogId, String name, String category, Double x, Double z,
                              Double rotation, String color) {
-            this(id, catalogId, name, category, x, z, rotation, color, null, null, null);
+            this(id, catalogId, name, category, x, z, rotation, color, null, null, null, null);
         }
 
         public FurnitureItem(String id, String catalogId, String name, String category, Double x, Double z,
                              Double rotation, String color, FurnitureSize size) {
-            this(id, catalogId, name, category, x, z, rotation, color, null, null, size);
+            this(id, catalogId, name, category, x, z, rotation, color, null, null, size, null);
+        }
+
+        public FurnitureItem(String id, String catalogId, String name, String category, Double x, Double z,
+                             Double rotation, String color, Boolean locked, String variantId, FurnitureSize size) {
+            this(id, catalogId, name, category, x, z, rotation, color, locked, variantId, size, null);
         }
 
         public boolean lockEnabled() {
@@ -142,11 +148,11 @@ public final class ProjectModels {
         }
 
         public FurnitureItem moved(double x, double z) {
-            return new FurnitureItem(id, catalogId, name, category, x, z, rotation, color, locked, variantId, size);
+            return new FurnitureItem(id, catalogId, name, category, x, z, rotation, color, locked, variantId, size, modelCatalogId);
         }
 
         public FurnitureItem rotated(double rotation) {
-            return new FurnitureItem(id, catalogId, name, category, x, z, rotation, color, locked, variantId, size);
+            return new FurnitureItem(id, catalogId, name, category, x, z, rotation, color, locked, variantId, size, modelCatalogId);
         }
     }
 

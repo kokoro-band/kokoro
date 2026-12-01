@@ -24,9 +24,11 @@ public class FurniturePlacementValidator {
      * Depth in meters kept clear directly in front of a door, within the opening width.
      */
     private static final double DOOR_CLEARANCE = 0.8;
+    private final FurnitureRegistry registry;
     private final java.util.function.Function<String, FurnitureCatalog.Size> sizeOf;
 
     public FurniturePlacementValidator(FurnitureRegistry registry) {
+        this.registry = registry;
         sizeOf = id -> {
             var item = registry.require(id);
             return new FurnitureCatalog.Size(item.path("width").doubleValue(), item.path("depth").doubleValue());
@@ -97,6 +99,10 @@ public class FurniturePlacementValidator {
     }
 
     private OrientedBox box(FurnitureItem item) {
+        if (item.modelCatalogId() != null
+                && !registry.supportsPhotoModel(item.catalogId(), item.category(), item.modelCatalogId())) {
+            throw invalid("직접 추가한 가구에 같은 종류의 카탈로그 모델을 선택해 주세요.");
+        }
         FurnitureCatalog.Size size = item.size() != null
                 ? new FurnitureCatalog.Size(item.size().width(), item.size().depth())
                 : sizeOf.apply(item.catalogId());

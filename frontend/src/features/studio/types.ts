@@ -33,6 +33,7 @@ export type Furniture = {
   rotation: number
   color: string
   size?: FurnitureSize
+  modelCatalogId?: string
   locked?: boolean
   variantId?: string
 }

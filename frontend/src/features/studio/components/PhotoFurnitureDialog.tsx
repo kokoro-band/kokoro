@@ -33,6 +33,7 @@ import {
 } from "@/features/studio/photo-measure"
 import { furnitureCategories, type Furniture } from "@/features/studio/types"
 
+import { rankPhotoFurnitureModels } from "../photo-furniture-model"
 import {
   detectPhoto,
   usePhotoCandidates,
@@ -40,6 +41,7 @@ import {
 } from "../use-photo-candidates"
 import { PhotoCandidates, PhotoCandidateOutlines } from "./PhotoCandidates"
 import { MeterField } from "./MeterField"
+import { PhotoAppearancePicker } from "./PhotoAppearancePicker"
 
 type Step = "pick" | "box" | "measuring" | "result"
 
@@ -71,6 +73,7 @@ export function PhotoFurnitureDialog({
   const [photo, setPhoto] = useState<File | null>(null)
   const candidates = usePhotoCandidates(open ? photo : null, detect)
   const [preview, setPreview] = useState<string | null>(null)
+  const [imageRatio, setImageRatio] = useState<number | null>(null)
   const [box, setBox] = useState<PhotoBox | null>(null)
   const [drag, setDrag] = useState<{
     start: [number, number]
@@ -88,6 +91,18 @@ export function PhotoFurnitureDialog({
     (candidate) => candidate.box === box
   )?.category
   const category = chosenCategory ?? suggestedCategory ?? "기타"
+  const [selectedModelId, setSelectedModelId] = useState<string>()
+  const appearanceCandidates =
+    step === "result"
+      ? rankPhotoFurnitureModels(category, {
+          width: size.width / 100,
+          depth: size.depth / 100,
+          height: size.height / 100,
+        })
+      : []
+  const modelCatalogId = appearanceCandidates.find(
+    (model) => model.id === selectedModelId
+  )?.id
   const fileRef = useRef<HTMLInputElement>(null)
   const imageRef = useRef<HTMLImageElement>(null)
   const pending = useRef<AbortController | null>(null)
@@ -106,6 +121,8 @@ export function PhotoFurnitureDialog({
     setStep("pick")
     setPhoto(null)
     setPreview(null)
+    setImageRatio(null)
+    setSelectedModelId(undefined)
     setBox(null)
     setDrag(null)
     setError(null)
@@ -124,6 +141,8 @@ export function PhotoFurnitureDialog({
     setError(null)
     setBox(null)
     setMeasured(null)
+    setImageRatio(null)
+    setSelectedModelId(undefined)
     setChosenCategory(null)
     setDrag(null)
     setPhoto(file)
@@ -189,6 +208,7 @@ export function PhotoFurnitureDialog({
         makeCustomFurniture({
           name,
           category,
+          modelCatalogId,
           widthCm: size.width,
           depthCm: size.depth,
           heightCm: size.height,
@@ -281,6 +301,12 @@ export function PhotoFurnitureDialog({
                   src={preview}
                   alt="고른 가구 사진"
                   draggable={false}
+                  onLoad={({ currentTarget }) => {
+                    if (currentTarget.naturalHeight)
+                      setImageRatio(
+                        currentTarget.naturalWidth / currentTarget.naturalHeight
+                      )
+                  }}
                 />
                 {step === "box" && !box && !drag && (
                   <PhotoCandidateOutlines candidates={candidates} />
@@ -335,7 +361,10 @@ export function PhotoFurnitureDialog({
                   size="medium"
                   value={[category]}
                   onValueChange={([value]) => {
-                    if (value) setChosenCategory(value as Furniture["category"])
+                    if (value) {
+                      setChosenCategory(value as Furniture["category"])
+                      if (value !== category) setSelectedModelId(undefined)
+                    }
                   }}
                 >
                   <SelectTrigger />
@@ -370,6 +399,16 @@ export function PhotoFurnitureDialog({
                     />
                   ))}
                 </div>
+                <PhotoAppearancePicker
+                  source={
+                    preview && box && imageRatio
+                      ? { url: preview, box, imageRatio }
+                      : undefined
+                  }
+                  candidates={appearanceCandidates}
+                  selectedId={modelCatalogId}
+                  onSelect={setSelectedModelId}
+                />
               </div>
             )}
             {error && <Callout tone="critical" description={error} />}

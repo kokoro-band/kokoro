@@ -127,6 +127,21 @@ describe("local project read boundary", () => {
     expect(setItem).not.toHaveBeenCalled()
     expect(removeItem).not.toHaveBeenCalled()
   })
+  it("keeps a photo model choice when reopening a locally saved project", async () => {
+    const saved = project()
+    const photo = {
+      ...saved.furniture[0],
+      catalogId: "custom-box",
+      category: "의자" as const,
+      modelCatalogId: "chair-sand",
+      size: { width: 0.65, depth: 0.65, height: 0.8 },
+    }
+    saved.furniture = [photo]
+    expect(parseStoredProject(saved).furniture).toEqual([photo])
+    await saveProject(saved)
+    expect(readSavedProjectWithRecovery().project.furniture).toEqual([photo])
+  })
+
   it.each([
     ["bed-linen", "침대"],
     ["storage-open", "수납"],

@@ -10,6 +10,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -22,12 +23,18 @@ public class FurnitureRegistry {
     private final JdbcTemplate jdbc;
     private final ObjectMapper mapper;
     private final JsonNode catalog;
+    private final Map<String, String> photoModelCategories;
 
     public FurnitureRegistry(JdbcTemplate jdbc, ObjectMapper mapper, TransactionTemplate transactions) {
         this.jdbc = jdbc;
         this.mapper = mapper;
         catalog = resource("furniture-catalog.json");
         FurnitureCatalog.parse(catalog.toString());
+        Map<String, String> categories = new HashMap<>();
+        for (JsonNode item : catalog.path("items")) {
+            if (item.has("modelUrl")) categories.put(item.path("id").asString(), item.path("category").asString());
+        }
+        photoModelCategories = Map.copyOf(categories);
         JsonNode sources = resource("furniture-source-assets.json");
         for (JsonNode item : catalog.path("items")) {
             JsonNode provenance = item.path("provenance");
@@ -88,6 +95,12 @@ public class FurnitureRegistry {
         return jdbc.query("SELECT payload::text FROM furniture_catalog WHERE id = ?",
                         (rs, index) -> mapper.readTree(rs.getString(1)), id).stream().findFirst()
                 .orElseThrow(() -> new ResponseStatusException(BAD_REQUEST, "지원하지 않는 가구입니다: " + id));
+    }
+
+    boolean supportsPhotoModel(String catalogId, String category, String modelCatalogId) {
+        return ProjectModels.FurnitureSize.CATALOG_ID.equals(catalogId)
+                && modelCatalogId != null && modelCatalogId.length() <= 100
+                && category != null && category.equals(photoModelCategories.get(modelCatalogId));
     }
 
     private JsonNode resource(String name) {

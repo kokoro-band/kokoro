@@ -1,10 +1,9 @@
-import { expect, test } from "@playwright/test"
+import { expect, test, type Page } from "@playwright/test"
 import type { Project } from "../../src/features/studio/types"
 
-test("a guest can open two houses, edit the copy and cancel deletion @narrow", async ({
-  page,
-}, info) => {
-  const narrow = info.project.name === "narrow"
+const originalName = "성수동 단독주택"
+
+async function openGuestCopy(page: Page) {
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true })
   const menu = (name: string) =>
@@ -20,7 +19,6 @@ test("a guest can open two houses, edit the copy and cancel deletion @narrow", a
   await expect(
     page.getByRole("radio", { name: "3D", exact: true })
   ).toBeChecked()
-  const originalName = "성수동 단독주택"
   await button(originalName + " 프로젝트 메뉴").click()
   await menu("사본 만들기").click()
   await page
@@ -31,6 +29,14 @@ test("a guest can open two houses, edit the copy and cancel deletion @narrow", a
     .getByRole("button", { name: "사본 만들기", exact: true })
     .click()
   await expect(button("거실 배치안 프로젝트 메뉴")).toBeVisible()
+  return { button, menu, active }
+}
+
+test("a guest can edit a copy without changing the original and cancel its deletion @narrow", async ({
+  page,
+}, info) => {
+  const { button, menu, active } = await openGuestCopy(page)
+  const narrow = info.project.name === "narrow"
   const copy = await active(),
     chair = copy!.furniture.find((i) => i.catalogId === "chair-shell")!
   if (narrow) await button("방과 가구").click()
@@ -62,6 +68,15 @@ test("a guest can open two houses, edit the copy and cancel deletion @narrow", a
   await button("거실 배치안 삭제").click()
   await button("취소").click()
   await expect(button("거실 배치안 열기")).toBeVisible()
+})
+
+test("a guest can distinguish an empty house from two saved plans and delete it @narrow", async ({
+  page,
+}, info) => {
+  const { button, menu, active } = await openGuestCopy(page)
+  const narrow = info.project.name === "narrow"
+  await button("거실 배치안 프로젝트 메뉴").click()
+  await menu("내 프로젝트").click()
   await button("새 프로젝트").click()
   await page
     .getByRole("textbox", { name: "프로젝트 이름", exact: true })

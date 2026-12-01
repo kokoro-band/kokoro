@@ -34,8 +34,34 @@ describe("house navigation", () => {
       "다용도실",
       "주방 · 식당",
       "화장실",
+      "거실",
     ])
-    expect(projectTotal(sampleProject)).toBe(4_734_000)
+    expect(projectTotal(sampleProject)).toBe(4_863_000)
+  })
+
+  it("sets the living room table above the rug with room around both doorways", () => {
+    const furniture = sampleProject.furniture
+    const rugs = furniture.filter((item) => item.catalogId === "rug-stripe")
+    expect(rugs).toHaveLength(1)
+    const table = footprint(
+      furniture.find((item) => item.catalogId === "table-oak")!
+    )!
+    const rug = footprint(rugs[0])!
+    expect(overlaps(table, rug)).toBe(true)
+    const rugEdges = [
+      rug.center[0] - rug.depth,
+      rug.center[0] + rug.depth,
+      rug.center[1] - rug.width,
+      rug.center[1] + rug.width,
+    ]
+    expect(rugs[0].rotation).toBe(90)
+    expect(rugEdges[0]).toBeLessThanOrEqual(table.center[0] - table.width)
+    expect(rugEdges[1]).toBeGreaterThanOrEqual(table.center[0] + table.width)
+    expect(rugEdges[2]).toBeLessThanOrEqual(table.center[1] - table.depth)
+    expect(rugEdges[3]).toBeGreaterThanOrEqual(table.center[1] + table.depth)
+    expect(rugEdges[0] - 3.2).toBeGreaterThan(0.85)
+    expect(6.4 - rugEdges[1]).toBeGreaterThan(0.85)
+    expect(placementIssues(sampleProject)).toEqual([])
   })
 
   it("opens a furnished kitchen and bathroom with room to stand at the sink", () => {

@@ -4,7 +4,8 @@ import * as THREE from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 
-import { catalog } from "./data"
+import { catalog, sampleProject } from "./data"
+import { placeFurnitureModel } from "./scene-models"
 import { makeFallbackModel } from "./furniture-fallback"
 import { upgradeFurnitureModel } from "./furniture-models"
 import type { CatalogItem } from "./types"
@@ -76,6 +77,44 @@ it("publishes the complete furniture collection", () => {
     Object.keys(modelHeights).sort()
   )
 })
+
+it.each(["sofa-01", "chair-01"])(
+  "faces the coffee table from the seat of %s in the starter home",
+  async (id) => {
+    const seat = sampleProject.furniture.find((item) => item.id === id)!
+    const table = sampleProject.furniture.find(
+      (item) => item.id === "table-01"
+    )!
+    const bytes = readFileSync(
+      new URL(`../../../public/models/${seat.catalogId}.glb`, import.meta.url)
+    )
+    const { scene } = await geometryLoader().parseAsync(
+      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+      ""
+    )
+    const bounds = new THREE.Box3().setFromObject(scene)
+    const center = bounds.getCenter(new THREE.Vector3())
+    scene.position.set(-center.x, -bounds.min.y, -center.z)
+    const placed = new THREE.Group()
+    placed.add(scene)
+    placeFurnitureModel(placed, seat, sampleProject.dimensions)
+    placed.updateMatrixWorld(true)
+
+    // A ray above the seat should pass its centre before meeting the backrest.
+    const toTable = new THREE.Vector3(table.x - seat.x, 0, table.z - seat.z)
+    const origin = placed.position.clone().add(toTable)
+    origin.y = 0.65
+    const towardSeat = toTable.normalize().negate()
+    const [backrest] = new THREE.Raycaster(origin, towardSeat).intersectObject(
+      placed,
+      true
+    )
+    expect(backrest).toBeDefined()
+    expect(backrest.point.sub(placed.position).dot(towardSeat)).toBeGreaterThan(
+      0
+    )
+  }
+)
 
 it.each([
   ["sofa-cloud", "Clay cotton throw"],

@@ -35,6 +35,7 @@ export type Furniture = {
   size?: FurnitureSize
   flipX?: boolean
   flipZ?: boolean
+  modelCatalogId?: string
   locked?: boolean
   variantId?: string
 }

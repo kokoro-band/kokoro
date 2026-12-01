@@ -1,5 +1,8 @@
 import { useState, type RefObject } from "react"
-import { IconArrowRightLine } from "@karrotmarket/react-monochrome-icon"
+import {
+  IconArrowRightLine,
+  IconSquare2StackedLine,
+} from "@karrotmarket/react-monochrome-icon"
 import { ActionButton, PrefixIcon } from "@seed-design/react"
 import {
   MenuContent,
@@ -13,16 +16,21 @@ import { Type } from "@/components/kokoro/Type"
 
 export function FurnitureRoomMenu({
   targets,
-  onMove,
+  onChoose,
+  action = "move",
+  triggerRef,
   compact = false,
   menuContainer,
 }: {
   targets: { index: number; name: string }[]
-  onMove: (index: number) => void
+  onChoose: (index: number) => void
+  action?: "move" | "copy"
+  triggerRef?: RefObject<HTMLButtonElement | null>
   compact?: boolean
   menuContainer?: RefObject<HTMLElement | null>
 }) {
   const [open, setOpen] = useState(false)
+  const copy = action === "copy"
   return (
     <MenuRoot
       placement={compact ? "top-end" : "bottom-start"}
@@ -33,13 +41,21 @@ export function FurnitureRoomMenu({
       }}
     >
       <MenuTrigger asChild>
-        <ActionButton variant="neutralWeak" size={compact ? "small" : "medium"}>
-          {!compact && <PrefixIcon svg={<IconArrowRightLine />} />}
-          {compact ? "방 이동" : "다른 방으로 옮기기"}
+        <ActionButton
+          ref={triggerRef}
+          variant="neutralWeak"
+          size={compact ? "small" : "medium"}
+        >
+          {!compact && (
+            <PrefixIcon
+              svg={copy ? <IconSquare2StackedLine /> : <IconArrowRightLine />}
+            />
+          )}
+          {copy ? "다른 방에 복사" : compact ? "방 이동" : "다른 방으로 옮기기"}
         </ActionButton>
       </MenuTrigger>
       <MenuContent
-        aria-label="옮길 방"
+        aria-label={copy ? "복사할 방" : "옮길 방"}
         className="furniture-room-menu"
         positionerContainer={menuContainer}
       >
@@ -52,7 +68,7 @@ export function FurnitureRoomMenu({
                   {target.name}
                 </Type>
               }
-              onClick={() => onMove(target.index)}
+              onClick={() => onChoose(target.index)}
             />
           ))}
         </MenuGroup>

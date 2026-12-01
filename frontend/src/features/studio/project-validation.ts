@@ -283,7 +283,10 @@ export function assertFurnitureWrite(
 
 function furnitureOptions(
   item: Record<string, unknown>
-): Pick<Furniture, "locked" | "variantId" | "flipX" | "flipZ"> {
+): Pick<
+  Furniture,
+  "locked" | "variantId" | "flipX" | "flipZ" | "modelCatalogId"
+> {
   check(item.flipX == null || typeof item.flipX === "boolean")
   check(item.flipZ == null || typeof item.flipZ === "boolean")
   check(item.locked == null || typeof item.locked === "boolean")
@@ -293,9 +296,18 @@ function furnitureOptions(
         item.variantId.length <= 100 &&
         /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(item.variantId))
   )
+  const modelCatalogId = item.modelCatalogId
+  check(
+    modelCatalogId == null ||
+      (item.catalogId === customFurnitureId &&
+        typeof modelCatalogId === "string" &&
+        modelCatalogId.length <= 100 &&
+        /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(modelCatalogId))
+  )
   return {
     ...(item.flipX === true && { flipX: true }),
     ...(item.flipZ === true && { flipZ: true }),
+    ...(modelCatalogId != null && { modelCatalogId }),
     ...(item.locked != null && { locked: item.locked }),
     ...(item.variantId != null && { variantId: item.variantId }),
   }

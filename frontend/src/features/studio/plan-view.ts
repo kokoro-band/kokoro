@@ -34,10 +34,12 @@ export function planLabelAnchor(
     width: width / 2,
     depth: depth / 2,
   })
-  const clear = (box: Box) =>
-    insideRoom(room.polygon, box) &&
-    !occupied.some((piece) => overlaps(box, piece))
-  if (clear(labelBox(center))) return center
+  const middle = labelBox(center)
+  if (
+    insideRoom(room.polygon, middle) &&
+    !occupied.some((piece) => overlaps(middle, piece))
+  )
+    return center
   const xs = room.polygon.map(([x]) => x)
   const zs = room.polygon.map(([, z]) => z)
   const left = Math.min(...xs) + width / 2
@@ -47,6 +49,26 @@ export function planLabelAnchor(
   if (right < left || bottom < top) return center
   let nearest = center
   let bestScore = Infinity
+  let leastCovered = Infinity
+  const obstacles = occupied
+    .map((box) => {
+      const dx = Math.abs(box.x[0]) * box.width + Math.abs(box.z[0]) * box.depth
+      const dz = Math.abs(box.x[1]) * box.width + Math.abs(box.z[1]) * box.depth
+      return {
+        box,
+        left: box.center[0] - dx,
+        right: box.center[0] + dx,
+        top: box.center[1] - dz,
+        bottom: box.center[1] + dz,
+      }
+    })
+    .filter(
+      (b) =>
+        b.right > left - width / 2 &&
+        b.left < right + width / 2 &&
+        b.bottom > top - depth / 2 &&
+        b.top < bottom + depth / 2
+    )
   for (let col = 0; col <= 8; col++) {
     for (let row = 0; row <= 8; row++) {
       const candidate: Point2 = [
@@ -57,9 +79,22 @@ export function planLabelAnchor(
         candidate[0] - center[0],
         candidate[1] - center[1]
       )
-      if (distance >= bestScore) continue
+      if (leastCovered === 0 && distance >= bestScore) continue
       const box = labelBox(candidate)
-      if (!clear(box)) continue
+      if (!insideRoom(room.polygon, box)) continue
+      // In a full room, prefer a small overlap at the edge over obscuring the center of a piece.
+      let covered = 0
+      for (const obstacle of obstacles) {
+        if (!overlaps(box, obstacle.box)) continue
+        const dx =
+          Math.min(candidate[0] + box.width, obstacle.right) -
+          Math.max(candidate[0] - box.width, obstacle.left)
+        const dz =
+          Math.min(candidate[1] + box.depth, obstacle.bottom) -
+          Math.max(candidate[1] - box.depth, obstacle.top)
+        covered += dx * dz
+      }
+      if (covered > leastCovered + 1e-8) continue
       // Prefer a little breathing room at the wall when another free location is nearby.
       const edgeClear = insideRoom(room.polygon, {
         ...box,
@@ -67,7 +102,8 @@ export function planLabelAnchor(
         depth: box.depth + 0.08,
       })
       const score = distance + (edgeClear ? 0 : 0.35)
-      if (score < bestScore) {
+      if (covered < leastCovered - 1e-8 || score < bestScore) {
+        leastCovered = covered
         nearest = candidate
         bestScore = score
       }

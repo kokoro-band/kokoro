@@ -118,19 +118,26 @@ describe("whole-house 3D presentation", () => {
       strokeText() {},
     } as unknown as CanvasRenderingContext2D)
     const labelsFor = (mode: ViewMode) =>
-      buildRoomGroup(sampleRoom, mode).children.filter(
+      buildRoomGroup(sampleRoom, mode, undefined, {
+        overview: mode === "3d",
+      }).children.filter(
         (object): object is THREE.Sprite => object instanceof THREE.Sprite
       )
     const desktop = labelsFor("3d")
     const vr = labelsFor("vr")
     expect(labelsFor("2d").every((label) => label.visible)).toBe(true)
-    expect(desktop.every((label) => label.visible)).toBe(true)
+    expect(
+      desktop.every(
+        (label) => label.visible && label.userData.overviewRoomArea > 0
+      )
+    ).toBe(true)
     expect(vr.every((label) => !label.visible)).toBe(true)
     expect(vr.length).toBe(sampleRoom.rooms.length)
     expect(desktop.every((label) => !label.material.depthTest)).toBe(true)
     for (const label of vr) {
       expect(label.material.depthTest).toBe(true)
       expect(label.scale.y).toBeCloseTo(0.15)
+      expect(label.userData.overviewRoomArea).toBeUndefined()
     }
   })
 
@@ -218,6 +225,32 @@ describe("architectural plan", () => {
     const shifted = label.position.clone()
     updatePlanLabels(scene, model, [])
     expect(label.position.distanceTo(shifted)).toBeGreaterThan(0.2)
+  })
+
+  it("keeps two readable text lines inside the room when fitting a long plan, zooming and resizing", () => {
+    using context = vi.spyOn(HTMLCanvasElement.prototype, "getContext")
+    context.mockReturnValue({
+      measureText: () => ({ width: 152 }),
+      fillText() {},
+      strokeText() {},
+    } as unknown as CanvasRenderingContext2D)
+    const model = roomWithDoor([0, 0], [4, 0])
+    model.rooms = [{ name: "거실", polygon: model.outline }]
+    const scene = buildRoomGroup(model, "2d")
+    const sprite = scene.children.find(
+      (object): object is THREE.Sprite => object instanceof THREE.Sprite
+    )!
+    const texture = sprite.material.map
+    for (const metresPerCssPixel of [0.045, 0.028, 0.012, 0.006]) {
+      updatePlanLabels(scene, model, [], metresPerCssPixel)
+      const height = sprite.scale.y / metresPerCssPixel
+      expect((height * 14) / 28).toBeGreaterThanOrEqual(14)
+      expect((height * 12) / 28).toBeGreaterThanOrEqual(11)
+      expect(height).toBeLessThanOrEqual(38)
+      expect(sprite.position.x).toBeCloseTo(0)
+      expect(sprite.position.z).toBeCloseTo(0)
+      expect(sprite.material.map).toBe(texture)
+    }
   })
 
   it("labels the room name and floor area in square meters", () => {

@@ -7,6 +7,7 @@ import {
   walkSpawn,
   type DesktopCamera,
 } from "../editing/camera-math"
+import { overviewLabelLayout } from "./overview-labels"
 import { followSelection } from "./selection-tools"
 import { OrbitControls } from "three/addons/controls/OrbitControls.js"
 
@@ -38,11 +39,12 @@ import {
 import { fitPlanCamera } from "./plan-view"
 import { panPlanAtEdge } from "./plan-drag-pan"
 import { loadRoomMaps } from "./floor-patterns"
-import { overviewDistance } from "./overview-camera"
+import { overviewOffset } from "./overview-camera"
 import { mountPlanDimensions } from "./plan-dimensions"
 import { viewForward } from "./keyboard-nudge"
 import type { Furniture, Point2, RoomLabel, RoomModel, ViewMode } from "./types"
 import { mountVrEntry } from "./vr-entry"
+import type { VrGuideMode } from "./vr-guide"
 import { furnitureModelKey, planFurnitureSync } from "./scene-furniture-sync"
 import { holdStep, startHold, type Hold } from "./vr-grab"
 import { createVrLocomotion, type VrHand } from "./vr-locomotion"
@@ -83,6 +85,7 @@ type SceneRuntime = {
   scene: THREE.Scene
   furnitureGroup: THREE.Group
   bounds: Bounds
+  setOverviewRoomNames: (visible: boolean) => void
   setInteriorRoomNames: (visible: boolean) => void
   refreshPlanLabels: (furniture: Furniture[]) => void
   interaction: ReturnType<typeof bindSceneInteraction> | null
@@ -98,9 +101,12 @@ type Props = {
   walkLens?: WalkLens
   onWalkFovChange?: (fov: number) => void
   cameraMode?: DesktopCamera
+  onVrGuideMode: (mode: VrGuideMode | null) => void
+  onWalkInstead: () => void
   onWalkUnavailable?: () => void
   onDropFinish?: ApplyFinish
   catalogPlacement?: CatalogPlacement
+  showOverviewRoomNames?: boolean
   showInteriorRoomNames?: boolean
   showDimensions?: boolean
   onCameraTools?: (tools: ViewportCameraTools | null) => void
@@ -151,6 +157,8 @@ export function RoomScene({
   walkLens = defaultWalkLens,
   onWalkFovChange,
   cameraMode = "orbit",
+  onVrGuideMode,
+  onWalkInstead,
   onWalkUnavailable,
   cameraRef,
   selectionToolsRef,
@@ -178,6 +186,7 @@ export function RoomScene({
   xrEntryContainer,
   catalogPlacement,
   onDropFinish,
+  showOverviewRoomNames = true,
   showInteriorRoomNames = false,
   showDimensions = true,
   onCameraTools,
@@ -193,6 +202,14 @@ export function RoomScene({
   const hostRef = useRef<HTMLDivElement>(null)
   const runtimeRef = useRef<SceneRuntime | null>(null)
   const savedWalk = useRef<{ scope: string; pose: WalkPose } | null>(null)
+  const overviewRoomNamesRef = useRef(showOverviewRoomNames)
+  useEffect(
+    function updateOverviewRoomNames() {
+      overviewRoomNamesRef.current = showOverviewRoomNames
+      runtimeRef.current?.setOverviewRoomNames(showOverviewRoomNames)
+    },
+    [showOverviewRoomNames]
+  )
   const interiorRoomNamesRef = useRef(showInteriorRoomNames)
   useEffect(
     function updateInteriorRoomNames() {
@@ -413,6 +430,17 @@ export function RoomScene({
           floorMaps.get("oak")
         )
       }
+      function setOverviewRoomNames(visible: boolean) {
+        for (const label of roomGroup.children) {
+          // The projected label layout owns sprite visibility when badges overlap.
+          if (
+            label instanceof THREE.Sprite &&
+            label.userData.overviewRoomArea !== undefined
+          )
+            label.material.visible = visible
+        }
+      }
+      setOverviewRoomNames(overviewRoomNamesRef.current)
       const interiorRoomNames = roomGroup.children.filter(
         (node) => node.userData.interiorRoomName !== undefined
       )
@@ -421,6 +449,10 @@ export function RoomScene({
       }
       setInteriorRoomNames(interiorRoomNamesRef.current)
       scene.add(roomGroup)
+      const updateOverviewLabels =
+        overview && camera instanceof THREE.PerspectiveCamera
+          ? overviewLabelLayout(roomGroup, camera)
+          : undefined
       const updateCut = () => updateFocusedRoomWalls(roomGroup, camera.position)
       if (mode === "3d" && focusRoom) {
         updateCut()
@@ -441,7 +473,6 @@ export function RoomScene({
             )
           : undefined
       measures?.show(dimensionsVisibleRef.current)
-      if (measures) controls.addEventListener("change", measures.update)
       const doors = (roomGroup.userData.doors as DoorState[] | undefined) ?? []
       const doorHighlights = new Map<string, THREE.BoxHelper>()
       for (const door of doors) {
@@ -528,19 +559,32 @@ export function RoomScene({
       }
 
       const placementGrid = roomGroup.getObjectByName("placement-grid")
+      let viewportWidth = 0
+      let viewportHeight = 0
       let labeledFurniture: Furniture[] | undefined
+      let labelPixelSize = 0
       function refreshPlanLabels(items: Furniture[]) {
         if (
-          mode !== "2d" ||
+          !(camera instanceof THREE.OrthographicCamera) ||
           !room ||
-          placementGrid?.visible ||
-          items === labeledFurniture
+          !viewportHeight ||
+          placementGrid?.visible
         )
-          return
-        updatePlanLabels(roomGroup, room, items)
+          return false
+        const pixelSize =
+          (camera.top - camera.bottom) / (camera.zoom * viewportHeight)
+        if (items === labeledFurniture && pixelSize === labelPixelSize)
+          return false
+        updatePlanLabels(roomGroup, room, items, pixelSize)
         labeledFurniture = items
+        labelPixelSize = pixelSize
         measures?.update()
+        return true
       }
+      function refreshPlanProjection() {
+        if (!refreshPlanLabels(furnitureRef.current)) measures?.update()
+      }
+      if (measures) controls.addEventListener("change", refreshPlanProjection)
       let disposeFinishDrop: (() => void) | undefined
       if (room && mode !== "vr" && canDropFinish) {
         const pick = createFinishPicker(room, roomGroup, furnitureGroup)
@@ -643,7 +687,7 @@ export function RoomScene({
             controls.maxZoom
           )
           camera.updateProjectionMatrix()
-          measures?.update()
+          refreshPlanProjection()
           return
         }
         const offset = camera.position.clone().sub(controls.target)
@@ -729,6 +773,7 @@ export function RoomScene({
         scene,
         furnitureGroup,
         bounds,
+        setOverviewRoomNames,
         setInteriorRoomNames,
         refreshPlanLabels,
         interaction,
@@ -853,7 +898,9 @@ export function RoomScene({
             if (!point) return false
             vrSpawn.set(point[0], 0, point[1])
             return true
-          }
+          },
+          onWalkInstead,
+          onVrGuideMode
         )
         locomotion = createVrLocomotion({
           roomGroup,
@@ -874,14 +921,18 @@ export function RoomScene({
         camera: THREE.PerspectiveCamera,
         outline: Point2[]
       ) {
-        const offset = camera.position.clone().sub(controls.target)
-        const distance = overviewDistance(
+        const offset = overviewOffset(
           camera,
           controls.target,
           outline,
           bounds,
-          room?.wallHeight ?? projectHeight
+          room?.wallHeight ?? projectHeight,
+          overview
+            ? initialPosition.clone().sub(initialTarget)
+            : camera.position.clone().sub(controls.target),
+          overview
         )
+        const distance = offset.length()
         controls.maxDistance = Math.max(controls.maxDistance, distance * 1.5)
         camera.far = Math.max(
           camera.far,
@@ -892,11 +943,9 @@ export function RoomScene({
               room?.wallHeight ?? projectHeight
             )
         )
-        camera.position.copy(controls.target).add(offset.setLength(distance))
+        camera.position.copy(controls.target).add(offset)
         controls.update()
       }
-      let viewportWidth = 0
-      let viewportHeight = 0
       const positionTools = followSelection()
       let fittedPosition: THREE.Vector3 | undefined
       if (
@@ -912,7 +961,7 @@ export function RoomScene({
           doorAngles: new Map(doors.map((door) => [door.id, door.angle])),
         })
       }
-      const observer = new ResizeObserver(function resizeRoomRenderer() {
+      const resizeRoomRenderer = () => {
         const width = host.clientWidth
         const height = host.clientHeight
         viewportWidth = width
@@ -938,8 +987,10 @@ export function RoomScene({
           }
           camera.updateProjectionMatrix()
         }
-        measures?.update()
-      })
+        refreshPlanProjection()
+      }
+      const observer = new ResizeObserver(resizeRoomRenderer)
+      if (camera instanceof THREE.OrthographicCamera) resizeRoomRenderer()
       observer.observe(host)
       function fitEditorCamera(fitFocus = true) {
         controls.target.copy(initialTarget)
@@ -961,7 +1012,7 @@ export function RoomScene({
           fittedPosition = camera.position.clone()
         }
         camera.updateProjectionMatrix()
-        measures?.update()
+        refreshPlanProjection()
       }
       if (mode !== "vr") {
         onCameraTools?.({
@@ -999,6 +1050,7 @@ export function RoomScene({
         for (const helper of doorHighlights.values()) {
           if (helper.visible) helper.update()
         }
+        updateOverviewLabels?.(viewportWidth, viewportHeight)
         renderer.render(scene, camera)
         const toolbar = selectionToolsRef?.current
         if (toolbar)
@@ -1025,7 +1077,8 @@ export function RoomScene({
         disposeCatalogDrop?.()
         disposeFinishDrop?.()
         onCameraTools?.(null)
-        if (measures) controls.removeEventListener("change", measures.update)
+        if (measures)
+          controls.removeEventListener("change", refreshPlanProjection)
         measures?.dispose()
         locomotion?.dispose()
         controls.removeEventListener("change", updateCut)
@@ -1049,6 +1102,8 @@ export function RoomScene({
     },
     [
       cameraRef,
+      onWalkInstead,
+      onVrGuideMode,
       onWalkUnavailable,
       onWalkFovChange,
       canDropFinish,

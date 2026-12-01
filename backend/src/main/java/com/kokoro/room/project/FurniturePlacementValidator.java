@@ -95,6 +95,10 @@ public class FurniturePlacementValidator {
     }
 
     private OrientedBox box(FurnitureItem item) {
+        if (item.modelCatalogId() != null
+                && !registry.supportsPhotoModel(item.catalogId(), item.category(), item.modelCatalogId())) {
+            throw invalid("직접 추가한 가구에 같은 종류의 카탈로그 모델을 선택해 주세요.");
+        }
         FurnitureCatalog.Size size;
         String covering = null;
         if (item.size() != null) {

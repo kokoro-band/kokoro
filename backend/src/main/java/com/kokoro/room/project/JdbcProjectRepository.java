@@ -7,7 +7,9 @@ import com.kokoro.room.project.ProjectModels.FurnitureItem;
 import com.kokoro.room.project.ProjectModels.FurnitureSize;
 import com.kokoro.room.project.ProjectModels.RenovationProject;
 import com.kokoro.room.project.ProjectModels.RoomModel;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.context.annotation.DependsOn;
 import org.springframework.stereotype.Repository;
@@ -31,10 +33,12 @@ import java.util.Optional;
 public class JdbcProjectRepository implements ProjectRepository {
     private final JdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
+    private final FurnitureRegistry furnitureRegistry;
 
-    public JdbcProjectRepository(JdbcTemplate jdbc, ObjectMapper objectMapper) {
+    public JdbcProjectRepository(JdbcTemplate jdbc, ObjectMapper objectMapper, FurnitureRegistry furnitureRegistry) {
         this.jdbc = jdbc;
         this.objectMapper = objectMapper;
+        this.furnitureRegistry = furnitureRegistry;
     }
 
     @Override
@@ -207,14 +211,20 @@ public class JdbcProjectRepository implements ProjectRepository {
 
     private RenovationProject replaceFurniture(RenovationProject project) {
         List<FurnitureItem> furniture = jdbc.query("""
-                SELECT id, catalog_id, name, category, x, z, rotation, color, locked, variant_id, size_width, size_depth, size_height, flip_x, flip_z
+                SELECT id, catalog_id, name, category, x, z, rotation, color, locked, variant_id, size_width, size_depth, size_height, flip_x, flip_z, model_catalog_id
                   FROM furniture_items WHERE project_id = ? ORDER BY item_order, id
-                """, (rs, rowNum) -> new FurnitureItem(
-                rs.getString("id"), rs.getString("catalog_id"), rs.getString("name"),
-                rs.getString("category"), rs.getDouble("x"), rs.getDouble("z"),
-                rs.getDouble("rotation"), rs.getString("color"), rs.getObject("locked", Boolean.class), rs.getString("variant_id"),
-                rs.getObject("size_width") == null ? null : new FurnitureSize(rs.getDouble("size_width"),
-                        rs.getDouble("size_depth"), rs.getDouble("size_height")), rs.getObject("flip_x", Boolean.class), rs.getObject("flip_z", Boolean.class)), project.id());
+                """, (rs, rowNum) -> {
+            String catalogId = rs.getString("catalog_id");
+            String category = rs.getString("category");
+            String model = rs.getString("model_catalog_id");
+            FurnitureSize size = rs.getObject("size_width") == null ? null : new FurnitureSize(rs.getDouble("size_width"),
+                    rs.getDouble("size_depth"), rs.getDouble("size_height"));
+            return new FurnitureItem(rs.getString("id"), catalogId, rs.getString("name"), category,
+                    rs.getDouble("x"), rs.getDouble("z"), rs.getDouble("rotation"), rs.getString("color"),
+                    rs.getObject("locked", Boolean.class), rs.getString("variant_id"), size,
+                    rs.getObject("flip_x", Boolean.class), rs.getObject("flip_z", Boolean.class),
+                    furnitureRegistry.supportsPhotoModel(catalogId, category, model) ? model : null);
+        }, project.id());
         project.furniture().clear();
         project.furniture().addAll(furniture);
         return project;
@@ -226,13 +236,13 @@ public class JdbcProjectRepository implements ProjectRepository {
             jdbc.update("""
                     INSERT INTO furniture_items (
                         project_id, id, catalog_id, name, category, x, z, rotation, color, item_order,
-                        locked, variant_id, size_width, size_depth, size_height, flip_x, flip_z
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        locked, variant_id, size_width, size_depth, size_height, flip_x, flip_z, model_catalog_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, project.id(), item.id(), item.catalogId(), item.name(), item.category(),
                     item.x(), item.z(), item.rotation(), item.color(), index, item.locked(), item.variantId(),
                     item.size() == null ? null : item.size().width(),
                     item.size() == null ? null : item.size().depth(),
-                    item.size() == null ? null : item.size().height(), item.flipX(), item.flipZ());
+                    item.size() == null ? null : item.size().height(), item.flipX(), item.flipZ(), item.modelCatalogId());
         }
     }
 
@@ -248,7 +258,23 @@ public class JdbcProjectRepository implements ProjectRepository {
                         rs.getString("floor_plan_object_key"), rs.getString("floor_plan_error_code"),
                         rs.getString("floor_plan_error_message"), rs.getBoolean("floor_plan_retryable")),
                 new ArrayList<>(), instant(rs.getTimestamp("updated_at")), rs.getLong("revision"),
-                floors == null ? null : objectMapper.readTree(floors));
+                readFloors(floors));
+    }
+
+    private JsonNode readFloors(String json) {
+        if (json == null) return null;
+        JsonNode floors = objectMapper.readTree(json);
+        // Keep older floor data intact. Only remove model references the current catalog cannot render.
+        for (JsonNode floor : floors) {
+            for (JsonNode node : floor.path("furniture")) {
+                if (node instanceof ObjectNode item && item.has("modelCatalogId")
+                        && !furnitureRegistry.supportsPhotoModel(item.path("catalogId").asString(""),
+                        item.path("category").asString(""), item.path("modelCatalogId").asString(""))) {
+                    item.remove("modelCatalogId");
+                }
+            }
+        }
+        return floors;
     }
 
     private String writeRoom(RoomModel room) {

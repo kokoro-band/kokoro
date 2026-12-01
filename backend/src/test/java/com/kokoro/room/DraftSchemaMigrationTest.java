@@ -41,7 +41,7 @@ class DraftSchemaMigrationTest {
     }
 
     @Test
-    void keepsOriginalFloorAndFurnitureDataWhileInstallingSignupAndReflections() throws Exception {
+    void keepsOriginalFloorAndFurnitureDataWhileInstallingSignupReflectionsAndPhotoModel() throws Exception {
         var data = database("draft_schema_v16");
         installOriginal(data, Set.of("12"), false);
         var jdbc = new JdbcTemplate(data);
@@ -70,7 +70,10 @@ class DraftSchemaMigrationTest {
         assertTrue(upgraded.containsKey("flip_x") && upgraded.containsKey("flip_z"));
         assertNull(upgraded.remove("flip_x"));
         assertNull(upgraded.remove("flip_z"));
+        assertTrue(upgraded.containsKey("model_catalog_id"));
+        assertNull(upgraded.remove("model_catalog_id"));
         assertEquals(furniture, upgraded);
+        assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE version='18' AND success", Integer.class));
     }
 
     @Test
@@ -111,7 +114,10 @@ class DraftSchemaMigrationTest {
         jdbc.update("INSERT INTO app_users (username, password_hash) VALUES ('original-account','stored-test-hash')");
         var account = jdbc.queryForMap("SELECT * FROM app_users WHERE username = 'original-account'");
         var config = new FlywayConfig();
-        assertEquals(4, config.flyway(data).migrate().migrationsExecuted);
+        config.flyway(data).migrate();
+        assertEquals(5, jdbc.queryForObject(
+                "SELECT count(*) FROM flyway_schema_history WHERE version IN ('14', '15', '16', '17', '18') AND success",
+                Integer.class));
         assertEquals(account, jdbc.queryForMap("SELECT * FROM app_users WHERE username = 'original-account'"));
         config.flyway(data).validate();
         assertEquals(0, config.flyway(data).migrate().migrationsExecuted);

@@ -11,10 +11,15 @@ import { Callout } from "seed-design/ui/callout"
 import { Type } from "@/components/kokoro/Type"
 import { catalog } from "@/features/studio/data"
 import { formatPrice } from "@/features/studio/format"
-import type { Furniture } from "@/features/studio/types"
+import {
+  customFurnitureId,
+  type Furniture,
+  type FurnitureSize,
+} from "@/features/studio/types"
 
 import type { FurnitureArray } from "../furniture-motion"
 import { kallaxColorOptions } from "../kallax-color-options"
+import { FurnitureSizeEditor } from "./FurnitureSizeEditor"
 import { FurnitureArrayForm } from "./FurnitureArrayForm"
 import { FurnitureMirrorButtons } from "./FurnitureMirrorButtons"
 import { FurnitureRoomMenu } from "./FurnitureRoomMenu"
@@ -25,6 +30,7 @@ import { MeterField } from "./MeterField"
 export function FurnitureInspector({
   selected,
   bounds,
+  onEditPhotoFurniture,
   onPlace,
   onPreview,
   onCommitPreview,
@@ -40,8 +46,15 @@ export function FurnitureInspector({
   roomName,
   moveTargets = [],
   onMoveToRoom,
+  copyTargets,
+  copyRoomButton,
+  onCopyToRoom,
   menuContainer,
 }: {
+  onEditPhotoFurniture?: (
+    size: FurnitureSize,
+    modelCatalogId?: string
+  ) => string | null
   selected: Furniture
   bounds: { width: number; depth: number }
   /** 입력한 위치로 옮기고, 집 경계에 맞췄다면 true를 돌려줍니다. */
@@ -61,6 +74,9 @@ export function FurnitureInspector({
   /** 이 가구를 옮길 수 있는 다른 방들. */
   moveTargets?: { index: number; name: string }[]
   onMoveToRoom?: (index: number) => void
+  copyTargets: { index: number; name: string }[]
+  onCopyToRoom: (index: number) => void
+  copyRoomButton: RefObject<HTMLButtonElement | null>
   /** 모달 시트 안에서는 메뉴도 시트 안에 그려야 보조기기가 읽을 수 있어요. */
   menuContainer?: RefObject<HTMLElement | null>
 }) {
@@ -130,6 +146,18 @@ export function FurnitureInspector({
         )}
       </header>
 
+      {selected.catalogId === customFurnitureId &&
+        selected.size &&
+        !selected.locked &&
+        onEditPhotoFurniture && (
+          <FurnitureSizeEditor
+            key={selected.id}
+            size={selected.size}
+            category={selected.category}
+            modelCatalogId={selected.modelCatalogId}
+            onApply={onEditPhotoFurniture}
+          />
+        )}
       {colors.length > 0 && (
         <section className="inspector-section" aria-label="색상 옵션">
           <Type variant="heading" as="h3">
@@ -175,7 +203,16 @@ export function FurnitureInspector({
           {!selected.locked && moveTargets.length > 0 && onMoveToRoom && (
             <FurnitureRoomMenu
               targets={moveTargets}
-              onMove={onMoveToRoom}
+              onChoose={onMoveToRoom}
+              menuContainer={menuContainer}
+            />
+          )}
+          {copyTargets.length > 0 && (
+            <FurnitureRoomMenu
+              action="copy"
+              triggerRef={copyRoomButton}
+              targets={copyTargets}
+              onChoose={onCopyToRoom}
               menuContainer={menuContainer}
             />
           )}

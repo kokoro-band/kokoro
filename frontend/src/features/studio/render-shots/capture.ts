@@ -9,9 +9,9 @@ import {
   updatePlanLabels,
 } from "../room-geometry"
 import { makeFurnitureModel, disposeGroup } from "../scene-models"
+import { overviewOffset } from "../overview-camera"
 import { upgradePlanFurniture } from "../plan-furniture-image"
 import { planShotCamera, planShotProject } from "./plan"
-import { overviewDistance } from "../overview-camera"
 import type { Project, RoomLabel, Point2 } from "../types"
 import { renderLighting } from "./lighting"
 import { imageDimensions, type ShotSettings, type ReadCamera } from "./types"
@@ -140,20 +140,23 @@ function snapshotCamera(
   } else {
     const target = new THREE.Vector3(0, height * 0.34, 0)
     const direction = new THREE.Vector3(1, 1.3, 1.5).normalize()
-    camera.position.copy(target).addScaledVector(direction, extent)
-    camera.lookAt(target)
     const outline: Point2[] = project.room?.outline ?? [
       [0, 0],
       [bounds.width, 0],
       [bounds.width, bounds.depth],
       [0, bounds.depth],
     ]
-    camera.position
-      .copy(target)
-      .addScaledVector(
-        direction,
-        overviewDistance(camera, target, outline, bounds, height)
-      )
+    const offset = overviewOffset(
+      camera,
+      target,
+      outline,
+      bounds,
+      height,
+      direction,
+      true
+    )
+    camera.position.copy(target).add(offset)
+    camera.lookAt(target)
   }
   return camera
 }

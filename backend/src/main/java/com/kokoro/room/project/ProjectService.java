@@ -353,7 +353,7 @@ public class ProjectService {
             String variant = item.variantId();
             if (variant == null && sameModel && original.color().equalsIgnoreCase(item.color())) variant = original.variantId();
             next.add(new FurnitureItem(item.id(), item.catalogId(), item.name(), item.category(), item.x(), item.z(),
-                    item.rotation(), item.color(), locked, variant, item.size(), item.flipX(), item.flipZ()));
+                    item.rotation(), item.color(), locked, variant, item.size(), item.flipX(), item.flipZ(), item.modelCatalogId()));
         }
         if (remaining.values().stream().anyMatch(FurnitureItem::lockEnabled)) {
             throw new ResponseStatusException(BAD_REQUEST, "잠긴 가구는 먼저 잠금을 풀고 삭제해 주세요.");

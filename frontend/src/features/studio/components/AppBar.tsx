@@ -29,6 +29,8 @@ import { shortcutText } from "@/features/studio/shortcuts"
 
 export type StudioView = "structure" | "arrange" | "shop" | "summary"
 
+const campfire = `${import.meta.env.BASE_URL}assets/brand/campfire`
+
 const studioViews: { id: StudioView; label: string }[] = [
   { id: "structure", label: "구조" },
   { id: "arrange", label: "배치" },
@@ -92,7 +94,8 @@ export function AppBar({
       <div className="app-bar-start">
         <a className="app-bar-brand" href="#workspace" aria-label="코코로">
           <img
-            src={`${import.meta.env.BASE_URL}assets/brand/kokoro-logo.png`}
+            src={`${campfire}-36.png`}
+            srcSet={`${campfire}-36.png 1x, ${campfire}-72.png 2x, ${campfire}-108.png 3x`}
             alt=""
             width={36}
             height={36}

@@ -35,6 +35,8 @@ The web tests read every GLB and thumbnail and check model dimensions, floor ali
 ## Proposal confirmation and optimistic locking (`revision`)
 
 - Destructive commands (such as clear-all) and all `/layout/intents` proposals return `requiresConfirmation: true`, `proposalId`, `expiresAt` (5 minutes), and `proposedCommands` without mutating the project. Apply only via `POST /projects/{id}/layout/commands/confirm` with `proposalId`.
+- A layout intent request contains either ordered `intents` or `reject`, never both. Rejection is `{ "version": 1, "reject": { "reason": "..." } }`, with a nonblank Korean reason of at most 200 characters. The browser rejects the request when a proposed `ADD` names an item outside the catalog.
+- A valid `reject` returns HTTP 200 with the reason in `reply` and `requiresConfirmation: false`. It leaves `proposalId`, `proposedCommands` and `candidates` empty. It creates no proposal and leaves the project unchanged.
 - Re-confirming an already-applied proposal returns the current project idempotently without re-running commands or incrementing `revision`.
 - **Optimistic locking:** Project responses include integer `revision` (starts at `0`). Writes with a stale `expectedRevision`, or confirmations whose project `revision` changed since proposal creation, return `409 Conflict`.
 - **Server lock order:** Lock the project row first, then floor-plan job or proposal rows (`project -> job/proposal`).

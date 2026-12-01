@@ -50,6 +50,10 @@ Each runner allocates free ports, a disposable container, and temp storage, and 
 - **Local demo (WebGPU):** Choosing `이 기기에서 AI 실행` downloads `Qwen3 0.6B ONNX` (~570MB) and runs inference in the browser via WebGPU.
 - **Server mode (Ollama):** Choosing `이 PC의 Ollama 사용` calls `qwen3:4b` at `http://127.0.0.1:11434` from the browser; Spring validates and computes coordinates.
 
+The [Korean command fixtures](ai/korean-layout-command-eval.json) and recorded [original](ai/qwen3-4b-results.json) and [rejection-aware](ai/qwen3-4b-reject-results.json) runs cover the same 100 commands. The original evaluation accuracy was 63.3% (19/30). After explicit rejection and catalog validation, it reached 80% (24/30), below the 90% target. The final development set scored 94.3% (66/70). Five evaluation commands still returned a proposal where a refusal was expected. Proposals require user confirmation before saving.
+
+Run the optional live evaluation from `frontend/` with `KOKORO_LIVE_AI_EVAL=1 KOKORO_EVAL_ENVIRONMENT="equipment and model" vp test src/features/studio/local-ai.eval.live.test.ts`. The recorded results include the model and equipment details.
+
 Configure Ollama and exact CORS origins (never use `*`):
 
 ```bash

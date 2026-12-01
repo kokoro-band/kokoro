@@ -1,7 +1,11 @@
 import * as THREE from "three"
 import { expect, it } from "vite-plus/test"
 import { catalog } from "./data"
-import { fitPlanCamera, planFurnitureSymbol } from "./plan-view"
+import {
+  fitPlanCamera,
+  planFurnitureSymbol,
+  planLabelAnchor,
+} from "./plan-view"
 
 it.each(catalog)(
   "draws $id with the catalog footprint centered on the saved pose",
@@ -78,4 +82,26 @@ it("draws the toilet bowl outline, sink basin and front of the refrigerator", ()
   expect(surface("kitchen-sink-unit", -0.13, 0.05)).not.toBe(
     surface("kitchen-sink-unit", 0.3, 0.05)
   )
+})
+
+it("uses the least obstructed patch when a densely furnished room has no fully clear label box", () => {
+  const room = {
+    name: "작은 방",
+    polygon: [
+      [0, 0],
+      [3, 0],
+      [3, 2],
+      [0, 2],
+    ] as [number, number][],
+  }
+  const wardrobe = {
+    center: [1.95, 1],
+    x: [1, 0],
+    z: [0, 1],
+    width: 1.05,
+    depth: 1,
+  } satisfies import("./placement-issues").Box
+  const [x, z] = planLabelAnchor(room, [wardrobe], 1.5, 1.3)
+  expect(x).toBeCloseTo(0.75)
+  expect(z).toBeCloseTo(1)
 })

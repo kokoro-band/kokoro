@@ -227,6 +227,32 @@ describe("architectural plan", () => {
     expect(label.position.distanceTo(shifted)).toBeGreaterThan(0.2)
   })
 
+  it("keeps two readable text lines inside the room when fitting a long plan, zooming and resizing", () => {
+    using context = vi.spyOn(HTMLCanvasElement.prototype, "getContext")
+    context.mockReturnValue({
+      measureText: () => ({ width: 152 }),
+      fillText() {},
+      strokeText() {},
+    } as unknown as CanvasRenderingContext2D)
+    const model = roomWithDoor([0, 0], [4, 0])
+    model.rooms = [{ name: "거실", polygon: model.outline }]
+    const scene = buildRoomGroup(model, "2d")
+    const sprite = scene.children.find(
+      (object): object is THREE.Sprite => object instanceof THREE.Sprite
+    )!
+    const texture = sprite.material.map
+    for (const metresPerCssPixel of [0.045, 0.028, 0.012, 0.006]) {
+      updatePlanLabels(scene, model, [], metresPerCssPixel)
+      const height = sprite.scale.y / metresPerCssPixel
+      expect((height * 14) / 28).toBeGreaterThanOrEqual(14)
+      expect((height * 12) / 28).toBeGreaterThanOrEqual(11)
+      expect(height).toBeLessThanOrEqual(38)
+      expect(sprite.position.x).toBeCloseTo(0)
+      expect(sprite.position.z).toBeCloseTo(0)
+      expect(sprite.material.map).toBe(texture)
+    }
+  })
+
   it("labels the room name and floor area in square meters", () => {
     const texts: string[] = []
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({

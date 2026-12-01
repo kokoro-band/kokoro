@@ -143,6 +143,10 @@ public final class ProjectModels {
             @NotNull @Valid Dimensions dimensions
     ) {}
 
+    public record RenameProjectRequest(@NotBlank String name, @PositiveOrZero Long expectedRevision) {}
+
+    public record DuplicateProjectRequest(String name) {}
+
     public record SaveLayoutRequest(@NotNull List<@Valid FurnitureItem> furniture, @PositiveOrZero Long expectedRevision) {}
 
     public record ChatCommandRequest(@NotBlank String message, String furnitureId, @PositiveOrZero Long expectedRevision) {}

@@ -193,7 +193,7 @@ function Studio() {
         onOpenShortcuts={() => setGuideOpen(true)}
         onLogout={authRequired && signedIn ? signOut : undefined}
       />
-      <main id="workspace" className="workspace">
+      <main id="workspace" className="workspace" tabIndex={-1}>
         {!ready ? (
           <ProjectStartup
             state={studio.projectLoad}

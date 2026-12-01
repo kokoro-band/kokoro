@@ -5,6 +5,7 @@ export type ToolbarChoiceItem<T extends string> = {
   value: T
   label: string
   icon?: ReactNode
+  shortcut?: string
   /** 마우스를 올렸을 때 보여 줄 설명. 단축키를 알려 줄 때 씁니다. */
   title?: string
 }
@@ -61,6 +62,8 @@ export function ToolbarChoice<T extends string>({
           <ActionButton
             role="radio"
             aria-checked={checked}
+            aria-label={item.shortcut ? item.label : undefined}
+            aria-keyshortcuts={item.shortcut}
             tabIndex={checked ? 0 : -1}
             data-value={item.value}
             title={item.title}
@@ -72,6 +75,7 @@ export function ToolbarChoice<T extends string>({
           >
             {item.icon && <PrefixIcon svg={item.icon} />}
             {item.label}
+            {item.shortcut && <kbd aria-hidden="true">{item.shortcut}</kbd>}
           </ActionButton>
         )
         return (

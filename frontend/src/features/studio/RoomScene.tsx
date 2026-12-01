@@ -3,6 +3,8 @@ import * as THREE from "three"
 import { followSelection } from "./selection-tools"
 import { OrbitControls } from "three/addons/controls/OrbitControls.js"
 
+import { bindFinishDrop, createFinishPicker } from "./scene-finish-drop"
+import type { ApplyFinish } from "./finish-drag"
 import { bindCatalogDrop } from "./scene-catalog-drop"
 import type { CatalogPlacement } from "./catalog-drag"
 import {
@@ -78,6 +80,7 @@ type SceneRuntime = {
 }
 
 type Props = {
+  onDropFinish?: ApplyFinish
   catalogPlacement?: CatalogPlacement
   showDimensions?: boolean
   onCameraTools?: (tools: ViewportCameraTools | null) => void
@@ -149,6 +152,7 @@ export function RoomScene({
   viewForwardRef,
   xrEntryContainer,
   catalogPlacement,
+  onDropFinish,
   showDimensions = true,
   onCameraTools,
 }: Props) {
@@ -181,9 +185,12 @@ export function RoomScene({
 
   // The handler changes on every render; a ref keeps the renderer alive.
   const enterRoomRef = useRef(onEnterRoom)
+  const finishRef = useRef(onDropFinish)
+  const canDropFinish = Boolean(onDropFinish)
   const catalogPlacementRef = useRef(catalogPlacement)
   useEffect(function rememberEnterRoom() {
     enterRoomRef.current = onEnterRoom
+    finishRef.current = onDropFinish
     catalogPlacementRef.current = catalogPlacement
   })
 
@@ -472,6 +479,19 @@ export function RoomScene({
           return
         updatePlanLabels(roomGroup, room, items)
         labeledFurniture = items
+      }
+      let disposeFinishDrop: (() => void) | undefined
+      if (room && mode !== "vr" && canDropFinish) {
+        const pick = createFinishPicker(room, roomGroup, furnitureGroup)
+        disposeFinishDrop = bindFinishDrop(
+          renderer.domElement,
+          room,
+          (event) => {
+            setPointerRay(event)
+            return pick(raycaster)
+          },
+          (index, surface, id) => finishRef.current?.(index, surface, id)
+        )
       }
       const disposeCatalogDrop =
         mode !== "vr"
@@ -828,6 +848,7 @@ export function RoomScene({
         renderer.setAnimationLoop(null)
         interaction?.dispose()
         disposeCatalogDrop?.()
+        disposeFinishDrop?.()
         onCameraTools?.(null)
         if (measures) controls.removeEventListener("change", measures.update)
         measures?.dispose()
@@ -851,6 +872,7 @@ export function RoomScene({
     },
     [
       cameraRef,
+      canDropFinish,
       mode,
       room,
       projectWidth,

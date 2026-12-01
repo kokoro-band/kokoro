@@ -466,6 +466,9 @@ export function ArrangeView({
       onRedo={redo}
       onFullscreenError={studio.reportFullscreenError}
       onSelect={selectSceneFurniture}
+      onDropFinish={
+        !isMobile && studio.mode !== "vr" ? studio.setFinish : undefined
+      }
       catalogPlacement={
         !isMobile && studio.mode !== "vr"
           ? {

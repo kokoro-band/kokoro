@@ -15,6 +15,15 @@
   margin: 0;
   font-size: 1rem;
 }
+.finish-drag-help {
+  margin: 0.35rem 0;
+  color: var(--seed-color-fg-neutral-subtle);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+.finish-palette button[draggable="true"] {
+  cursor: grab;
+}
 .finish-palette fieldset {
   margin: 1rem 0;
   padding: 0;

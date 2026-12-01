@@ -1,3 +1,4 @@
+import { floorEntries, totalFurnitureCount } from "../floors"
 import { useQuery } from "@tanstack/react-query"
 import { useRef, useState } from "react"
 import { ActionButton, ContentDialog, ResponsivePair } from "@seed-design/react"
@@ -138,56 +139,63 @@ export function ProjectManagerDialog({
                     <p>저장한 프로젝트가 없어요.</p>
                   )}
                   {projects.isSuccess &&
-                    projects.data.map((item) => (
-                      <div className="managed-project-row" key={item.id}>
-                        <button
-                          type="button"
-                          className="managed-project"
-                          aria-label={item.name + " 열기"}
-                          aria-description={
-                            item.room
-                              ? undefined
-                              : "아직 집 구조를 그리지 않았어요."
-                          }
-                          disabled={busy || item.id === project?.id}
-                          onClick={() => void submit(() => onOpen(item.id))}
-                        >
-                          <RoomOutlineThumb
-                            drawing={item.room && roomOutlineDrawing(item.room)}
-                          />
-                          <span className="managed-project-name">
-                            <span className="managed-project-title">
-                              <strong title={item.name}>{item.name}</strong>
-                              {item.id === project?.id && (
-                                <span className="managed-project-status">
-                                  열려 있음
-                                </span>
-                              )}
-                            </span>
-                            <small>
-                              {modifiedDate.format(new Date(item.updatedAt))}{" "}
-                              수정 · 가구 {item.furniture.length}개
-                            </small>
-                          </span>
-                        </button>
-                        {onDelete && (
-                          <ActionButton
+                    projects.data.map((item) => {
+                      const previewRoom = floorEntries(item).find(
+                        (floor) => floor.room
+                      )?.room
+                      return (
+                        <div className="managed-project-row" key={item.id}>
+                          <button
                             type="button"
-                            size="small"
-                            variant="ghost"
-                            color="fg.critical"
-                            aria-label={item.name + " 삭제"}
-                            disabled={busy}
-                            onClick={() => {
-                              setFailure("")
-                              setDeleting(item)
-                            }}
+                            className="managed-project"
+                            aria-label={item.name + " 열기"}
+                            aria-description={
+                              previewRoom
+                                ? undefined
+                                : "아직 집 구조를 그리지 않았어요."
+                            }
+                            disabled={busy || item.id === project?.id}
+                            onClick={() => void submit(() => onOpen(item.id))}
                           >
-                            삭제
-                          </ActionButton>
-                        )}
-                      </div>
-                    ))}
+                            <RoomOutlineThumb
+                              drawing={
+                                previewRoom && roomOutlineDrawing(previewRoom)
+                              }
+                            />
+                            <span className="managed-project-name">
+                              <span className="managed-project-title">
+                                <strong title={item.name}>{item.name}</strong>
+                                {item.id === project?.id && (
+                                  <span className="managed-project-status">
+                                    열려 있음
+                                  </span>
+                                )}
+                              </span>
+                              <small>
+                                {modifiedDate.format(new Date(item.updatedAt))}{" "}
+                                수정 · 가구 {totalFurnitureCount(item)}개
+                              </small>
+                            </span>
+                          </button>
+                          {onDelete && (
+                            <ActionButton
+                              type="button"
+                              size="small"
+                              variant="ghost"
+                              color="fg.critical"
+                              aria-label={item.name + " 삭제"}
+                              disabled={busy}
+                              onClick={() => {
+                                setFailure("")
+                                setDeleting(item)
+                              }}
+                            >
+                              삭제
+                            </ActionButton>
+                          )}
+                        </div>
+                      )
+                    })}
                 </div>
               ) : (
                 <TextField

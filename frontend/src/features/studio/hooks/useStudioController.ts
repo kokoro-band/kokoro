@@ -1,3 +1,18 @@
+import { transferFurniture, type FloorFurnitureMove } from "../floor-furniture"
+import {
+  activeFloorId,
+  canonicalProject,
+  floorList,
+  addFloor,
+  switchFloor,
+  renameFloor,
+  moveFloor,
+  setFloorHeight,
+  deleteFloor,
+  projectOnFloor,
+  isUpperFloorActive,
+} from "../floors"
+import { saveFloors } from "../project-api"
 import { importRecentFinishes } from "../local-finish-import"
 import { finishSelection, type Surface } from "../room-finishes"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
@@ -103,6 +118,7 @@ type SaveError = "network" | "rejected" | "conflict"
 export type ProjectConflict = {
   base: Project
   latest?: Project
+  floorMissing?: boolean
   status: "idle" | "loading" | "applying"
   error: string
   open: boolean
@@ -183,7 +199,9 @@ export function useStudioController() {
     commandReviewRef.current = next
     setCommandReviewState(next)
   }, [])
-  const editingLocked = isConfirmationPending(commandReview)
+  const floorLock = useRef(false)
+  const [floorChanging, setFloorChanging] = useState(false)
+  const editingLocked = floorChanging || isConfirmationPending(commandReview)
   useEffect(() => () => localAiAbortRef.current?.abort(), [])
 
   const [notice, setNoticeState] = useState<Notice | null>(() =>
@@ -214,7 +232,8 @@ export function useStudioController() {
     "chat" | "save" | "upload" | "create" | null
   >(null)
   const [uploadAttempt, setUploadAttempt] = useState<UploadAttempt | null>(null)
-  type Edit = Furniture[] | { room: RoomModel }
+  type LocalEdit = Furniture[] | { room: RoomModel }
+  type Edit = LocalEdit | FloorFurnitureMove
   const [past, setPast] = useState<Edit[]>([])
   const [future, setFuture] = useState<Edit[]>([])
   const [dirty, setDirty] = useState(false)
@@ -603,7 +622,8 @@ export function useStudioController() {
   )
 
   function commitFurniture(next: Furniture[]) {
-    if (isConfirmationPending(commandReviewRef.current)) return
+    if (floorLock.current || isConfirmationPending(commandReviewRef.current))
+      return
     if (
       recoveryOperationRef.current &&
       conflictRef.current?.status === "applying"
@@ -627,7 +647,8 @@ export function useStudioController() {
     id: string,
     pose: (current: Furniture) => Furniture
   ) {
-    if (isConfirmationPending(commandReviewRef.current)) return false
+    if (floorLock.current || isConfirmationPending(commandReviewRef.current))
+      return false
     if (
       recoveryOperationRef.current &&
       conflictRef.current?.status === "applying"
@@ -711,7 +732,8 @@ export function useStudioController() {
 
   const commitPreview = useCallback(
     function commitPreview() {
-      if (isConfirmationPending(commandReviewRef.current)) return
+      if (floorLock.current || isConfirmationPending(commandReviewRef.current))
+        return
       const base = transientBaseRef.current
       transientBaseRef.current = null
       if (!base || base === projectRef.current.furniture) {
@@ -726,7 +748,8 @@ export function useStudioController() {
   )
 
   function updateSelected(update: Partial<Furniture>) {
-    if (isConfirmationPending(commandReviewRef.current)) return null
+    if (floorLock.current || isConfirmationPending(commandReviewRef.current))
+      return null
     if (conflictRef.current?.status === "applying") return null
     const current = projectRef.current.furniture.find(
       (item) => item.id === selectedId
@@ -796,6 +819,49 @@ export function useStudioController() {
     return placed
   }
 
+  async function moveAcrossFloors(
+    id: string,
+    target: Parameters<typeof transferFurniture>[2],
+    history: "move" | "undo" | "redo"
+  ) {
+    let inverse: FloorFurnitureMove
+    return changeFloor(
+      (current) => {
+        const move = transferFurniture(current, id, target)
+        inverse = move.inverse
+        return move.project
+      },
+      true,
+      () => {
+        setSelectedId(id)
+        if (history === "undo") {
+          setPast((entries) => entries.slice(0, -1))
+          setFuture((entries) => [inverse, ...entries])
+        } else {
+          setPast((entries) => [...entries.slice(-29), inverse])
+          setFuture((entries) => (history === "redo" ? entries.slice(1) : []))
+        }
+      }
+    )
+  }
+
+  async function moveSelectedToFloor(floorId: string, roomIndex: number) {
+    if (!selectedId) return false
+    const moved = await moveAcrossFloors(
+      selectedId,
+      { floorId, roomIndex },
+      "move"
+    )
+    if (moved) {
+      const current = projectRef.current
+      const room = current.room?.rooms[roomIndex]
+      const floor = floorList(current).find((entry) => entry.id === floorId)
+      if (floor && room)
+        setNotice(`${floor.name} ${room.name}에 가구를 옮겼어요.`)
+    }
+    return moved
+  }
+
   function arraySelected(options: FurnitureArray): string | null {
     if (
       isConfirmationPending(commandReviewRef.current) ||
@@ -813,7 +879,8 @@ export function useStudioController() {
   }
 
   function duplicateSelected() {
-    if (isConfirmationPending(commandReviewRef.current)) return
+    if (floorLock.current || isConfirmationPending(commandReviewRef.current))
+      return
     if (conflictRef.current?.status === "applying") return
     const current = projectRef.current
     const source = current.furniture.find((item) => item.id === selectedId)
@@ -855,7 +922,8 @@ export function useStudioController() {
   }
 
   function deleteSelected() {
-    if (isConfirmationPending(commandReviewRef.current)) return
+    if (floorLock.current || isConfirmationPending(commandReviewRef.current))
+      return
     if (conflictRef.current?.status === "applying") return
     if (!selected || selected.locked) return
     commitFurniture(project.furniture.filter((item) => item.id !== selectedId))
@@ -868,7 +936,8 @@ export function useStudioController() {
     position?: [number, number],
     focus?: RoomLabel | null
   ) {
-    if (isConfirmationPending(commandReviewRef.current)) return false
+    if (floorLock.current || isConfirmationPending(commandReviewRef.current))
+      return false
     if (conflictRef.current?.status === "applying") return false
     const step = project.furniture.length
     const x = position
@@ -921,7 +990,7 @@ export function useStudioController() {
     return true
   }
 
-  function replayEdit(edit: Edit) {
+  function replayEdit(edit: LocalEdit) {
     const current = projectRef.current
     if (Array.isArray(edit)) {
       // The API preserves old clients' missing lock fields. Undoing a lock must send an explicit unlock.
@@ -944,12 +1013,17 @@ export function useStudioController() {
 
   function undo() {
     if (
+      floorLock.current ||
       isConfirmationPending(commandReviewRef.current) ||
       conflictRef.current?.status === "applying"
     )
       return
     const previous = past.at(-1)
     if (!previous) return
+    if ("slot" in previous) {
+      void moveAcrossFloors(previous.id, previous.slot, "undo")
+      return
+    }
     const inverse = replayEdit(previous)
     if (!inverse) return
     setFuture((history) => [inverse, ...history])
@@ -958,12 +1032,17 @@ export function useStudioController() {
 
   function redo() {
     if (
+      floorLock.current ||
       isConfirmationPending(commandReviewRef.current) ||
       conflictRef.current?.status === "applying"
     )
       return
     const next = future[0]
     if (!next) return
+    if ("slot" in next) {
+      void moveAcrossFloors(next.id, next.slot, "redo")
+      return
+    }
     const inverse = replayEdit(next)
     if (!inverse) return
     setPast((history) => [...history, inverse])
@@ -1006,7 +1085,8 @@ export function useStudioController() {
   }
 
   async function handleSave() {
-    if (isConfirmationPending(commandReviewRef.current)) return
+    if (floorLock.current || isConfirmationPending(commandReviewRef.current))
+      return
     if (conflictRef.current) {
       setConflict({ ...conflictRef.current, open: true })
       return
@@ -1036,8 +1116,88 @@ export function useStudioController() {
     }
   }
 
+  async function changeFloor(
+    change: (project: Project) => Project,
+    persist: boolean,
+    onSaved?: () => void
+  ) {
+    if (
+      floorLock.current ||
+      busy ||
+      commandOperationRef.current ||
+      conflictRef.current ||
+      saveFailureRef.current ||
+      isConfirmationPending(commandReviewRef.current) ||
+      transientBaseRef.current ||
+      pendingRoomRef.current
+    ) {
+      setNotice(
+        "편집 중인 내용을 저장하거나 취소한 뒤 층을 바꿔 주세요.",
+        "critical"
+      )
+      return false
+    }
+    const queue = currentQueue()
+    floorLock.current = true
+    setFloorChanging(true)
+    try {
+      await queue.whenIdle()
+      if (
+        !isCurrent(queue) ||
+        saveFailureRef.current ||
+        conflictRef.current ||
+        !sameFurniture(projectRef.current.furniture, queue.saved.furniture)
+      ) {
+        setNotice("현재 층의 변경을 저장한 뒤 다시 시도해 주세요.", "critical")
+        return false
+      }
+      const next = change(projectRef.current)
+      if (next === projectRef.current) return true
+      let selected: Project
+      if (persist) {
+        selected = await queue.run("floors", async (base) => {
+          const saved = await saveFloors({ ...next, revision: base.revision })
+          return { project: saved, result: saved }
+        })
+      } else {
+        selected = next
+        queue.selectFloor(switchFloor(queue.saved, activeFloorId(next)))
+      }
+      if (!isCurrent(queue)) return false
+      const changed =
+        activeFloorId(selected) !== activeFloorId(projectRef.current)
+      setDraft(selected)
+      if (onSaved) onSaved()
+      else {
+        setSelectedId(null)
+        setPast([])
+        setFuture([])
+      }
+      setCommandReview(null)
+      if (changed) setEditorEpoch((epoch) => epoch + 1)
+      syncSaveState()
+      return true
+    } catch (error) {
+      if (isCurrent(queue)) {
+        if (saveFailureKind(error) === "conflict") reportConflict(error)
+        else
+          setNotice(
+            error instanceof Error
+              ? error.message
+              : "층을 저장하지 못했어요. 다시 시도해 주세요.",
+            "critical"
+          )
+      }
+      return false
+    } finally {
+      floorLock.current = false
+      setFloorChanging(false)
+    }
+  }
+
   function restoreSaved(noticeId?: number) {
-    if (isConfirmationPending(commandReviewRef.current)) return
+    if (floorLock.current || isConfirmationPending(commandReviewRef.current))
+      return
     if (noticeId !== undefined && !isActiveSaveFailure(noticeId, "rejected"))
       return
     const queue = currentQueue()
@@ -1081,7 +1241,13 @@ export function useStudioController() {
     furnitureId?: string
   ) {
     if (conflictRef.current || recoveryOperationRef.current) return
-    if (!text.trim() || busy || commandOperationRef.current) return
+    if (
+      !text.trim() ||
+      busy ||
+      floorLock.current ||
+      commandOperationRef.current
+    )
+      return
     const inputError = chatInputError(text)
     if (inputError) {
       setNotice(inputError, "critical")
@@ -1385,9 +1551,17 @@ export function useStudioController() {
   }
 
   async function handleUpload(file?: File) {
-    if (isConfirmationPending(commandReviewRef.current)) return
+    if (floorLock.current || isConfirmationPending(commandReviewRef.current))
+      return
     if (conflictRef.current || recoveryOperationRef.current) return
     if (!file) return
+    if (isServerMode && isUpperFloorActive(projectRef.current)) {
+      setNotice(
+        "도면 파일은 첫 층에 연결돼요. 이 층의 방은 2D 도면에서 편집할 수 있어요.",
+        "critical"
+      )
+      return
+    }
     setNotice("")
     const validationError = validateFloorPlan(file)
     if (validationError) {
@@ -1623,7 +1797,8 @@ export function useStudioController() {
   }
 
   async function handleCreate(name: string) {
-    if (isConfirmationPending(commandReviewRef.current)) return false
+    if (floorLock.current || isConfirmationPending(commandReviewRef.current))
+      return false
     const trimmedName = name.trim()
     if (!trimmedName) return false
     const inputError = projectNameError(trimmedName)
@@ -1743,7 +1918,8 @@ export function useStudioController() {
   }
 
   async function applyRoom(room: RoomModel, finishEdit = false) {
-    if (isConfirmationPending(commandReviewRef.current)) return false
+    if (floorLock.current || isConfirmationPending(commandReviewRef.current))
+      return false
     if (conflictRef.current || recoveryOperationRef.current) {
       if (conflictRef.current?.status !== "applying")
         pendingRoomRef.current = room
@@ -1810,7 +1986,9 @@ export function useStudioController() {
 
   function exportProject() {
     const url = URL.createObjectURL(
-      new Blob([JSON.stringify(project, null, 2)], { type: "application/json" })
+      new Blob([JSON.stringify(canonicalProject(project), null, 2)], {
+        type: "application/json",
+      })
     )
     const anchor = document.createElement("a")
     anchor.href = url
@@ -1822,7 +2000,8 @@ export function useStudioController() {
 
   const rememberRoomDraft = useCallback(
     function rememberRoomDraft(room: RoomModel | null) {
-      if (isConfirmationPending(commandReviewRef.current)) return
+      if (floorLock.current || isConfirmationPending(commandReviewRef.current))
+        return
       if (conflictRef.current?.status === "applying") return
       pendingRoomRef.current = room
       currentQueue()
@@ -1840,7 +2019,12 @@ export function useStudioController() {
     setConflict({ ...current, latest: undefined, status: "loading", error: "" })
     try {
       // Preview only. Do not cache or adopt this revision until the user chooses a recovery action.
-      const latest = await getProject(queue.projectId)
+      const remote = await getProject(queue.projectId)
+      const selected = activeFloorId(queue.saved)
+      const floorMissing = !floorList(remote).some(
+        (floor) => floor.id === selected
+      )
+      const latest = projectOnFloor(remote, selected)
       if (!isCurrent(queue) || recoveryOperationRef.current !== operation)
         return
       if (
@@ -1848,7 +2032,15 @@ export function useStudioController() {
         (latest.revision ?? -1) < (queue.saved.revision ?? 0)
       )
         throw new Error("최신 프로젝트를 확인할 수 없어요. 다시 확인해 주세요.")
-      setConflict({ ...current, latest, status: "idle", error: "" })
+      setConflict({
+        ...current,
+        latest,
+        floorMissing,
+        status: "idle",
+        error: floorMissing
+          ? "서버에서 이 층을 삭제했어요. 다른 층에 초안을 적용할 수 없어요."
+          : "",
+      })
     } catch (error) {
       if (isCurrent(queue) && recoveryOperationRef.current === operation)
         setConflict({
@@ -1883,7 +2075,13 @@ export function useStudioController() {
   async function reapplyConflictDraft() {
     const current = conflictRef.current
     const queue = currentQueue()
-    if (!current?.latest || recoveryOperationRef.current || queue.busy) return
+    if (
+      !current?.latest ||
+      current.floorMissing ||
+      recoveryOperationRef.current ||
+      queue.busy
+    )
+      return
     const operation = Symbol("reapply-conflict")
     const furniture = mergeFurniture(
       current.base.furniture,
@@ -1949,6 +2147,22 @@ export function useStudioController() {
 
   return {
     project,
+    activeFloorId: activeFloorId(project),
+    floors: floorList(project),
+    floorChanging,
+    selectFloor: (id: string) => changeFloor((p) => switchFloor(p, id), false),
+    addFloor: (options: { copyOutline: boolean }) =>
+      changeFloor((p) => {
+        const next = addFloor(p, options)
+        return switchFloor(next.project, next.floorId)
+      }, true),
+    renameFloor: (id: string, name: string) =>
+      changeFloor((p) => renameFloor(p, id, name), true),
+    moveFloor: (id: string, direction: -1 | 1) =>
+      changeFloor((p) => moveFloor(p, id, direction), true),
+    setFloorHeight: (id: string, height: number) =>
+      changeFloor((p) => setFloorHeight(p, id, height), true),
+    deleteFloor: (id: string) => changeFloor((p) => deleteFloor(p, id), true),
     editorEpoch,
     roomBounds,
     applyRoom,
@@ -2029,6 +2243,7 @@ export function useStudioController() {
       void handleChat(text, focus),
     updateSelected,
     moveSelectedToRoom,
+    moveSelectedToFloor,
     deleteSelected,
     toggleSelectedLock,
     dismissNotice,

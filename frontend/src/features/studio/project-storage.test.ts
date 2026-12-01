@@ -50,6 +50,25 @@ function repeated<T extends object>(value: T, count: number) {
 }
 
 describe("local project read boundary", () => {
+  it("opens the upper floor and its furniture from an existing multi-floor home", () => {
+    const saved = project()
+    const floors = [
+      { id: "ground", name: "1층", elevation: 0, height: 2.4 },
+      {
+        id: "upper",
+        name: "2층",
+        elevation: 2.4,
+        height: 2.4,
+        room: saved.room,
+        furniture: [{ ...saved.furniture[0], id: "up", locked: true }],
+      },
+    ]
+    values.set(key, JSON.stringify({ ...saved, floors }))
+    expect(readSavedProjectWithRecovery().project).toMatchObject({
+      id: saved.id,
+      floors,
+    })
+  })
   it("furnishes the first-visit demo by room without adding demo pieces to a user's project", async () => {
     const demo = readSavedProjectWithRecovery().project
     const rooms = demo.room!.rooms

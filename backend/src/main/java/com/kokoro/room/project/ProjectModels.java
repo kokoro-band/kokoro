@@ -155,6 +155,16 @@ public final class ProjectModels {
         public static final String CATALOG_ID = "custom-box";
     }
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record ProjectFloor(
+            String id,
+            String name,
+            Double elevation,
+            Double height,
+            @Valid RoomModel room,
+            List<@NotNull @Valid FurnitureItem> furniture
+    ) {}
+
     public record RenovationProject(
             String id,
             @JsonIgnore String ownerId,
@@ -174,7 +184,14 @@ public final class ProjectModels {
         }
     }
 
-    public record SaveRoomRequest(@NotNull @Valid RoomModel room, @PositiveOrZero Long expectedRevision) {}
+    public record SaveFloorsRequest(
+            @Valid RoomModel room,
+            @NotNull List<@NotNull @Valid FurnitureItem> furniture,
+            @NotNull List<@NotNull @Valid ProjectFloor> floors,
+            @PositiveOrZero Long expectedRevision
+    ) {}
+
+    public record SaveRoomRequest(@NotNull @Valid RoomModel room, @PositiveOrZero Long expectedRevision, String floorId) {}
 
     public record CreateProjectRequest(
             @NotBlank String name,
@@ -186,16 +203,16 @@ public final class ProjectModels {
 
     public record DuplicateProjectRequest(String name) {}
 
-    public record SaveLayoutRequest(@NotNull List<@Valid FurnitureItem> furniture, @PositiveOrZero Long expectedRevision) {}
+    public record SaveLayoutRequest(@NotNull List<@Valid FurnitureItem> furniture, @PositiveOrZero Long expectedRevision, String floorId) {}
 
-    public record ChatCommandRequest(@NotBlank String message, String furnitureId, @PositiveOrZero Long expectedRevision) {}
+    public record ChatCommandRequest(@NotBlank String message, String furnitureId, @PositiveOrZero Long expectedRevision, String floorId) {}
 
     public record ConfirmCommandRequest(@NotBlank String proposalId) {}
 
     /** {@code selections} maps a 0-based intent index to the furnitureId the user picked among candidates. */
     public record LayoutIntentRequest(@NotNull tools.jackson.databind.JsonNode intent,
                                       java.util.Map<String, String> selections,
-                                      @PositiveOrZero Long expectedRevision) {}
+                                      @PositiveOrZero Long expectedRevision, String floorId) {}
 
     public enum LayoutActionType { ADD, MOVE, ROTATE, REMOVE, CLEAR }
 
@@ -220,7 +237,8 @@ public final class ProjectModels {
             List<LayoutCommand> commands,
             Instant createdAt,
             Instant expiresAt,
-            Instant consumedAt
+            Instant consumedAt,
+            String floorId
     ) {}
 
     public record ChatCommandResponse(

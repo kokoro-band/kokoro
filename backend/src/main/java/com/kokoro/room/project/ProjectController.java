@@ -11,6 +11,7 @@ import com.kokoro.room.project.ProjectModels.RenovationProject;
 import com.kokoro.room.project.ProjectModels.FloorPlanJob;
 import com.kokoro.room.project.ProjectModels.SaveLayoutRequest;
 import com.kokoro.room.project.ProjectModels.SaveRoomRequest;
+import com.kokoro.room.project.ProjectModels.SaveFloorsRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -90,7 +91,16 @@ public class ProjectController {
             @PathVariable String projectId,
             @Valid @RequestBody SaveRoomRequest request
     ) {
-        return projectService.saveRoom(projectId, request.room(), request.expectedRevision());
+        return projectService.saveRoom(projectId, request.room(), request.expectedRevision(), request.floorId());
+    }
+
+    @PutMapping("/{projectId}/floors")
+    public RenovationProject saveFloors(
+            @PathVariable String projectId,
+            @Valid @RequestBody SaveFloorsRequest request
+    ) {
+        return projectService.saveFloors(projectId, request.room(), request.furniture(), request.floors(),
+                request.expectedRevision());
     }
 
     @PutMapping("/{projectId}/layout")
@@ -98,7 +108,7 @@ public class ProjectController {
             @PathVariable String projectId,
             @Valid @RequestBody SaveLayoutRequest request
     ) {
-        return projectService.saveLayout(projectId, request.furniture(), request.expectedRevision());
+        return projectService.saveLayout(projectId, request.furniture(), request.expectedRevision(), request.floorId());
     }
 
     @PostMapping("/{projectId}/layout/commands")
@@ -106,7 +116,7 @@ public class ProjectController {
             @PathVariable String projectId,
             @Valid @RequestBody ChatCommandRequest request
     ) {
-        return projectService.applyCommand(projectId, request.message(), request.furnitureId(), request.expectedRevision());
+        return projectService.applyCommand(projectId, request.message(), request.furnitureId(), request.expectedRevision(), request.floorId());
     }
 
     @PostMapping("/{projectId}/layout/intents")
@@ -114,7 +124,7 @@ public class ProjectController {
             @PathVariable String projectId,
             @Valid @RequestBody LayoutIntentRequest request
     ) {
-        return projectService.proposeIntents(projectId, request.intent(), request.selections(), request.expectedRevision());
+        return projectService.proposeIntents(projectId, request.intent(), request.selections(), request.expectedRevision(), request.floorId());
     }
 
     @PostMapping("/{projectId}/layout/commands/confirm")

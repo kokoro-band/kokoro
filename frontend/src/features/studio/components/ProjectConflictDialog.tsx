@@ -82,7 +82,7 @@ export function ProjectConflictDialog({
                   <ActionButton
                     variant="brandSolid"
                     size="medium"
-                    disabled={busy}
+                    disabled={busy || conflict.floorMissing}
                     onClick={onReapply}
                   >
                     내 변경을 최신 내용에 적용

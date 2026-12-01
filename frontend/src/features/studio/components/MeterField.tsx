@@ -16,6 +16,7 @@ export function MeterField({
   min = 0,
   max,
   suffix = "m",
+  disabled = false,
   step = 0.1,
   precision = 1,
   onCommit,
@@ -24,6 +25,7 @@ export function MeterField({
   value: number
   min?: number
   max: number
+  disabled?: boolean
   suffix?: string
   step?: number
   precision?: number
@@ -50,6 +52,7 @@ export function MeterField({
       onValueChange={({ value: next }) => setDraft(next)}
     >
       <TextFieldInput
+        disabled={disabled}
         inputMode="decimal"
         onBlur={commit}
         onKeyDown={(event) => {

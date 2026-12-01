@@ -1,4 +1,5 @@
 import { sampleProject } from "./data"
+import { canonicalProject, projectOnFloor } from "./floors"
 import {
   assertFurnitureWrite,
   maxStoredProjectLength,
@@ -67,8 +68,11 @@ function freshPreview(): Project {
 }
 
 function checked(project: Project): Project {
-  assertFurnitureWrite(project.furniture)
-  return withProjectMetadata(parseStoredProject(project), project)
+  const stored = canonicalProject(project)
+  assertFurnitureWrite(stored.furniture)
+  for (const floor of stored.floors ?? [])
+    if (floor.furniture) assertFurnitureWrite(floor.furniture)
+  return withProjectMetadata(parseStoredProject(stored), stored)
 }
 
 function store(key: string, data: string) {
@@ -177,7 +181,7 @@ export function saveLocalProject(project: Project) {
       current && current.id !== project.id ? key : activeKey,
       JSON.stringify(valid)
     )
-    return valid
+    return projectOnFloor(valid, project.activeFloorId)
   })
 }
 
@@ -189,7 +193,7 @@ function activate(project: Project, previous: Project) {
   if (current.id !== valid.id)
     store(archive(current.id), raw ?? JSON.stringify(checked(current)))
   store(activeKey, JSON.stringify(valid))
-  return valid
+  return projectOnFloor(valid, project.activeFloorId)
 }
 
 export function activateLocalProject(

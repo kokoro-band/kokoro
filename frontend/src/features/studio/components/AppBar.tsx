@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import {
   IconArrowClockwiseCircularLine,
   IconArrowCounterclockwiseCircularLine,
@@ -36,6 +37,7 @@ const studioViews: { id: StudioView; label: string }[] = [
 
 export function AppBar({
   projectName,
+  floorControl,
   view,
   structureDirty,
   showViews,
@@ -57,6 +59,7 @@ export function AppBar({
   onOpenShortcuts,
   onLogout,
 }: {
+  floorControl?: ReactNode
   projectName: string
   view: StudioView
   structureDirty: boolean
@@ -168,6 +171,7 @@ export function AppBar({
                 )}
               </MenuContent>
             </MenuRoot>
+            {floorControl}
           </>
         )}
       </div>

@@ -11,6 +11,12 @@ Shared fixture: `fixtures/room-v2.json`.
 - **Furniture coordinates:** Stored as center `x`, `z` (meters) and `rotation` (degrees clockwise from top-down, `0` faces `+z`). Catalog items use the width and depth registered under their `catalogId`. Furniture measured from a photo uses the reserved ID `custom-box`. Its saved `size` supplies width, depth and height in meters. Each must be finite and between 0.05 and 5 inclusive. Catalog items omit `size`. The 2D footprint, 3D and VR box, wall clearance and collision checks use the same dimensions.
 - Invalid rooms return `400` with `code: INVALID_ROOM` and `violations`, leaving stored state unchanged.
 
+## Floors in one project
+
+The project's top-level `room` and `furniture` hold its first floor. A project saved before floor editing has no `floors` array and opens as one floor. In a multi-floor project the first array entry contains the first floor's stable ID, name, elevation and height. Each later entry also holds that floor's room and furniture. Coordinates are local to each floor and elevations are in meters.
+
+Send the complete ordered floor list to `PUT /api/projects/{id}/floors` when adding, renaming or reordering floors. Layout, room and command requests accept an optional `floorId`. Omitting it targets the first floor. A command proposal keeps its target through confirmation. All floors of a home share one project revision. API responses and exported files always keep the first floor at the top level, regardless of the floor selected on screen.
+
 ## Furniture catalog and GLB scaling
 
 - The frontend bundles [the shared catalog](furniture-catalog.json). At startup the backend reads its packaged copy and syncs it into `furniture_catalog` and `furniture_source_assets` for `GET /api/furniture-catalog`. Example items use illustrative prices and dimensions, including the compact toilet and sink in the fixtures category. The two KALLAX shelving colours, POÄNG armchair and LACK, HOL and GLADOM tables carry the manufacturer article number, assembled measurements, dated price and verified retailer links in `commerce`. The collection reports `mixed`. Use each item's provenance to interpret its price and dimensions.

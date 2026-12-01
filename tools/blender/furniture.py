@@ -8,6 +8,7 @@ Pass catalog IDs after the output path to rebuild individual pieces.
 import argparse
 import json
 import random
+import runpy
 import sys
 from functools import partial
 from itertools import pairwise, product
@@ -16,6 +17,8 @@ from pathlib import Path
 
 import bpy
 from mathutils import Matrix, Vector
+
+surfaces = runpy.run_path(str(Path(__file__).with_name("furniture_surfaces.py")))
 
 
 def rgba(color):
@@ -55,7 +58,7 @@ def bevel(obj, width, segments):
     return obj
 
 
-def box(name, xyz, size, material, radius=0.008, segments=2):
+def box(name, xyz, size, material, radius=0.008, segments=2, *, smooth=False):
     points = [
         (x * size[0] / 2, y * size[1] / 2, z * size[2] / 2)
         for x, y, z in [
@@ -83,6 +86,9 @@ def box(name, xyz, size, material, radius=0.008, segments=2):
         material,
     )
     obj.location = xyz
+    if smooth:
+        for face in obj.data.polygons:
+            face.use_smooth = True
     return bevel(obj, radius, segments) if radius else obj
 
 
@@ -248,6 +254,7 @@ def sofa(item, modular):
         base,
         0.061,
         3,
+        smooth=not modular,
     )
     arm = 0.19 if modular else 0.245
     arm_height = 0.39 if modular else 0.46
@@ -259,6 +266,7 @@ def sofa(item, modular):
             fabric,
             0.079,
             3,
+            smooth=not modular,
         )
     box(
         "Back frame",
@@ -267,6 +275,7 @@ def sofa(item, modular):
         base,
         0.045,
         3,
+        smooth=not modular,
     )
     count = 2 if modular else 3
     cushion = (w - 2 * arm - 0.025) / count
@@ -279,6 +288,7 @@ def sofa(item, modular):
             fabric,
             0.068,
             3,
+            smooth=not modular,
         )
         back = box(
             "Back cushion",
@@ -287,6 +297,7 @@ def sofa(item, modular):
             fabric,
             0.085,
             3,
+            smooth=not modular,
         )
         back.rotation_euler.x = -0.13 if modular else -0.17
     if modular:
@@ -423,7 +434,12 @@ def upright_panel(label, outline, depth, surface):
 
 def furniture_from_parts(item, filename=None):
     if filename is None:
-        filename = "fixture-parts.json" if item["category"] == "설비" else "retail-table-parts.json"
+        if item.get("floorCovering"):
+            filename = "rug-parts.json"
+        elif item["category"] == "설비":
+            filename = "fixture-parts.json"
+        else:
+            filename = "retail-table-parts.json"
     recipes = Path(__file__).resolve().parents[2] / "frontend/src/features/studio" / filename
     parts = json.loads(recipes.read_text())[item["id"]]
     for part in parts:
@@ -718,6 +734,7 @@ def finish_model(item, height):
         obj for obj in bpy.context.selected_objects if obj.type == "MESH"
     )
     bpy.ops.object.convert(target="MESH")
+    textured = not item["id"].startswith("ikea-") and surfaces["unwrap"](bpy.context.selected_objects)
     bpy.ops.object.join()
     obj = bpy.context.object
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
@@ -741,8 +758,12 @@ def finish_model(item, height):
         export_yup=True,
         export_cameras=False,
         export_lights=False,
-        export_texcoords=False,
+        export_texcoords=textured,
     )
+    if textured:
+        if not surface_images:
+            surfaces["write_maps"](output / "surfaces")
+        surfaces["publish"](output / f"{item['id']}.glb", obj, surface_images)
     return obj
 
 
@@ -1057,6 +1078,7 @@ def trestle(item):
             base,
             0.018,
         )
+        box("Trestle end tie", (side * w * 0.33, 0, 0.29), (0.085, d * 0.59, 0.082), base, 0.009)
     box("Cross rail", (0, 0, 0.29), (w * 0.68, 0.07, 0.092), base, 0.01)
 
 
@@ -1118,6 +1140,8 @@ def bench(item):
     box("Bench rail", (0, 0, 0.348), (w - 0.045, d - 0.025, 0.075), wood, 0.021)
     box("Long seat pad", (0, 0, 0.407), (w, d, 0.104), cloth, 0.046, 4)
     legs(wood, w * 0.39, d * 0.30, 0.342, 0.041, 1.06)
+    for side in (-1, 1):
+        box("Bench end tie", (side * w * 0.40, 0, 0.144), (0.057, d * 0.66, 0.054), wood, 0.007)
     box("Lower stretcher", (0, 0, 0.144), (w * 0.79, 0.055, 0.063), wood, 0.01)
 
 
@@ -1169,11 +1193,26 @@ def lounge(item):
             walnut,
             0.029,
             4,
+            smooth=True,
         )
     box("Seat rail", (0, 0, 0.314), (0.72, 0.72, 0.107), walnut, 0.039, 3)
-    box("Lounge cushion", (0, -0.077, 0.417), (0.656, 0.672, 0.169), fabric, 0.075, 4)
+    box(
+        "Lounge cushion",
+        (0, -0.077, 0.417),
+        (0.656, 0.672, 0.169),
+        fabric,
+        0.075,
+        4,
+        smooth=True,
+    )
     back = box(
-        "Deep padded back", (0, 0.253, 0.613), (0.688, 0.199, 0.444), fabric, 0.085, 4
+        "Deep padded back",
+        (0, 0.253, 0.613),
+        (0.688, 0.199, 0.444),
+        fabric,
+        0.085,
+        4,
+        smooth=True,
     )
     back.rotation_euler.x = -0.20
 
@@ -1447,6 +1486,8 @@ builders = {
     "ikea-90534003": (furniture_from_parts, 0.53),
     "bath-compact-toilet": (furniture_from_parts, 0.78),
     "kitchen-sink-unit": (furniture_from_parts, 1.14),
+    "rug-stripe": (furniture_from_parts, 0.0118),
+    "rug-round": (furniture_from_parts, 0.014),
     "kitchen-fridge": (furniture_from_parts, 1.72),
     "bath-slim-vanity": (furniture_from_parts, 0.98),
     "bath-glass-shower": (furniture_from_parts, 2.02),
@@ -1467,7 +1508,8 @@ builders = {
 
 
 def generate(catalog, output_dir, ids):
-    global output, scene
+    global output, scene, surface_images
+    surface_images = {}
     output = Path(output_dir).resolve()
     (output / "thumbnails").mkdir(parents=True, exist_ok=True)
     items = {item["id"]: item for item in catalog}
@@ -1476,7 +1518,7 @@ def generate(catalog, output_dir, ids):
         raise ValueError("Unknown catalog item or missing builder")
     # An MCP call may share a Blender session with an open user project.
     # Keep existing datablocks, including unused ones the user has kept for later.
-    resources = (bpy.data.meshes, bpy.data.cameras, bpy.data.lights, bpy.data.materials)
+    resources = (bpy.data.meshes, bpy.data.cameras, bpy.data.lights, bpy.data.materials, bpy.data.images)
     existing = {block.as_pointer() for library in resources for block in library}
     previous = bpy.context.window.scene
     scene = bpy.data.scenes.new("Kokoro product photography")

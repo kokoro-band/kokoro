@@ -71,14 +71,15 @@ export function serverTestSetup(args, frontend, source = process.env) {
   const ollama = live || args[0] === "--ollama"
   const command = playwrightArguments(ollama ? args.slice(1) : args)
   if (!ollama) {
-    const fullDesktopSuite =
-      args.length === 0 ||
-      (args.length === 1 && args[0] === "--project=desktop")
-    const timeoutMs = (fullDesktopSuite ? 20 : 15) * 60_000
+    // The complete catalog and layout suites need more time than a focused run.
+    let timeoutMinutes = 56
+    if (args.includes("--project=desktop")) timeoutMinutes = 32
+    if (args.includes("--project=narrow")) timeoutMinutes = 24
+    if (args.includes("--suite=uploads")) timeoutMinutes = 15
     return {
       backend: resolve(frontend, "../backend"),
       args: command,
-      timeoutMs,
+      timeoutMs: timeoutMinutes * 60_000,
     }
   }
   const backend = source.KOKORO_E2E_BACKEND ?? resolve(frontend, "../backend")

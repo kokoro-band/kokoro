@@ -68,6 +68,16 @@ it("blocks a rotated piece with the visitor's clearance and follows furniture ch
     () => items,
     walkerRadius
   )
+  const rug: Furniture = {
+    ...sofa,
+    id: "rug",
+    catalogId: "rug-stripe",
+    category: "장식",
+    size: undefined,
+  }
+  items = [rug]
+  expect(allowed(0, 0)).toBe(true)
+  items = [rug, sofa]
   expect(allowed(0, 0.9)).toBe(false)
   expect(allowed(0, 0.9, sofa.id)).toBe(true)
   expect(allowed(0, 0.9, "other")).toBe(false)

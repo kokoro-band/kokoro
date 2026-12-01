@@ -3,6 +3,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
 
 import bedroom from "./bedroom-parts.json"
 import entryway from "./entryway-parts.json"
+import rugs from "./rug-parts.json"
 import fixtures from "./fixture-parts.json"
 import partsById from "./retail-table-parts.json"
 
@@ -30,7 +31,13 @@ interface FurniturePart {
 }
 
 const recipes = new Map<string, FurniturePart[]>(
-  Object.entries({ ...partsById, ...fixtures, ...bedroom, ...entryway })
+  Object.entries({
+    ...partsById,
+    ...fixtures,
+    ...rugs,
+    ...bedroom,
+    ...entryway,
+  })
 )
 
 export function hasAuthoredPlanParts(id: string) {

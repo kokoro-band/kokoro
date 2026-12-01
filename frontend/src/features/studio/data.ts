@@ -5,6 +5,7 @@ import { parseFurnitureCatalog } from "./furniture-catalog"
 import catalogSource from "../../../../docs/contracts/furniture-catalog.json?raw"
 
 export const catalog = parseFurnitureCatalog(JSON.parse(catalogSource))
+const catalogById = new Map(catalog.map((entry) => [entry.id, entry]))
 
 function sampleFurniture(
   id: string,
@@ -13,7 +14,7 @@ function sampleFurniture(
   z: number,
   rotation = 0
 ): Furniture {
-  const entry = catalog.find((item) => item.id === catalogId)
+  const entry = catalogById.get(catalogId)
   if (!entry)
     throw new Error(`샘플 가구를 카탈로그에서 찾을 수 없습니다: ${catalogId}`)
   return {
@@ -59,12 +60,16 @@ export const initialMessages = [
   },
 ]
 
+export function floorCoveringOf(item: Pick<Furniture, "catalogId">) {
+  return catalogById.get(item.catalogId)?.floorCovering
+}
+
 /** 가구가 바닥에서 차지하는 크기입니다. 직접 추가한 가구는 자기 크기를, 나머지는 카탈로그 크기를 씁니다. */
 export function furnitureSize(
   item: Pick<Furniture, "catalogId" | "size">
 ): { width: number; depth: number; height?: number } | undefined {
   if (item.size) return item.size
   if (item.catalogId === customFurnitureId) return undefined
-  const entry = catalog.find((candidate) => candidate.id === item.catalogId)
+  const entry = catalogById.get(item.catalogId)
   return entry && { width: entry.width, depth: entry.depth }
 }

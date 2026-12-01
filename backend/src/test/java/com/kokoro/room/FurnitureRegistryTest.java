@@ -43,7 +43,7 @@ class FurnitureRegistryTest {
     void exposesTheExpandedCollectionAndTheirSourceInventory() throws Exception {
         String body = mvc.perform(get("/api/furniture-catalog"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items", hasSize(48)))
+                .andExpect(jsonPath("$.items", hasSize(50)))
                 .andExpect(jsonPath("$.sourceAssetCount").value(140))
                 .andExpect(jsonPath("$.priceKind").value("mixed"))
                 .andExpect(jsonPath("$.dimensionKind").value("mixed"))

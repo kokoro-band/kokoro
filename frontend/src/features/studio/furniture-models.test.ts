@@ -4,10 +4,20 @@ import * as THREE from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 
-import { catalog } from "./data"
+import { catalog, sampleProject } from "./data"
+import { placeFurnitureModel } from "./scene-models"
 import { makeFallbackModel } from "./furniture-fallback"
 import { upgradeFurnitureModel } from "./furniture-models"
 import type { CatalogItem } from "./types"
+
+// Geometry checks run in Node without a browser image decoder. Material files
+// are checked separately and the normal renderer loads them in browser QA.
+function geometryLoader() {
+  return new GLTFLoader().register(() => ({
+    name: "Geometry test textures",
+    loadTexture: () => Promise.resolve(new THREE.Texture()),
+  }))
+}
 
 function fallback(item: CatalogItem) {
   return makeFallbackModel(
@@ -55,6 +65,8 @@ const modelHeights: Record<string, number> = {
   "bath-compact-toilet": 0.78,
   "kitchen-sink-unit": 1.14,
   "kitchen-fridge": 1.72,
+  "rug-stripe": 0.0118,
+  "rug-round": 0.014,
   "bath-slim-vanity": 0.98,
   "bath-glass-shower": 2.02,
   "kitchen-induction-base": 0.9,
@@ -78,6 +90,44 @@ it("publishes the complete furniture collection", () => {
   )
 })
 
+it.each(["sofa-01", "chair-01"])(
+  "faces the coffee table from the seat of %s in the starter home",
+  async (id) => {
+    const seat = sampleProject.furniture.find((item) => item.id === id)!
+    const table = sampleProject.furniture.find(
+      (item) => item.id === "table-01"
+    )!
+    const bytes = readFileSync(
+      new URL(`../../../public/models/${seat.catalogId}.glb`, import.meta.url)
+    )
+    const { scene } = await geometryLoader().parseAsync(
+      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+      ""
+    )
+    const bounds = new THREE.Box3().setFromObject(scene)
+    const center = bounds.getCenter(new THREE.Vector3())
+    scene.position.set(-center.x, -bounds.min.y, -center.z)
+    const placed = new THREE.Group()
+    placed.add(scene)
+    placeFurnitureModel(placed, seat, sampleProject.dimensions)
+    placed.updateMatrixWorld(true)
+
+    // A ray above the seat should pass its centre before meeting the backrest.
+    const toTable = new THREE.Vector3(table.x - seat.x, 0, table.z - seat.z)
+    const origin = placed.position.clone().add(toTable)
+    origin.y = 0.65
+    const towardSeat = toTable.normalize().negate()
+    const [backrest] = new THREE.Raycaster(origin, towardSeat).intersectObject(
+      placed,
+      true
+    )
+    expect(backrest).toBeDefined()
+    expect(backrest.point.sub(placed.position).dot(towardSeat)).toBeGreaterThan(
+      0
+    )
+  }
+)
+
 it.each([
   ["sofa-cloud", "Clay cotton throw"],
   ["sofa-moss", "Oat boucle pillow"],
@@ -85,7 +135,7 @@ it.each([
   const bytes = readFileSync(
     new URL(`../../../public/models/${id}.glb`, import.meta.url)
   )
-  const { scene } = await new GLTFLoader().parseAsync(
+  const { scene } = await geometryLoader().parseAsync(
     Uint8Array.from(bytes).buffer,
     ""
   )
@@ -102,11 +152,79 @@ it.each([
   expect(textile.max.y).toBeGreaterThan(0.4)
 })
 
+it.each([
+  ["sofa-cloud", true],
+  ["sofa-moss", true],
+  ["sofa-reading", true],
+  ["chair-shell", true],
+  ["chair-sand", true],
+  ["ikea-19240788", true],
+  ["chair-bench", false],
+  ["chair-stool", false],
+] as const)(
+  "keeps the loading and finished seat facing the same side for %s",
+  async (id, hasBack) => {
+    const product = catalog.find((item) => item.id === id)!
+    const data = readFileSync(
+      new URL(`../../../public/models/${id}.glb`, import.meta.url)
+    )
+    const { scene } = await geometryLoader().parseAsync(
+      data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength),
+      ""
+    )
+    const displayed = [scene, fallback(product)]
+    for (const model of displayed) {
+      model.updateMatrixWorld(true)
+      // The front of a catalog seat faces +Z. A ray just above its cushion should
+      // first meet the backrest beyond the centre, or pass through a backless seat.
+      const ray = new THREE.Raycaster(
+        new THREE.Vector3(0, 0.65, 2),
+        new THREE.Vector3(0, 0, -1)
+      )
+      const [hit] = ray.intersectObject(model, true)
+      if (hasBack) {
+        expect(hit).toBeDefined()
+        expect(hit.point.z).toBeLessThan(0)
+      } else {
+        expect(hit).toBeUndefined()
+        const size = new THREE.Box3()
+          .setFromObject(model)
+          .getSize(new THREE.Vector3())
+        expect(size.x).toBeCloseTo(product.width, 2)
+        expect(size.z).toBeCloseTo(product.depth, 2)
+        expect(size.y).toBeCloseTo(modelHeights[id], 2)
+      }
+    }
+  }
+)
+
+it("keeps photo furniture as one box at its measured size", () => {
+  const size = { width: 0.67, depth: 0.58, height: 0.9 }
+  const custom = makeFallbackModel({
+    id: "my-chair",
+    catalogId: "custom-box",
+    name: "내 의자",
+    category: "의자",
+    x: 0,
+    z: 0,
+    rotation: 0,
+    color: "#aa8866",
+    size,
+  })
+  expect(custom.children).toHaveLength(1)
+  const dimensions = new THREE.Box3()
+    .setFromObject(custom)
+    .getSize(new THREE.Vector3())
+  expect(dimensions.x).toBeCloseTo(size.width)
+  expect(dimensions.y).toBeCloseTo(size.height)
+  expect(dimensions.z).toBeCloseTo(size.depth)
+})
+
 it("shows the olive canopy from above instead of mostly exposed pot and branches", async () => {
   const bytes = readFileSync(
     new URL("../../../public/models/plant-olive.glb", import.meta.url)
   )
-  const { scene } = await new GLTFLoader().parseAsync(
+  const { scene } = await geometryLoader().parseAsync(
     Uint8Array.from(bytes).buffer,
     ""
   )
@@ -139,7 +257,7 @@ it.each([
   "keeps all four bays open and the selected finish on %s",
   async (id, color) => {
     const file = new URL(`../../../public/models/${id}.glb`, import.meta.url)
-    const { scene } = await new GLTFLoader().parseAsync(
+    const { scene } = await geometryLoader().parseAsync(
       Uint8Array.from(readFileSync(file)).buffer,
       ""
     )
@@ -177,7 +295,7 @@ it.each(["published", "fallback"])(
       variant === "fallback"
         ? fallback(item!)
         : (
-            await new GLTFLoader().parseAsync(
+            await geometryLoader().parseAsync(
               Uint8Array.from(
                 readFileSync(
                   new URL(
@@ -248,7 +366,7 @@ it.each(["published", "fallback"])(
         variant === "fallback"
           ? fallback(item!)
           : (
-              await new GLTFLoader().parseAsync(
+              await geometryLoader().parseAsync(
                 Uint8Array.from(
                   readFileSync(
                     new URL(`../../../public/models/${id}.glb`, import.meta.url)
@@ -319,7 +437,7 @@ it.each(["published", "fallback"])(
         variant === "fallback"
           ? fallback(item!)
           : (
-              await new GLTFLoader().parseAsync(
+              await geometryLoader().parseAsync(
                 Uint8Array.from(
                   readFileSync(
                     new URL(`../../../public/models/${id}.glb`, import.meta.url)
@@ -361,7 +479,7 @@ it.each(["published", "fallback"])(
       variant === "fallback"
         ? fallback(item!)
         : (
-            await new GLTFLoader().parseAsync(
+            await geometryLoader().parseAsync(
               Uint8Array.from(
                 readFileSync(
                   new URL(
@@ -399,7 +517,7 @@ it("connects the lamp shade to the end of the arc", async () => {
   const bytes = readFileSync(
     new URL("../../../public/models/lamp-arc.glb", import.meta.url)
   )
-  const { scene } = await new GLTFLoader().parseAsync(
+  const { scene } = await geometryLoader().parseAsync(
     Uint8Array.from(bytes).buffer,
     ""
   )
@@ -416,7 +534,7 @@ it.each(catalog)(
     const model = readFileSync(
       new URL(`../../../public${item.modelUrl}`, import.meta.url)
     )
-    const { scene, scenes } = await new GLTFLoader().parseAsync(
+    const { scene, scenes } = await geometryLoader().parseAsync(
       Uint8Array.from(model).buffer,
       ""
     )
@@ -639,6 +757,58 @@ it.each(["published", "fallback"])(
       const ring = hob.top(x + radius, z)!
       const center = hob.top(x, z)!
       expect(ring.point.y).toBeGreaterThan(center.point.y + 0.001)
+    }
+  }
+)
+
+it.each(["published", "fallback"])(
+  "joins both ends of the dining rails to the legs in %s",
+  async (variant) => {
+    for (const [id, endRatio, level, spread] of [
+      ["table-dining", 0.33, 0.29, 0.255],
+      ["chair-bench", 0.4, 0.145, 0.302],
+    ] as const) {
+      const item = catalog.find((entry) => entry.id === id)!
+      const model =
+        variant === "fallback"
+          ? fallback(item)
+          : (
+              await geometryLoader().parseAsync(
+                Uint8Array.from(
+                  readFileSync(
+                    new URL(`../../../public/models/${id}.glb`, import.meta.url)
+                  )
+                ).buffer,
+                ""
+              )
+            ).scene
+      model.updateMatrixWorld(true)
+      const ray = new THREE.Raycaster(
+        new THREE.Vector3(),
+        new THREE.Vector3(0, -1, 0),
+        0,
+        0.13
+      )
+      for (const side of [-1, 1]) {
+        const endX = side * endRatio * item.width
+        // Trace each end rail continuously from its front leg to the rear leg.
+        for (let step = 0; step <= 12; step++) {
+          const z = (step / 6 - 1) * spread * item.depth
+          ray.ray.origin.set(endX, level + 0.065, z)
+          expect(
+            ray.intersectObject(model).length,
+            `${id} end at ${endX}, ${z}`
+          ).toBeGreaterThan(0)
+        }
+        ray.ray.origin.set(endX * 0.75, level + 0.065, 0)
+        expect(ray.intersectObject(model).length).toBeGreaterThan(0)
+        ray.ray.origin.z = 0.12 * item.depth
+        expect(ray.intersectObject(model)).toHaveLength(0)
+      }
+      expect(new THREE.Box3().setFromObject(model).max.y).toBeCloseTo(
+        modelHeights[id],
+        3
+      )
     }
   }
 )

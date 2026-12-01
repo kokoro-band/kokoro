@@ -34,6 +34,7 @@ import {
 } from "@/features/studio/photo-measure"
 import { furnitureCategories, type Furniture } from "@/features/studio/types"
 
+import { rankPhotoFurnitureModels } from "../photo-furniture-model"
 import { photoSizeReference } from "../photo-size-reference"
 import {
   detectPhoto,
@@ -42,6 +43,7 @@ import {
 } from "../use-photo-candidates"
 import { PhotoCandidates, PhotoCandidateOutlines } from "./PhotoCandidates"
 import { MeterField } from "./MeterField"
+import { PhotoAppearancePicker } from "./PhotoAppearancePicker"
 
 const sides = [
   ["width", "가로"],
@@ -84,6 +86,7 @@ export function PhotoFurnitureDialog({
   const [photo, setPhoto] = useState<File | null>(null)
   const candidates = usePhotoCandidates(open ? photo : null, detect)
   const [preview, setPreview] = useState<string | null>(null)
+  const [imageRatio, setImageRatio] = useState<number | null>(null)
   const [box, setBox] = useState<PhotoBox | null>(null)
   const [drag, setDrag] = useState<{
     start: [number, number]
@@ -121,6 +124,21 @@ export function PhotoFurnitureDialog({
   const invalidDimension = sides.some(([side]) =>
     side in edits || initialSize ? !validSide(dimension(side)) : false
   )
+  const widthCm = dimension("width")
+  const depthCm = dimension("depth")
+  const heightCm = dimension("height")
+  const [selectedModelId, setSelectedModelId] = useState<string>()
+  const appearanceCandidates =
+    validSize && widthCm !== null && depthCm !== null && heightCm !== null
+      ? rankPhotoFurnitureModels(category, {
+          width: Math.round(widthCm) / 100,
+          depth: Math.round(depthCm) / 100,
+          height: Math.round(heightCm) / 100,
+        })
+      : []
+  const modelCatalogId = appearanceCandidates.find(
+    (model) => model.id === selectedModelId
+  )?.id
   const fileRef = useRef<HTMLInputElement>(null)
   const cameraRef = useRef<HTMLInputElement>(null)
   const imageRef = useRef<HTMLImageElement>(null)
@@ -140,6 +158,8 @@ export function PhotoFurnitureDialog({
     setStep("pick")
     setPhoto(null)
     setPreview(null)
+    setImageRatio(null)
+    setSelectedModelId(undefined)
     setBox(null)
     setDrag(null)
     setError(null)
@@ -160,6 +180,8 @@ export function PhotoFurnitureDialog({
     setBox(null)
     setMeasured(null)
     setEdits({})
+    setImageRatio(null)
+    setSelectedModelId(undefined)
     setChosenCategory(null)
     setDrag(null)
     setPhoto(file)
@@ -250,6 +272,7 @@ export function PhotoFurnitureDialog({
         makeCustomFurniture({
           name,
           category,
+          modelCatalogId,
           widthCm,
           depthCm,
           heightCm,
@@ -351,6 +374,12 @@ export function PhotoFurnitureDialog({
                   src={preview}
                   alt="고른 가구 사진"
                   draggable={false}
+                  onLoad={({ currentTarget }) => {
+                    if (currentTarget.naturalHeight)
+                      setImageRatio(
+                        currentTarget.naturalWidth / currentTarget.naturalHeight
+                      )
+                  }}
                 />
                 {step === "box" && !box && !drag && (
                   <PhotoCandidateOutlines candidates={candidates} />
@@ -405,7 +434,10 @@ export function PhotoFurnitureDialog({
                   size="medium"
                   value={[category]}
                   onValueChange={([value]) => {
-                    if (value) setChosenCategory(value as Furniture["category"])
+                    if (value) {
+                      setChosenCategory(value as Furniture["category"])
+                      if (value !== category) setSelectedModelId(undefined)
+                    }
                   }}
                 >
                   <SelectTrigger />
@@ -469,6 +501,16 @@ export function PhotoFurnitureDialog({
                     </div>
                   ))}
                 </div>
+                <PhotoAppearancePicker
+                  source={
+                    preview && box && imageRatio
+                      ? { url: preview, box, imageRatio }
+                      : undefined
+                  }
+                  candidates={appearanceCandidates}
+                  selectedId={modelCatalogId}
+                  onSelect={setSelectedModelId}
+                />
                 {invalidDimension && (
                   <Type as="p" variant="description" role="status">
                     각 치수는 {minSideCm}~{maxSideCm}cm로 입력해 주세요.

@@ -150,6 +150,7 @@ export function makeCustomFurniture(spec: {
   widthCm: number
   depthCm: number
   heightCm: number
+  modelCatalogId?: string
 }): Furniture {
   const name = spec.name.trim()
   if (!name || name.length > 200) throw new Error("가구 이름을 입력해 주세요.")
@@ -162,6 +163,7 @@ export function makeCustomFurniture(spec: {
     z: 0,
     rotation: 0,
     color: customFurnitureColor,
+    ...(spec.modelCatalogId && { modelCatalogId: spec.modelCatalogId }),
     size: {
       width: meters(spec.widthCm),
       depth: meters(spec.depthCm),

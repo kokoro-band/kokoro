@@ -80,14 +80,26 @@ const RoomScene = lazy(async () => {
   return { default: module.RoomScene }
 })
 
-const interiorRoomNamesKey = "kokoro-interior-room-names-v1"
+function useSceneVisibilityPreference(key: string, defaultVisible: boolean) {
+  const [visible, setVisible] = useState(() => {
+    try {
+      const stored = localStorage.getItem(key)
+      if (stored === "true" || stored === "false") return stored === "true"
+    } catch {
+      // Browser storage can be blocked even when the editor is available.
+    }
+    return defaultVisible
+  })
 
-function readInteriorRoomNames() {
-  try {
-    return localStorage.getItem(interiorRoomNamesKey) === "true"
-  } catch {
-    return false
+  function changeVisibility(next: boolean) {
+    setVisible(next)
+    try {
+      localStorage.setItem(key, String(next))
+    } catch {
+      // Keep the choice for the current editor when it cannot be saved.
+    }
   }
+  return [visible, changeVisibility] as const
 }
 
 const viewModes: { value: ViewMode; label: string }[] = [
@@ -214,24 +226,22 @@ export function SceneEditor({
   const [cameraTools, setCameraTools] = useState<ViewportCameraTools | null>(
     null
   )
-  const [showDimensions, setShowDimensions] = useState(true)
-  const [showInteriorRoomNames, setShowInteriorRoomNames] = useState(
-    readInteriorRoomNames
+  const [showDimensions, setShowDimensions] = useSceneVisibilityPreference(
+    "kokoro-plan-dimensions-v1",
+    true
   )
+  const [showOverviewRoomNames, setShowOverviewRoomNames] =
+    useSceneVisibilityPreference("kokoro-overview-room-names-v1", true)
+  const [showInteriorRoomNames, setShowInteriorRoomNames] =
+    useSceneVisibilityPreference("kokoro-interior-room-names-v1", false)
   const roomNameToggle = (
-    <label className="interior-room-names">
+    <label className="scene-room-names">
       <input
         type="checkbox"
         checked={showInteriorRoomNames}
-        onChange={(event) => {
-          const visible = event.currentTarget.checked
-          setShowInteriorRoomNames(visible)
-          try {
-            localStorage.setItem(interiorRoomNamesKey, String(visible))
-          } catch {
-            // 저장소가 차단된 브라우저에서도 이번 방문의 선택은 유지합니다.
-          }
-        }}
+        onChange={(event) =>
+          setShowInteriorRoomNames(event.currentTarget.checked)
+        }
       />
       방 이름 표시
     </label>
@@ -586,6 +596,7 @@ export function SceneEditor({
             paused={renderOpen}
             cameraRef={captureCamera}
             dimensions={project.dimensions}
+            showOverviewRoomNames={showOverviewRoomNames}
             showInteriorRoomNames={showInteriorRoomNames}
             showDimensions={showDimensions}
             onCameraTools={setCameraTools}
@@ -684,6 +695,22 @@ export function SceneEditor({
             >
               <Maximize size={16} />
             </button>
+            {mode === "3d" &&
+              !walking &&
+              !focusRoom &&
+              !!roomModel?.rooms.length && (
+                <label className="scene-room-names overview-room-names">
+                  <input
+                    type="checkbox"
+                    aria-label="전체 집 방 이름 표시"
+                    checked={showOverviewRoomNames}
+                    onChange={(event) =>
+                      setShowOverviewRoomNames(event.currentTarget.checked)
+                    }
+                  />
+                  방 이름
+                </label>
+              )}
             {walking && roomNameToggle}
             {mode === "2d" && roomModel && (
               <button
@@ -691,7 +718,7 @@ export function SceneEditor({
                 aria-label="벽 치수"
                 title="벽 치수"
                 aria-pressed={showDimensions}
-                onClick={() => setShowDimensions((value) => !value)}
+                onClick={() => setShowDimensions(!showDimensions)}
               >
                 <Ruler size={16} />
               </button>

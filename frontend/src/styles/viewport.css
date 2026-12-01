@@ -216,6 +216,14 @@
   overflow: auto;
 }
 
+.viewport-canvas:has(.overview-room-names) .viewport-minimap-mobile {
+  flex-direction: column-reverse;
+}
+.viewport-canvas:has(.overview-room-names)
+  .viewport-minimap-mobile
+  .viewport-minimap {
+  max-width: calc(100vw - 7rem);
+}
 .viewport-minimap-mobile .seed-action-button.viewport-minimap-toggle {
   min-width: 44px;
   min-height: 44px;
@@ -223,6 +231,13 @@
   box-shadow: var(--seed-shadow-s1);
 }
 
+@media (max-width: 360px) {
+  .viewport-canvas:has(.overview-room-names)
+    .viewport-minimap-mobile
+    .viewport-minimap-toggle {
+    padding-inline: var(--seed-dimension-x1_5);
+  }
+}
 .viewport-minimap-mobile
   .seed-action-button.viewport-minimap-toggle:is(:hover, :active) {
   background: var(--seed-color-bg-layer-floating-pressed);
@@ -519,7 +534,7 @@
   align-items: center;
   padding: 2px;
 }
-.interior-room-names {
+.scene-room-names {
   display: inline-flex;
   align-items: center;
   gap: var(--seed-dimension-x2);
@@ -530,11 +545,22 @@
   cursor: pointer;
   white-space: nowrap;
 }
-.interior-room-names input {
+/* Keep the visibility choice next to the camera without widening the control row. */
+.viewport-camera-tools .overview-room-names {
+  position: absolute;
+  inset: auto 0 calc(100% + var(--seed-dimension-x1)) auto;
+  border-radius: var(--seed-radius-r3);
+  background: var(--seed-color-bg-layer-floating);
+  box-shadow: var(--seed-shadow-s1);
+}
+.arrange-mobile .viewport-camera-tools .overview-room-names {
+  inset: calc(100% + var(--seed-dimension-x1)) auto auto 0;
+}
+.scene-room-names input {
   accent-color: var(--seed-color-bg-brand-solid);
 }
 @media (max-width: 480px) {
-  .arrange-mobile .viewport-camera-tools .interior-room-names {
+  .arrange-mobile .viewport-camera-tools .scene-room-names {
     position: absolute;
     top: calc(100% + var(--seed-dimension-x1));
     left: 0;
@@ -543,7 +569,7 @@
     box-shadow: var(--seed-shadow-s1);
   }
 }
-.arrange-mobile .interior-room-names {
+.arrange-mobile .scene-room-names {
   min-height: 44px;
 }
 .viewport-camera-tools select {

@@ -597,19 +597,22 @@ function makeLabelSprite(text: string, mode: ViewMode, area?: string) {
   const canvas = document.createElement("canvas")
   const context = canvas.getContext("2d")
   const scale = 4
-  // DOM과 같은 SEED 글꼴을 쓰고, Type의 label 역할처럼 medium 두께로 표시합니다.
+  // Use the same font family as the editor controls.
   const family =
     typeof document === "undefined"
       ? "sans-serif"
       : getComputedStyle(document.body).fontFamily || "sans-serif"
-  const font = `${area ? 600 : 500} ${14 * scale}px ${family}`
+  const weight = mode === "3d" ? 700 : area ? 600 : 500
+  const font = `${weight} ${14 * scale}px ${family}`
   if (!context) return null
   context.font = font
   const padding = (area ? 2 : 10) * scale
-  const textWidth = Math.max(
-    context.measureText(text).width,
-    area ? context.measureText(area).width : 0
-  )
+  const areaFont = `500 ${12 * scale}px ${family}`
+  let textWidth = context.measureText(text).width
+  if (area) {
+    context.font = areaFont
+    textWidth = Math.max(textWidth, context.measureText(area).width)
+  }
   canvas.width = Math.ceil(textWidth) + padding * 2
   canvas.height = (area ? 28 : 24) * scale
   context.font = font
@@ -619,7 +622,7 @@ function makeLabelSprite(text: string, mode: ViewMode, area?: string) {
     context.roundRect(0, 0, canvas.width, canvas.height, canvas.height / 2)
     context.fill()
   }
-  context.fillStyle = colors.label
+  context.fillStyle = mode === "3d" ? "#28372E" : colors.label
   context.textBaseline = "middle"
   if (area) {
     context.textAlign = "center"
@@ -629,9 +632,9 @@ function makeLabelSprite(text: string, mode: ViewMode, area?: string) {
     context.strokeText(text, canvas.width / 2, 8 * scale)
     context.fillStyle = "#34463E"
     context.fillText(text, canvas.width / 2, 8 * scale)
-    context.font = `400 ${11 * scale}px ${family}`
+    context.font = areaFont
     context.strokeText(area, canvas.width / 2, 21.5 * scale)
-    context.fillStyle = "#53655C"
+    context.fillStyle = "#4C5F56"
     context.fillText(area, canvas.width / 2, 21.5 * scale)
   } else context.fillText(text, padding, canvas.height / 2)
 
@@ -1121,12 +1124,24 @@ export function buildRoomGroup(
       mode === "2d" ? `${roomArea(room).toFixed(1)} m²` : undefined
     )
     if (!sprite) continue
+    if (mode === "3d" && overview)
+      sprite.userData.overviewRoomArea = roomArea(room)
     const [x, z] = labelPoint(room.polygon)
     if (mode === "vr") {
       sprite.userData.interiorRoomName = room.name
       sprite.visible = false
     }
-    if (mode === "2d") sprite.userData.planRoom = room
+    if (mode === "2d") {
+      sprite.userData.planRoom = room
+      const xs = room.polygon.map(([x]) => x)
+      const zs = room.polygon.map(([, z]) => z)
+      const aspect = sprite.scale.x / sprite.scale.y
+      // Reserve a little space at the edges of a narrow room.
+      sprite.userData.planLabelMaxHeight = Math.min(
+        (0.9 * (Math.max(...xs) - Math.min(...xs))) / aspect,
+        0.92 * (Math.max(...zs) - Math.min(...zs))
+      )
+    }
     sprite.position.set(x + offsetX, labelHeight, z + offsetZ)
     group.add(sprite)
   }
@@ -1139,12 +1154,24 @@ export function buildRoomGroup(
 export function updatePlanLabels(
   roomGroup: THREE.Group,
   model: RoomModel,
-  furniture: Furniture[]
+  furniture: Furniture[],
+  metresPerCssPixel?: number
 ) {
   const occupied = furniture.map(footprint).filter((box) => box !== null)
   for (const sprite of roomGroup.children) {
     const room = sprite.userData.planRoom as RoomLabel | undefined
-    if (!room) continue
+    if (!room || !(sprite instanceof THREE.Sprite)) continue
+    if (metresPerCssPixel) {
+      // The two-line label canvas uses 14px and 12px type over a 28px layout.
+      // Keep that text legible at any camera scale without spilling into the next room.
+      const image = sprite.material.map!.image as HTMLCanvasElement
+      const aspect = image.width / image.height
+      const height = Math.min(
+        32 * metresPerCssPixel,
+        sprite.userData.planLabelMaxHeight
+      )
+      sprite.scale.set(aspect * height, height, 1)
+    }
     const [x, z] = planLabelAnchor(
       room,
       occupied,

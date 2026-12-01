@@ -35,6 +35,9 @@ export function FurnitureInspector({
   roomName,
   moveTargets = [],
   onMoveToRoom,
+  copyTargets,
+  copyRoomButton,
+  onCopyToRoom,
   menuContainer,
 }: {
   selected: Furniture
@@ -53,6 +56,9 @@ export function FurnitureInspector({
   /** 이 가구를 옮길 수 있는 다른 방들. */
   moveTargets?: { index: number; name: string }[]
   onMoveToRoom?: (index: number) => void
+  copyTargets: { index: number; name: string }[]
+  onCopyToRoom: (index: number) => void
+  copyRoomButton: RefObject<HTMLButtonElement | null>
   /** 모달 시트 안에서는 메뉴도 시트 안에 그려야 보조기기가 읽을 수 있어요. */
   menuContainer?: RefObject<HTMLElement | null>
 }) {
@@ -141,7 +147,16 @@ export function FurnitureInspector({
           {!selected.locked && moveTargets.length > 0 && onMoveToRoom && (
             <FurnitureRoomMenu
               targets={moveTargets}
-              onMove={onMoveToRoom}
+              onChoose={onMoveToRoom}
+              menuContainer={menuContainer}
+            />
+          )}
+          {copyTargets.length > 0 && (
+            <FurnitureRoomMenu
+              action="copy"
+              triggerRef={copyRoomButton}
+              targets={copyTargets}
+              onChoose={onCopyToRoom}
               menuContainer={menuContainer}
             />
           )}

@@ -174,6 +174,39 @@
   gap: 10px;
   min-width: 0;
 }
+.shot-lighting {
+  border-top: 1px solid var(--shot-line);
+}
+.shot-lighting summary {
+  cursor: pointer;
+  padding: 10px 0;
+  font-weight: 650;
+  font-size: 0.875rem;
+}
+.shot-lighting-controls {
+  display: grid;
+  gap: 10px;
+}
+.shot-lighting-controls small {
+  color: var(--shot-muted);
+}
+.shot-lighting-controls label > span {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.shot-lighting-controls label > span > span {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+.shot-lighting-controls input {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--shot-accent);
+}
+.shot-lighting-controls button {
+  justify-self: end;
+}
 .shot-primary,
 .shot-button,
 .shot-cover {

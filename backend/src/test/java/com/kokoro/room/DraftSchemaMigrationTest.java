@@ -41,11 +41,11 @@ class DraftSchemaMigrationTest {
     }
 
     @Test
-    void bootsWithOriginalFloorAndFurnitureDataAndInstallsOnlyTheMissingSignupMigration() throws Exception {
+    void keepsOriginalFloorAndFurnitureDataWhileInstallingSignupAndReflections() throws Exception {
         var data = database("draft_schema_v16");
         installOriginal(data, Set.of("12"), false);
         var jdbc = new JdbcTemplate(data);
-        var history = "SELECT version, checksum, installed_rank FROM flyway_schema_history WHERE version <> '12' ORDER BY installed_rank";
+        var history = "SELECT version, checksum, installed_rank FROM flyway_schema_history WHERE version::int <= 16 AND version <> '12' ORDER BY installed_rank";
         var before = jdbc.queryForList(history);
         jdbc.update("""
                 INSERT INTO projects (id,owner_id,name,room_type,width,depth,height,room,floors,updated_at)
@@ -66,7 +66,11 @@ class DraftSchemaMigrationTest {
         assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE version='12' AND success", Integer.class));
         assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM app_users", Integer.class));
         assertEquals(layout, jdbc.queryForMap("SELECT owner_id,room::text,floors::text FROM projects WHERE id='home'"));
-        assertEquals(furniture, jdbc.queryForMap("SELECT * FROM furniture_items WHERE project_id='home'"));
+        var upgraded = jdbc.queryForMap("SELECT * FROM furniture_items WHERE project_id='home'");
+        assertTrue(upgraded.containsKey("flip_x") && upgraded.containsKey("flip_z"));
+        assertNull(upgraded.remove("flip_x"));
+        assertNull(upgraded.remove("flip_z"));
+        assertEquals(furniture, upgraded);
     }
 
     @Test
@@ -107,7 +111,7 @@ class DraftSchemaMigrationTest {
         jdbc.update("INSERT INTO app_users (username, password_hash) VALUES ('original-account','stored-test-hash')");
         var account = jdbc.queryForMap("SELECT * FROM app_users WHERE username = 'original-account'");
         var config = new FlywayConfig();
-        assertEquals(3, config.flyway(data).migrate().migrationsExecuted);
+        assertEquals(4, config.flyway(data).migrate().migrationsExecuted);
         assertEquals(account, jdbc.queryForMap("SELECT * FROM app_users WHERE username = 'original-account'"));
         config.flyway(data).validate();
         assertEquals(0, config.flyway(data).migrate().migrationsExecuted);

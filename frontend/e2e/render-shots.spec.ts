@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test"
+import { expect, type Locator } from "@playwright/test"
 import { suite as test } from "./helpers"
 import { openRenderStudio } from "./render-studio"
 import { readFile } from "node:fs/promises"
@@ -136,4 +136,135 @@ test("room panoramas download as 2:1 PNGs and turn with the keyboard", async ({
   await page.keyboard.press("ArrowRight")
   await page.keyboard.press("ArrowUp")
   expect((await viewer.screenshot()).equals(before)).toBe(false)
+})
+
+async function centerLight(image: Locator, reading: "brightness" | "warmth") {
+  return image.evaluate(async (element: HTMLImageElement, reading) => {
+    await element.decode()
+    const canvas = document.createElement("canvas")
+    canvas.width = canvas.height = 16
+    const context = canvas.getContext("2d")!
+    context.drawImage(
+      element,
+      element.naturalWidth / 4,
+      element.naturalHeight / 4,
+      element.naturalWidth / 2,
+      element.naturalHeight / 2,
+      0,
+      0,
+      16,
+      16
+    )
+    const { data } = context.getImageData(0, 0, 16, 16)
+    let sum = 0
+    for (let i = 0; i < data.length; i += 4) {
+      const red = data[i]
+      const green = data[i + 1]
+      const blue = data[i + 2]
+      sum += reading === "warmth" ? red - blue : (red + green + blue) / 3
+    }
+    return sum / (16 * 16)
+  }, reading)
+}
+
+test("manual sunlight changes preview and saved PNG and resets to the chosen preset @narrow", async ({
+  page,
+  projectIds,
+}) => {
+  const dialog = await openRenderStudio(page, projectIds)
+  await dialog.getByLabel("카메라", { exact: true }).selectOption("top")
+  await dialog.getByLabel("시간대").selectOption("morning")
+  const preview = dialog.getByRole("img", { name: "집 전체 위에서 미리보기" })
+  await expect(preview).toBeVisible()
+  const lit = await centerLight(preview, "brightness")
+  await expect(dialog.getByText("조명 조절", { exact: true })).toBeVisible()
+  await dialog.getByText("조명 조절", { exact: true }).click()
+  const direction = dialog.getByRole("slider", { name: "햇빛 방향" })
+  const presetDirection = await direction.inputValue()
+  await direction.press("Home")
+  await dialog.getByRole("slider", { name: "햇빛 높이" }).press("End")
+  await dialog.getByRole("slider", { name: "햇빛 밝기" }).press("Home")
+  await dialog.getByRole("slider", { name: "실내 밝기" }).press("Home")
+  await expect
+    .poll(() => centerLight(preview, "brightness"))
+    .toBeLessThan(lit - 18)
+  await dialog.getByRole("button", { name: "촬영하기", exact: true }).click()
+  await dialog.getByRole("button", { name: /집 전체 위에서.*열기/ }).click()
+  const original = dialog.locator(".shot-stage img")
+  expect(await centerLight(original, "brightness")).toBeLessThan(lit - 18)
+  await dialog.getByRole("button", { name: "촬영", exact: true }).click()
+  await dialog.getByText("조명 조절", { exact: true }).click()
+  await dialog.getByRole("button", { name: "조명 초기화" }).click()
+  await expect(direction).toHaveValue(presetDirection)
+  await expect
+    .poll(() => centerLight(preview, "brightness"))
+    .toBeCloseTo(lit, 0)
+})
+
+test("capture warmth changes in both directions and the PNG follows the preview @narrow", async ({
+  page,
+  projectIds,
+}) => {
+  const dialog = await openRenderStudio(page, projectIds)
+  await dialog.getByLabel("카메라", { exact: true }).selectOption("top")
+  const preview = dialog.getByRole("img", { name: "집 전체 위에서 미리보기" })
+  const time = dialog.getByLabel("시간대")
+  const original = await centerLight(preview, "warmth")
+  await time.selectOption("morning")
+  const morning = await centerLight(preview, "warmth")
+  await time.selectOption("day")
+  await dialog.getByText("조명 조절", { exact: true }).click()
+  const temperature = dialog.getByRole("slider", { name: "조명 색온도" })
+  await expect(temperature).toHaveAttribute("aria-valuetext", /기본/)
+
+  async function compareDownloadWithPreview() {
+    const previewWarmth = await centerLight(preview, "warmth")
+    await dialog.getByRole("button", { name: "촬영하기", exact: true }).click()
+    await dialog
+      .getByRole("button", { name: /집 전체 위에서.*열기/ })
+      .first()
+      .click()
+    const shot = dialog.locator(".shot-stage img")
+    expect(
+      Math.abs((await centerLight(shot, "warmth")) - previewWarmth)
+    ).toBeLessThan(4)
+    const link = dialog.getByRole("link", { name: "PNG 다운로드" })
+    await expect(link).toHaveAttribute(
+      "href",
+      (await shot.getAttribute("src"))!
+    )
+    const download = page.waitForEvent("download")
+    await link.click()
+    const bytes = await readFile((await (await download).path())!)
+    expect(bytes.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a")
+    await dialog.getByRole("button", { name: "촬영", exact: true }).click()
+    await dialog.getByText("조명 조절", { exact: true }).click()
+  }
+
+  await temperature.press("Home")
+  await expect(temperature).toHaveValue("2700")
+  await expect
+    .poll(() => centerLight(preview, "warmth"))
+    .toBeGreaterThan(original + 6)
+  await compareDownloadWithPreview()
+
+  await temperature.press("End")
+  await expect(temperature).toHaveValue("8500")
+  await expect
+    .poll(() => centerLight(preview, "warmth"))
+    .toBeLessThan(original - 6)
+  await compareDownloadWithPreview()
+
+  await dialog.getByRole("button", { name: "조명 초기화" }).click()
+  await expect(temperature).toHaveAttribute("aria-valuetext", /기본/)
+  await expect
+    .poll(() => centerLight(preview, "warmth"))
+    .toBeCloseTo(original, 0)
+
+  await temperature.press("Home")
+  await time.selectOption("morning")
+  await expect(temperature).toHaveAttribute("aria-valuetext", /기본/)
+  await expect
+    .poll(() => centerLight(preview, "warmth"))
+    .toBeCloseTo(morning, 0)
 })

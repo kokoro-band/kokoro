@@ -12,6 +12,7 @@ import jakarta.validation.constraints.PositiveOrZero;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 
 public final class ProjectModels {
     private ProjectModels() {}
@@ -125,8 +126,15 @@ public final class ProjectModels {
             @NotBlank String color,
             @JsonInclude(JsonInclude.Include.NON_NULL) Boolean locked,
             @JsonInclude(JsonInclude.Include.NON_NULL) String variantId,
-            @JsonInclude(JsonInclude.Include.NON_NULL) FurnitureSize size
+            @JsonInclude(JsonInclude.Include.NON_NULL) FurnitureSize size,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Boolean flipX,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Boolean flipZ
     ) {
+        public FurnitureItem(String id, String catalogId, String name, String category, Double x, Double z,
+                             Double rotation, String color, Boolean locked, String variantId, FurnitureSize size) {
+            this(id, catalogId, name, category, x, z, rotation, color, locked, variantId, size, null, null);
+        }
+
         public FurnitureItem(String id, String catalogId, String name, String category, Double x, Double z,
                              Double rotation, String color) {
             this(id, catalogId, name, category, x, z, rotation, color, null, null, null);
@@ -137,16 +145,30 @@ public final class ProjectModels {
             this(id, catalogId, name, category, x, z, rotation, color, null, null, size);
         }
 
+        FurnitureItem withStoredReflections(FurnitureItem previous) {
+            boolean same = previous != null && catalogId.equals(previous.catalogId) && Objects.equals(size, previous.size);
+            Boolean xAxis = reflectionAxis(flipX, same ? previous.flipX : null);
+            Boolean zAxis = reflectionAxis(flipZ, same ? previous.flipZ : null);
+            return new FurnitureItem(id, catalogId, name, category, x, z, rotation, color, locked, variantId, size, xAxis, zAxis);
+        }
+
+        private static Boolean reflectionAxis(Boolean requested, Boolean stored) {
+            if (requested == null) return stored;
+            // An untouched legacy row stays unchanged when a modern client sends its default.
+            if (!requested && stored == null) return null;
+            return requested;
+        }
+
         public boolean lockEnabled() {
             return Boolean.TRUE.equals(locked);
         }
 
         public FurnitureItem moved(double x, double z) {
-            return new FurnitureItem(id, catalogId, name, category, x, z, rotation, color, locked, variantId, size);
+            return new FurnitureItem(id, catalogId, name, category, x, z, rotation, color, locked, variantId, size, flipX, flipZ);
         }
 
         public FurnitureItem rotated(double rotation) {
-            return new FurnitureItem(id, catalogId, name, category, x, z, rotation, color, locked, variantId, size);
+            return new FurnitureItem(id, catalogId, name, category, x, z, rotation, color, locked, variantId, size, flipX, flipZ);
         }
     }
 

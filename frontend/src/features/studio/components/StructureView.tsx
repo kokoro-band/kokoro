@@ -280,7 +280,7 @@ export function StructureView({
 
   useEffect(
     function reportStructureDirty() {
-      onDirtyChange(dirty)
+      onDirtyChange(dirty && !choosingStart)
       onDraftChange?.(dirty && !choosingStart ? model : null)
     },
     [dirty, choosingStart, model, onDirtyChange, onDraftChange]

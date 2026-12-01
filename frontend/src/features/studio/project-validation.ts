@@ -206,6 +206,12 @@ export function parseStoredRoom(value: unknown): RoomModel {
           Object.keys(studioCatalog.floorFinish)
         ),
       }),
+      ...(label.ceilingFinish != null && {
+        ceilingFinish: choice(
+          label.ceilingFinish,
+          Object.keys(studioCatalog.ceilingFinish)
+        ),
+      }),
       ...(label.wallFinish != null && {
         wallFinish: choice(
           label.wallFinish,

@@ -102,6 +102,7 @@ export type RoomFinishes = {
   finish?: { floor?: string; wall?: string }
   floorFinish?: string
   wallFinish?: string
+  ceilingFinish?: string
 }
 
 export type RoomLabel = RoomFinishes & {

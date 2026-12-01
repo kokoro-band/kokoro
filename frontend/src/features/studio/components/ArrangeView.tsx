@@ -382,7 +382,7 @@ export function ArrangeView({
       onRoomChange={changeRoom}
       onTabChange={studio.setLeftTab}
       onCategoryChange={studio.setCategory}
-      onSetFinish={studio.setFinish}
+      onSetFinish={studio.setPaletteFinish}
       onImportFinishes={studio.importLocalFinishes}
       onAddFurniture={addFurniture}
       onAddFromPhoto={() => setPhotoOpen(true)}

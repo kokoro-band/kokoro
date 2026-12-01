@@ -21,6 +21,8 @@ const walkDirections = [
   { codes: ["keys", "arrowdown"], strafe: 0, forward: -1 },
 ]
 
+export type WalkPose = { x: number; z: number; yaw: number; pitch: number }
+
 export function createDesktopCamera({
   camera,
   controls,
@@ -32,6 +34,7 @@ export function createDesktopCamera({
   walkable,
   restoreOrbit,
   onNoSpace,
+  initialWalkPose,
   onWalkFovChange,
 }: {
   camera: THREE.PerspectiveCamera
@@ -44,6 +47,7 @@ export function createDesktopCamera({
   walkable: (x: number, z: number) => boolean
   restoreOrbit: () => void
   onNoSpace: () => void
+  initialWalkPose?: WalkPose
   onWalkFovChange?: (fov: number) => void
 }) {
   const defaultMaxDistance = controls.maxDistance
@@ -99,19 +103,20 @@ export function createDesktopCamera({
     camera.updateProjectionMatrix()
   }
 
-  function reset() {
+  function reset(pose?: WalkPose) {
     camera.fov = view === "top" ? 20 : isWalking() ? lens.fov : 40
     controls.maxDistance = defaultMaxDistance
     camera.updateProjectionMatrix()
     if (isWalking()) {
-      const point = findSpawn()
+      const restored = pose && walkable(pose.x, pose.z) ? pose : undefined
+      const point = restored ? [restored.x, restored.z] : findSpawn()
       if (!point) {
         onNoSpace()
         return
       }
       camera.position.set(point[0], lens.heightCm / 100, point[1])
-      yaw = 0
-      pitch = -0.16
+      yaw = restored?.yaw ?? 0
+      pitch = restored?.pitch ?? -0.16
       look()
     } else if (view === "top") {
       fit()
@@ -240,13 +245,18 @@ export function createDesktopCamera({
 
   return {
     isWalking,
+    walkPose(): WalkPose | undefined {
+      if (isWalking())
+        return { x: camera.position.x, z: camera.position.z, yaw, pitch }
+    },
     setWalkLens,
     setView(next: DesktopCamera) {
       if (view === next) return
       clear()
       view = next
       syncControls()
-      reset()
+      reset(initialWalkPose)
+      initialWalkPose = undefined
     },
     enablePan(enabled: boolean) {
       pan = enabled

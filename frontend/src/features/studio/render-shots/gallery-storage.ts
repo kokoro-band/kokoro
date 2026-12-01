@@ -124,6 +124,34 @@ export async function loadImage(id: string, current: string) {
     return blob
   })
 }
+export async function loadPortfolioShots(
+  current: string,
+  ids: string[],
+  signal?: AbortSignal
+) {
+  const allowed = await galleryProjects(current)
+  if (!ids.length || (allowed && !allowed.has(current)))
+    throw new Error("이 프로젝트의 사진을 내보낼 수 없어요.")
+  return transaction(
+    ["shots", "images"],
+    "readonly",
+    (tx) =>
+      Promise.all(
+        ids.map(async (id) => {
+          const shot = await accessibleShot(tx, id, allowed)
+          if (shot.projectId !== current)
+            throw new Error("현재 프로젝트의 사진만 선택해 주세요.")
+          const image = await value<Blob | undefined>(
+            tx.objectStore("images").get(id)
+          )
+          if (!image || image.type !== "image/png")
+            throw new Error("렌더샷 원본을 불러오지 못했어요.")
+          return { shot, image }
+        })
+      ),
+    signal
+  )
+}
 export async function storeShot(shot: Shot, image: Blob, signal: AbortSignal) {
   const allowed = await galleryProjects(shot.projectId)
   if (allowed && !allowed.has(shot.projectId))

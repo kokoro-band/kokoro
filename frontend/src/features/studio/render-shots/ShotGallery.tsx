@@ -4,12 +4,14 @@ import {
   ChevronRight,
   Download,
   ImageIcon,
+  Share2,
   Star,
   Trash2,
 } from "lucide-react"
 import { chooseCover, deleteShot, loadImage } from "./gallery-storage"
+import { Portfolio } from "./Portfolio"
 import { Panorama } from "./Panorama"
-import type { Shot } from "./types"
+import { shotFilename, type Shot } from "./types"
 import { BlobImage } from "./BlobImage"
 
 function Tile({
@@ -56,6 +58,7 @@ export function ShotGallery({
   projectName: string
   refresh: () => Promise<void>
 }) {
+  const [composing, setComposing] = useState(false)
   const [filter, setFilter] = useState<string | null>(projectId)
   const [selected, setSelected] = useState<string | null>(null)
   const [blob, setBlob] = useState<{ id: string; url: string }>()
@@ -125,6 +128,17 @@ export function ShotGallery({
       if (mounted.current) setBusy(false)
     }
   }
+  const projectShots = shots.filter((item) => item.projectId === projectId)
+  if (composing && projectShots.length)
+    return (
+      <Portfolio
+        key={projectId}
+        projectId={projectId}
+        name={projectName}
+        shots={projectShots}
+        close={() => setComposing(false)}
+      />
+    )
   if (shot)
     return (
       <section
@@ -195,7 +209,7 @@ export function ShotGallery({
               <a
                 className="shot-button"
                 href={url}
-                download={shot.projectName + "-" + shot.name + ".png"}
+                download={shotFilename(shot.id)}
               >
                 <Download size={16} />
                 PNG 다운로드
@@ -249,21 +263,33 @@ export function ShotGallery({
         <h3>
           렌더샷 <span>{filtered.length}</span>
         </h3>
-        <label>
-          프로젝트{" "}
-          <select
-            aria-label="프로젝트"
-            value={filter ?? ""}
-            onChange={(e) => setFilter(e.target.value || null)}
-          >
-            <option value="">모든 프로젝트</option>
-            {[...projects].map(([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="shot-buttons">
+          {filter === projectId && projectShots.length > 0 && (
+            <button
+              type="button"
+              className="shot-button"
+              onClick={() => setComposing(true)}
+            >
+              <Share2 size={16} />
+              포트폴리오 만들기
+            </button>
+          )}
+          <label>
+            프로젝트{" "}
+            <select
+              aria-label="프로젝트"
+              value={filter ?? ""}
+              onChange={(e) => setFilter(e.target.value || null)}
+            >
+              <option value="">모든 프로젝트</option>
+              {[...projects].map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
       </div>
       {filtered.length ? (
         <div className="shot-grid">

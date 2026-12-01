@@ -654,7 +654,10 @@ export function RoomScene({
                       return panned
                     }
                   : undefined,
-              onSelect,
+              onSelect(id) {
+                if (id) host.focus({ preventScroll: true })
+                onSelect(id)
+              },
               onToggleDoor: toggleDoor,
               onPickFloor([x, z]) {
                 if (focusRoom || !room) return
@@ -1189,6 +1192,8 @@ export function RoomScene({
     <div
       ref={hostRef}
       className="room-renderer"
+      role="region"
+      tabIndex={mode === "vr" || walking ? undefined : -1}
       aria-label={
         mode === "2d"
           ? "가구를 드래그할 수 있는 2D 평면도"

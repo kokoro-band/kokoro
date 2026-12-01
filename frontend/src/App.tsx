@@ -1,3 +1,4 @@
+import { roomForFurniture } from "./features/studio/house-navigation"
 import { FloorManager } from "./features/studio/components/FloorManager"
 import {
   useEffect,
@@ -140,7 +141,10 @@ function Studio() {
   const [lastFloor, setLastFloor] = useState(studio.activeFloorId)
   if (lastFloor !== studio.activeFloorId) {
     setLastFloor(studio.activeFloorId)
-    setRoomIndex(null)
+    const room = studio.selected
+      ? roomForFurniture(studio.project.room?.rooms ?? [], studio.selected)
+      : -1
+    setRoomIndex(room < 0 ? null : room)
   }
   const enterRoom = (index: number) => {
     studio.selectFurniture(null)

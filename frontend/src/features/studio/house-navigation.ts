@@ -37,6 +37,6 @@ export function furniturePrice(item: Furniture) {
   return catalog.find((entry) => entry.id === item.catalogId)?.price ?? 0
 }
 
-export function projectTotal(project: Project) {
+export function projectTotal(project: Pick<Project, "furniture">) {
   return project.furniture.reduce((sum, item) => sum + furniturePrice(item), 0)
 }

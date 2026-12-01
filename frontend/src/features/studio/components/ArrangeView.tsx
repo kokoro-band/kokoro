@@ -1,3 +1,4 @@
+import { roomMoveTargets } from "../floor-furniture"
 import {
   useCallback,
   useEffect,
@@ -239,14 +240,17 @@ export function ArrangeView({
   const selectedRoomName = rooms.length
     ? (rooms[selectedRoom]?.name ?? "방 밖")
     : undefined
-  const moveTargets = rooms.flatMap((entry, index) =>
-    index === selectedRoom ? [] : [{ index, name: entry.name }]
-  )
-  /** 옮긴 방으로 따라가되 선택은 그대로 둡니다. */
+  const moveTargets = roomMoveTargets(studio.project, selectedRoom)
   const moveToRoom = (index: number) => {
-    const target = rooms[index]
-    if (!target || !studio.moveSelectedToRoom(target)) return
-    if (roomIndex !== null) onRoomChange(index)
+    const target = moveTargets[index]
+    if (!target) return
+    if (target.floorId !== studio.activeFloorId) {
+      void studio.moveSelectedToFloor(target.floorId, target.roomIndex)
+      return
+    }
+    const room = rooms[target.roomIndex]
+    if (!room || !studio.moveSelectedToRoom(room)) return
+    if (roomIndex !== null) onRoomChange(target.roomIndex)
   }
 
   const deleteSelected = () => {

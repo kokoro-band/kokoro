@@ -7,6 +7,7 @@ import {
   type RefObject,
 } from "react"
 import { Camera, ImageIcon, Images, X } from "lucide-react"
+import { LightingControls } from "./LightingControls"
 import { captureShot } from "./capture"
 import { isServerMode } from "../project-api"
 import { loadGallery, storeShot } from "./gallery-storage"
@@ -88,7 +89,11 @@ export function RenderStudio({
   ) => {
     setError("")
     setStatus("")
-    setSettings((prev) => ({ ...prev, [key]: value }))
+    setSettings((prev) =>
+      key === "time"
+        ? { ...prev, [key]: value, lighting: undefined }
+        : { ...prev, [key]: value }
+    )
   }
   const active = useRef(true)
   const galleryRequest = useRef(0)
@@ -143,8 +148,8 @@ export function RenderStudio({
     function renderPreview() {
       if (tab !== "capture") return
       const controller = new AbortController()
-      // Let the modal paint before creating the preview renderer.
-      const frame = requestAnimationFrame(() => {
+      // Coalesce slider input before creating a new WebGL preview.
+      const timer = window.setTimeout(() => {
         void captureShot(
           renderProject,
           { ...settings, resolution: 480, quality: "standard" },
@@ -160,10 +165,10 @@ export function RenderStudio({
           .catch(() => {
             if (!controller.signal.aborted) setPreview({ settings })
           })
-      })
+      }, 120)
       return () => {
         controller.abort()
-        cancelAnimationFrame(frame)
+        window.clearTimeout(timer)
       }
     },
     [renderProject, settings, focusRoom, cameraRef, tab, retry]
@@ -449,6 +454,10 @@ export function RenderStudio({
                   </label>
                 )}
               </div>
+              <LightingControls
+                settings={settings}
+                onChange={(lighting) => update("lighting", lighting)}
+              />
             </fieldset>
             {progress === null ? (
               <button className="shot-primary" type="submit">

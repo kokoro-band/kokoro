@@ -1,0 +1,100 @@
+import * as THREE from "three"
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
+
+import fixtures from "./fixture-parts.json"
+import partsById from "./retail-table-parts.json"
+
+interface FurniturePart {
+  label: string
+  path?: number[][]
+  stretch?: number[]
+  tilt?: number
+  box?: number[]
+  profile?: number[][]
+  bar?: number[][]
+  radius?: number
+  x?: number[]
+  y?: number[]
+  z?: number[]
+  color?: string
+  metal?: number
+}
+
+const recipes = new Map<string, FurniturePart[]>(
+  Object.entries({ ...partsById, ...fixtures })
+)
+
+function partGeometry(part: FurniturePart) {
+  if (part.box) {
+    const [width, height, depth] = part.box
+    return new THREE.BoxGeometry(width, height, depth)
+  }
+  if (part.profile) {
+    const profile = new THREE.LatheGeometry(
+      part.profile.map(([radius, height]) => new THREE.Vector2(radius, height)),
+      64
+    )
+    if (part.stretch) {
+      const [x, y, z] = part.stretch
+      profile.scale(x, y, z)
+    }
+    if (part.tilt) profile.rotateX(THREE.MathUtils.degToRad(part.tilt))
+    return profile
+  }
+  if (part.path) {
+    const segments = part.path
+      .slice(1)
+      .map((end, index) => barGeometry([part.path![index], end], part.radius!))
+    const joined = mergeGeometries(segments)
+    for (const segment of segments) segment.dispose()
+    return joined
+  }
+  return barGeometry(part.bar!, part.radius!)
+}
+
+function barGeometry(points: number[][], radius: number) {
+  const [start, end] = points.map((point) =>
+    new THREE.Vector3().fromArray(point)
+  )
+  const axis = end.clone().sub(start)
+  const geometry = new THREE.CylinderGeometry(radius, radius, axis.length(), 12)
+  geometry.applyQuaternion(
+    new THREE.Quaternion().setFromUnitVectors(
+      new THREE.Vector3(0, 1, 0),
+      axis.normalize()
+    )
+  )
+  const center = start.add(end).multiplyScalar(0.5)
+  return geometry.translate(center.x, center.y, center.z)
+}
+
+export function makeFurnitureFromParts(id: string, color: string) {
+  const parts = recipes.get(id)
+  if (!parts) return
+  const model = new THREE.Group()
+  for (const part of parts) {
+    const source = partGeometry(part)
+    const copies: THREE.BufferGeometry[] = []
+    for (const x of part.x ?? [0]) {
+      for (const y of part.y ?? [0]) {
+        for (const z of part.z ?? [0])
+          copies.push(source.clone().translate(x, y, z))
+      }
+    }
+    // Each repeated lattice strip shares one draw call with its neighbours.
+    const geometry = mergeGeometries(copies)
+    source.dispose()
+    for (const copy of copies) copy.dispose()
+    const mesh = new THREE.Mesh(
+      geometry,
+      new THREE.MeshStandardMaterial({
+        color: part.color ?? color,
+        roughness: part.metal ? 0.4 : 0.65,
+        metalness: part.metal ?? 0,
+      })
+    )
+    mesh.castShadow = mesh.receiveShadow = true
+    model.add(mesh)
+  }
+  return model
+}

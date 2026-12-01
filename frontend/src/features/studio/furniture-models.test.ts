@@ -49,6 +49,11 @@ const modelHeights: Record<string, number> = {
   "ikea-70351886": 0.765,
   "ikea-50351892": 0.765,
   "ikea-19240788": 1,
+  "ikea-10449909": 0.45,
+  "ikea-70353022": 0.5,
+  "ikea-90534003": 0.53,
+  "bath-compact-toilet": 0.78,
+  "kitchen-sink-unit": 1.14,
 }
 
 it("publishes the complete furniture collection", () => {
@@ -217,6 +222,120 @@ it.each(["published", "fallback"])(
   }
 )
 
+it.each(["published", "fallback"])(
+  "preserves a square table, a lattice chest and a recessed round tray in %s",
+  async (variant) => {
+    async function rays(id: string) {
+      const item = catalog.find((entry) => entry.id === id)
+      expect(item, id).toBeDefined()
+      const model =
+        variant === "fallback"
+          ? fallback(item!)
+          : (
+              await new GLTFLoader().parseAsync(
+                Uint8Array.from(
+                  readFileSync(
+                    new URL(`../../../public/models/${id}.glb`, import.meta.url)
+                  )
+                ).buffer,
+                ""
+              )
+            ).scene
+      model.updateMatrixWorld(true)
+      expect(new THREE.Box3().setFromObject(model).max.y).toBeCloseTo(
+        modelHeights[id],
+        3
+      )
+      return {
+        front: (x: number, y: number) =>
+          new THREE.Raycaster(
+            new THREE.Vector3(x, y, 1),
+            new THREE.Vector3(0, 0, -1)
+          ).intersectObject(model),
+        top: (x: number, z: number) =>
+          new THREE.Raycaster(
+            new THREE.Vector3(x, 1, z),
+            new THREE.Vector3(0, -1, 0)
+          ).intersectObject(model)[0],
+      }
+    }
+    const square = await rays("ikea-10449909")
+    expect(square.front(0, 0.25)).toHaveLength(0)
+    expect(square.front(0.25, 0.25).length).toBeGreaterThan(0)
+    expect(square.top(0.24, 0.24).point.y).toBeCloseTo(0.45, 3)
+
+    const chest = await rays("ikea-70353022")
+    const crosses = (values: number[]) =>
+      values.filter((v, i) => i > 0 && v !== values[i - 1]).length
+    const samples = Array.from({ length: 180 }, (_, i) => i)
+    // The open weave lets light pass through the front and the removable lid.
+    expect(
+      crosses(
+        samples.map((i) =>
+          Number(!!chest.front((i - 90) * 0.004, 0.238).length)
+        )
+      )
+    ).toBeGreaterThan(20)
+    expect(
+      crosses(
+        samples.map((i) =>
+          Number(chest.top((i - 90) * 0.004, 0.085)?.point.y > 0.48)
+        )
+      )
+    ).toBeGreaterThan(20)
+
+    const tray = await rays("ikea-90534003")
+    expect(tray.top(0.19, 0.19)).toBeUndefined()
+    const center = tray.top(0, 0).point.y
+    expect(center).toBeGreaterThan(0.47)
+    expect(tray.top(0.217, 0.02).point.y).toBeGreaterThan(center + 0.012)
+    expect(tray.front(0.08, 0.24)).toHaveLength(0)
+  }
+)
+
+it.each(["published", "fallback"])(
+  "keeps a recessed bowl, raised lid, tank and sink tap in %s",
+  async (variant) => {
+    async function surface(id: string) {
+      const item = catalog.find((entry) => entry.id === id)
+      expect(item, id).toBeDefined()
+      const model =
+        variant === "fallback"
+          ? fallback(item!)
+          : (
+              await new GLTFLoader().parseAsync(
+                Uint8Array.from(
+                  readFileSync(
+                    new URL(`../../../public/models/${id}.glb`, import.meta.url)
+                  )
+                ).buffer,
+                ""
+              )
+            ).scene
+      model.updateMatrixWorld(true)
+      const box = new THREE.Box3().setFromObject(model)
+      expect(box.min.y).toBeCloseTo(0, 3)
+      expect(box.max.y).toBeCloseTo(modelHeights[id], 3)
+      return (x: number, z: number) =>
+        new THREE.Raycaster(
+          new THREE.Vector3(x, 2, z),
+          new THREE.Vector3(0, -1, 0)
+        ).intersectObject(model)[0]?.point.y ?? 0
+    }
+    const toilet = await surface("bath-compact-toilet")
+    expect(toilet(0, 0.1)).toBeLessThan(0.3) // open bowl
+    expect(toilet(0.153, 0.11)).toBeGreaterThan(0.405) // seat above the ceramic rim
+    expect(toilet(0.172, 0.1)).toBeLessThan(toilet(0.153, 0.11))
+    expect(toilet(0, -0.108)).toBeGreaterThan(0.55) // raised lid
+    expect(toilet(0, -0.255)).toBeGreaterThan(0.73) // cistern
+    const sink = await surface("kitchen-sink-unit")
+    expect(sink(-0.17, 0.08)).toBeLessThan(0.745)
+    expect(sink(-0.17, 0.08)).toBeGreaterThan(0.69)
+    expect(sink(0.26, 0.08)).toBeCloseTo(0.86, 2)
+    expect(sink(-0.1, -0.145)).toBeGreaterThan(1.08)
+  }
+)
+
 it("connects the lamp shade to the end of the arc", async () => {
   const bytes = readFileSync(
     new URL("../../../public/models/lamp-arc.glb", import.meta.url)
@@ -263,6 +382,12 @@ it.each(catalog)(
 )
 
 describe("editable model fallback", () => {
+  it("continues to show older unlisted tables with arbitrary catalog IDs", () => {
+    const known = catalog.find((entry) => entry.id === "table-oak")!
+    const model = fallback({ ...known, id: "constructor" })
+    expect(new THREE.Box3().setFromObject(model).isEmpty()).toBe(false)
+  })
+
   it.each(["ikea-70351886", "ikea-50351892"])(
     "keeps all four openings and the published height while %s is loading",
     (id) => {

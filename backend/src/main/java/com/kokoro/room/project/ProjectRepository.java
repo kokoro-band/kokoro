@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ProjectRepository {
-    List<RenovationProject> findAll();
+    List<RenovationProject> findAllByOwner(String ownerId);
 
     Optional<RenovationProject> findById(String id);
 
@@ -27,6 +27,10 @@ public interface ProjectRepository {
     void insert(RenovationProject project);
 
     void replace(RenovationProject project);
+
+    void rename(String id, String name, Instant updatedAt);
+
+    void insertCopy(String sourceId, RenovationProject copy);
 
     void delete(String id);
 }

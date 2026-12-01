@@ -13,6 +13,8 @@ import {
   fetchFurnitureCatalog,
   sendLayoutIntent,
   getProject,
+  renameServerProject,
+  copyServerProject,
   makeFurniture,
   readActiveProjectId,
   readSavedProjectWithRecovery,
@@ -23,6 +25,7 @@ import {
   createProjectMutationOptions,
   executeProjectMutation,
   projectQueryOptions,
+  projectKeys,
   saveProjectMutationOptions,
   saveRoomMutationOptions,
   sendCommandMutationOptions,
@@ -44,6 +47,7 @@ import {
 import { roomCenter } from "@/features/studio/house-navigation"
 import {
   constrainFurniturePose,
+  canDropFurniture,
   findFreePlacement,
   findFurniturePlacement,
   turnBlocker,
@@ -396,14 +400,14 @@ export function useStudioController() {
   )
 
   const reportConflict = useCallback(
-    function reportConflict(error: unknown) {
+    function reportConflict(error: unknown, open = true) {
       const queue = queueRef.current
       if (!queue || queue.closed) return
       queue.suspend(error)
       setSaveError("conflict")
       saveFailureRef.current = null
       setCommandReview(null)
-      setConflict({ base: queue.saved, status: "idle", error: "", open: true })
+      setConflict({ base: queue.saved, status: "idle", error: "", open })
       setDirty(true)
       setNotice(
         "서버 내용이 바뀌어 저장을 멈췄어요. 편집한 내용은 화면에 남아 있어요.",
@@ -801,7 +805,27 @@ export function useStudioController() {
       )
       return false
     }
-    commitFurniture([...projectRef.current.furniture, placed])
+    return commitNewFurniture(placed)
+  }
+
+  function dropFurniture(item: Furniture, focus?: RoomLabel | null) {
+    if (
+      isConfirmationPending(commandReviewRef.current) ||
+      conflictRef.current?.status === "applying"
+    )
+      return false
+    if (!canDropFurniture(projectRef.current, item, focus)) {
+      setNotice(
+        "이 자리에는 놓을 수 없어요. 방 안의 빈자리에 놓아 주세요.",
+        "critical"
+      )
+      return false
+    }
+    return commitNewFurniture(item)
+  }
+
+  function commitNewFurniture(item: Furniture) {
+    commitFurniture([...projectRef.current.furniture, item])
     setSelectedId(item.id)
     setNotice(`${withObjectParticle(item.name)} 놓았어요.`)
     return true
@@ -1327,6 +1351,93 @@ export function useStudioController() {
     void handleUpload(uploadAttempt.file)
   }
 
+  function enterManagedProject(saved: Project) {
+    navigationRef.current += 1
+    void closeQueue()
+    activeProjectIdRef.current = saved.id
+    rememberActiveProject(saved.id)
+    queryClient.setQueryData(projectKeys.detail(saved.id), saved)
+    openProject(saved)
+    setMessages(initialMessages)
+    setProjectLoad({ status: "ready", message: "" })
+  }
+
+  async function openManagedProject(id: string) {
+    if (!isServerMode || isConfirmationPending(commandReviewRef.current))
+      return false
+    if (id === projectRef.current.id && conflictRef.current) {
+      const queue = currentQueue()
+      const hasDraft =
+        pendingRoomRef.current ||
+        transientBaseRef.current ||
+        !sameFurniture(projectRef.current.furniture, queue.saved.furniture)
+      if (
+        hasDraft &&
+        !window.confirm(
+          "최신 서버 내용을 불러오면 저장하지 않은 편집이 사라져요. 계속할까요?"
+        )
+      )
+        return false
+    } else if (!confirmLeave()) return false
+    const navigation = navigationRef.current
+    await closingFor(id)
+    const saved = await queryClient.fetchQuery({
+      ...projectQueryOptions(id),
+      staleTime: 0,
+      retry: false,
+    })
+    if (navigation !== navigationRef.current) return false
+    enterManagedProject(saved)
+    return saved
+  }
+
+  async function renameManagedProject(name: string) {
+    if (!isServerMode || isConfirmationPending(commandReviewRef.current))
+      return false
+    const queue = currentQueue()
+    try {
+      const updated = await queue.run("rename", async (saved) => {
+        const renamed = await renameServerProject(saved, name)
+        return { project: renamed, result: renamed }
+      })
+      if (!isCurrent(queue)) return false
+      setDraft({
+        ...projectRef.current,
+        name: updated.name,
+        revision: queue.saved.revision,
+        updatedAt: updated.updatedAt,
+      })
+      queryClient.setQueryData(projectKeys.detail(updated.id), updated)
+      queryClient.removeQueries({ queryKey: projectKeys.list, exact: true })
+      return true
+    } catch (error) {
+      if (isCurrent(queue) && saveFailureKind(error) === "conflict")
+        reportConflict(error, false)
+      throw error
+    }
+  }
+
+  async function copyManagedProject(name: string) {
+    if (!isServerMode || isConfirmationPending(commandReviewRef.current))
+      return false
+    const queue = currentQueue()
+    const copy = await queue.run("copy", async (saved) => {
+      if (pendingRoomRef.current)
+        throw new Error("편집한 구조를 먼저 적용한 뒤 사본을 만들어 주세요.")
+      if (
+        transientBaseRef.current ||
+        !sameFurniture(projectRef.current.furniture, saved.furniture)
+      )
+        throw new Error("가구 배치를 저장한 뒤 사본을 만들어 주세요.")
+      const copied = await copyServerProject(saved, name)
+      return { project: saved, result: copied }
+    })
+    if (!isCurrent(queue)) return false
+    enterManagedProject(copy)
+    queryClient.removeQueries({ queryKey: projectKeys.list, exact: true })
+    return copy
+  }
+
   async function handleCreate(name: string) {
     if (isConfirmationPending(commandReviewRef.current)) return false
     const trimmedName = name.trim()
@@ -1641,6 +1752,7 @@ export function useStudioController() {
     setLeftTab,
     setCategory,
     addFurniture,
+    dropFurniture,
     retryUpload,
     setMode,
     undo,
@@ -1665,5 +1777,8 @@ export function useStudioController() {
     dismissNotice,
     uploadFloorPlan: (file?: File) => void handleUpload(file),
     createProject: handleCreate,
+    openManagedProject,
+    renameManagedProject,
+    copyManagedProject,
   }
 }

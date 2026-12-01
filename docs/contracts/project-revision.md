@@ -8,10 +8,11 @@
 
 ## 요청 계약
 
-다음 세 경로는 요청 본문에 선택적으로 `expectedRevision`을 받습니다. 이는 사용자가 편집을 시작한 프로젝트의 버전입니다. 음수는 허용하지 않습니다.
+다음 경로는 요청 본문에 선택적으로 `expectedRevision`을 받습니다. 이는 사용자가 편집을 시작한 프로젝트의 버전입니다. 음수는 허용하지 않습니다.
 
 | 경로 | 기존 필드 | 추가 필드 |
 |---|---|---|
+| `PATCH /api/projects/{id}` | `name` | `expectedRevision` |
 | `PUT /api/projects/{id}/layout` | `furniture` | `expectedRevision` |
 | `PUT /api/projects/{id}/room` | `room` | `expectedRevision` |
 | `POST /api/projects/{id}/layout/commands` | `message`와 선택적인 `furnitureId` | `expectedRevision` |

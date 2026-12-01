@@ -231,6 +231,40 @@ describe("furniture search and real local workflow", () => {
     expect(ui.saved().furniture).toEqual([])
   })
 
+  it("uses a catalog preview for each category and returns to all without clearing the search", async () => {
+    const ui = await setup()
+    const categories = [...new Set(catalog.map((item) => item.category))]
+    for (const category of categories) {
+      const image = ui.button(category).querySelector("img")
+      expect(image, category).not.toBeNull()
+      const choices = catalog.filter((item) => item.category === category)
+      expect(
+        choices.some((item) =>
+          image!.getAttribute("src")?.endsWith(`/${item.id}.webp`)
+        )
+      ).toBe(true)
+    }
+    await ui.click("의자")
+    expect(ui.button("의자").getAttribute("aria-selected")).toBe("true")
+    await ui.type("가구 검색", "셸")
+    await ui.click("전체 보기")
+    expect(ui.button("전체 보기").getAttribute("aria-selected")).toBe("true")
+    expect(ui.input("가구 검색").value).toBe("셸")
+    expect(ui.catalogButtons()).toHaveLength(1)
+    await ui.click("셸 체어 거실에 놓기")
+    expect(ui.saved().furniture[0].catalogId).toBe("chair-shell")
+  })
+
+  it("returns to all categories with Home after a keyboard selection", async () => {
+    const ui = await setup()
+    await ui.click("의자")
+    await act(async () => ui.button("의자").focus())
+    await ui.key(ui.button("의자"), "Home")
+    expect(ui.button("전체 보기").getAttribute("aria-selected")).toBe("true")
+    expect(document.activeElement).toBe(ui.button("전체 보기"))
+    expect(ui.catalogButtons()).toHaveLength(catalog.length)
+  })
+
   it("shows model thumbnails in the catalog, selected furniture and summary, and falls back when an image fails", async () => {
     const ui = await setup()
     const row = ui.button("셸 체어 거실에 놓기").closest("li")!

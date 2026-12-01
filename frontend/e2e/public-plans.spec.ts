@@ -235,7 +235,7 @@ suite(
     for (const [query, name, area, meters] of plans) {
       const dialog = await selectPlan(page, query, name, area)
       await expect(dialog).toContainText(`전용 ${meters}㎡`)
-      await expect(dialog).toContainText(/방 [2-9]\d*개를 찾았어요/)
+      await expect(dialog).toContainText(/원본과 대조한 공간 (7|9|11)곳/)
       await dialog.getByRole("button", { name: "닫기" }).click()
       await expect(
         page.getByRole("textbox", { name: "이름", exact: true })
@@ -253,7 +253,28 @@ suite(
     const saved = savedResponse(page, "/projects/" + initial.id + "/room")
     await page.getByRole("button", { name: "구조 저장", exact: true }).click()
     const project = await projectResponse(await saved)
-    expect(project.room!.rooms.length).toBeGreaterThan(1)
+    expect(project.room!.rooms.map((room) => room.name)).toEqual(
+      expect.arrayContaining([
+        "침실 1",
+        "침실 2",
+        "침실 3",
+        "부부욕실",
+        "공용욕실",
+        "주방/식당",
+      ])
+    )
+    expect(
+      project.room!.openings.filter((opening) => opening.type === "door")
+    ).toHaveLength(7)
+    expect(
+      project.room!.openings.filter((opening) => opening.type === "window")
+    ).toHaveLength(4)
+    expect(
+      project
+        .room!.rooms.filter((r) => r.floorFinish === "stone")
+        .map((r) => r.name)
+        .sort()
+    ).toEqual(["공용욕실", "부부욕실", "현관"])
     await page.reload()
     expect((await read(request, initial.id)).room).toEqual(project.room)
   }
@@ -337,3 +358,72 @@ suite(
     expectPersistedProject(await read(request, source.id), source)
   }
 )
+
+for (const [name, roomCount, tiles, doors, windows] of [
+  ["고양지축 A-1블록 신혼희망타운 46A형", 9, ["욕실", "현관"], 4, 2],
+  [
+    "고양지축 A-1블록 신혼희망타운 55A형",
+    11,
+    ["공용욕실", "부부욕실", "현관"],
+    6,
+    5,
+  ],
+  ["인천가정 루원시티루에블리 49A형 (4층 이상)", 7, ["공용욕실", "현관"], 4, 3],
+  [
+    "부산기장 웨이브리즈 55A형",
+    13,
+    ["공용욕실", "다용도실", "부부욕실", "현관"],
+    9,
+    7,
+  ],
+  [
+    "부산기장 웨이브리즈 59A형",
+    13,
+    ["공용욕실", "다용도실", "부부욕실", "현관"],
+    9,
+    7,
+  ],
+  ["부산만덕5 e편한세상 금정산 39형", 5, ["욕실", "현관"], 3, 2],
+  ["부산만덕5 e편한세상 금정산 51형", 6, ["욕실", "현관"], 4, 3],
+] as const) {
+  suite(
+    `@narrow saves the ${name} interior and reopens it in 3D`,
+    async ({ page, request, projectIds }, info) => {
+      const initial = await prepare(
+        page,
+        info.project.name === "narrow",
+        projectIds
+      )
+      const dialog = await selectPlan(page, name.split(" ")[0], name)
+      await expect(dialog).toContainText(`원본과 대조한 공간 ${roomCount}곳`)
+      if (info.project.name === "narrow")
+        await dialog.getByRole("button", { name: "좌우 반전" }).click()
+      await dialog.getByRole("button", { name: "이 배치로 시작" }).click()
+      expectPersistedProject(await read(request, initial.id), initial)
+      const saved = savedResponse(page, "/projects/" + initial.id + "/room")
+      await page.getByRole("button", { name: "구조 저장", exact: true }).click()
+      const project = await projectResponse(await saved)
+      expect(
+        project
+          .room!.rooms.filter((r) => r.floorFinish === "stone")
+          .map((r) => r.name)
+          .sort()
+      ).toEqual(tiles)
+      expect(project.room!.rooms).toHaveLength(roomCount)
+      expect(project.room!.rooms.some((r) => r.name === "알파룸")).toBe(
+        name === "고양지축 A-1블록 신혼희망타운 55A형"
+      )
+      expect(
+        project.room!.openings.filter((o) => o.type === "door")
+      ).toHaveLength(doors)
+      expect(
+        project.room!.openings.filter((o) => o.type === "window")
+      ).toHaveLength(windows)
+      await page.reload()
+      await expect(
+        page.getByRole("radio", { name: "3D", exact: true })
+      ).toBeChecked()
+      expectPersistedProject(await read(request, initial.id), project)
+    }
+  )
+}

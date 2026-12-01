@@ -1,5 +1,17 @@
 import type { PlanRect } from "./floor-plan"
-import { round, type RoomDraft } from "./room-builder"
+import {
+  buildRoomModel,
+  oppositeSide,
+  round,
+  wallId,
+  type RoomDraft,
+} from "./room-builder"
+import { galmae74Trace, type TracedFloorPlan } from "./traced-floor-plan"
+import { jichuk46Trace, jichuk55Trace } from "./jichuk-floor-plans"
+import { gajeong49Trace } from "./gajeong-floor-plans"
+import { gijang55Trace, gijang59Trace } from "./gijang-floor-plans"
+import { mandeok39Trace, mandeok51Trace } from "./mandeok-floor-plans"
+import type { Point2 } from "./types"
 import gijang55A from "@/assets/public-plans/gijang-55a.webp"
 import gijang59A from "@/assets/public-plans/gijang-59a.webp"
 import mandeok39 from "@/assets/public-plans/mandeok-39.webp"
@@ -65,6 +77,7 @@ export type PublicFloorPlan = {
   floors?: string
   areaM2: number
   imageUrl: string
+  trace?: TracedFloorPlan
 }
 
 export const publicFloorPlans: PublicFloorPlan[] = [
@@ -74,14 +87,57 @@ export const publicFloorPlans: PublicFloorPlan[] = [
     floors: "4층 이상",
     areaM2: 49.99,
     imageUrl: gajeong49A,
+    trace: gajeong49Trace,
   },
-  { complex: jichuk, type: "46A", areaM2: 46.98, imageUrl: jichuk46A },
-  { complex: jichuk, type: "55A", areaM2: 55.76, imageUrl: jichuk55A },
-  { complex: galmae, type: "74A", areaM2: 74.95, imageUrl: galmae74A },
-  { complex: gijang, type: "55A", areaM2: 55.99, imageUrl: gijang55A },
-  { complex: gijang, type: "59A", areaM2: 59.99, imageUrl: gijang59A },
-  { complex: mandeok, type: "39", areaM2: 39.7393, imageUrl: mandeok39 },
-  { complex: mandeok, type: "51", areaM2: 51.5837, imageUrl: mandeok51 },
+  {
+    complex: jichuk,
+    type: "46A",
+    areaM2: 46.98,
+    imageUrl: jichuk46A,
+    trace: jichuk46Trace,
+  },
+  {
+    complex: jichuk,
+    type: "55A",
+    areaM2: 55.76,
+    imageUrl: jichuk55A,
+    trace: jichuk55Trace,
+  },
+  {
+    complex: galmae,
+    type: "74A",
+    areaM2: 74.95,
+    imageUrl: galmae74A,
+    trace: galmae74Trace,
+  },
+  {
+    complex: gijang,
+    type: "55A",
+    areaM2: 55.99,
+    imageUrl: gijang55A,
+    trace: gijang55Trace,
+  },
+  {
+    complex: gijang,
+    type: "59A",
+    areaM2: 59.99,
+    imageUrl: gijang59A,
+    trace: gijang59Trace,
+  },
+  {
+    complex: mandeok,
+    type: "39",
+    areaM2: 39.7393,
+    imageUrl: mandeok39,
+    trace: mandeok39Trace,
+  },
+  {
+    complex: mandeok,
+    type: "51",
+    areaM2: 51.5837,
+    imageUrl: mandeok51,
+    trace: mandeok51Trace,
+  },
 ]
 
 export function publicPlanName(plan: PublicFloorPlan) {
@@ -121,7 +177,11 @@ export function orientDetectedRooms(
     width: Math.max(...draft.rooms.map((room) => room.x + room.width)),
     height: Math.max(...draft.rooms.map((room) => room.z + room.depth)),
   }
-  return {
+  const mirror = (p: Point2): Point2 => [
+    orientation.horizontal ? round(bounds.width - p[0]) : p[0],
+    orientation.vertical ? round(bounds.height - p[1]) : p[1],
+  ]
+  const flipped: RoomDraft = {
     ...draft,
     rooms: draft.rooms.map((room) => {
       const { x, y } = orientPlanRect(
@@ -129,7 +189,36 @@ export function orientDetectedRooms(
         bounds,
         orientation
       )
-      return { ...room, x, z: y }
+      const openSides = room.openSides?.map((side) => {
+        const flip =
+          side === "east" || side === "west"
+            ? orientation.horizontal
+            : orientation.vertical
+        return flip ? oppositeSide[side] : side
+      })
+      const flippedRoom = { ...room, x, z: y, ...(openSides && { openSides }) }
+      if (room.notch) {
+        const north = room.notch.corner.startsWith("n") !== orientation.vertical
+        const west = room.notch.corner.endsWith("w") !== orientation.horizontal
+        flippedRoom.notch = {
+          ...room.notch,
+          corner: north ? (west ? "nw" : "ne") : west ? "sw" : "se",
+        }
+      }
+      return flippedRoom
     }),
   }
+  if (!draft.initialOpenings?.length) return flipped
+  // Referencing the reflected start and end keeps opening offsets on the same end of each wall.
+  const walls = new Map(
+    buildRoomModel(draft).walls.map((wall) => [
+      wall.id,
+      wallId({ a: mirror(wall.a), b: mirror(wall.b) }),
+    ])
+  )
+  flipped.initialOpenings = draft.initialOpenings.flatMap((opening) => {
+    const reflected = walls.get(opening.wallId)
+    return reflected ? [{ ...opening, wallId: reflected }] : []
+  })
+  return flipped
 }

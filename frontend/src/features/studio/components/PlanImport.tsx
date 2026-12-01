@@ -18,13 +18,13 @@ import {
   diagnosePlan,
   planToDraft,
   toGrayscale,
-  type PlanAnalysis,
   type PlanRect,
   type PlanWarning,
 } from "@/features/studio/floor-plan"
 import {
   buildRoomModel,
   clampArea,
+  roomPolygon,
   squareMetersPerPyeong,
   round,
   type RoomDraft,
@@ -44,6 +44,7 @@ import {
   type PublicFloorPlan,
 } from "../public-floor-plans"
 import type { RoomModel } from "../types"
+import { traceFloorPlan } from "../traced-floor-plan"
 import { PublicPlanFinder, PublicPlanOrientation } from "./PublicPlanFinder"
 import { MeterField } from "./MeterField"
 
@@ -57,7 +58,12 @@ type Source = {
   publicPlan?: PublicFloorPlan
 }
 
-type Found = { draft: RoomDraft; analysis: PlanAnalysis; crop: Crop }
+type Found = {
+  draft: RoomDraft
+  regions: PlanRect[]
+  crop: Crop
+  traced?: boolean
+}
 
 type Status = "empty" | "loading" | "ready" | "analyzing" | "found" | "failed"
 
@@ -264,31 +270,50 @@ export function PlanImport({
       if (found) {
         context.lineWidth = 2
         context.font = `700 14px ${getComputedStyle(document.body).fontFamily}`
-        found.analysis.regions.forEach((region, index) => {
+        found.regions.forEach((rect, index) => {
           const { x, y } = orientPlanRect(
             {
-              ...region.rect,
-              x: found.crop.x + region.rect.x,
-              y: found.crop.y + region.rect.y,
+              ...rect,
+              x: found.crop.x + rect.x,
+              y: found.crop.y + rect.y,
             },
             source,
             orientation
           )
-          context.globalAlpha = 0.6
+          context.globalAlpha = found.traced ? 0.18 : 0.6
           context.fillStyle = brandWeak
-          context.fillRect(x, y, region.rect.width, region.rect.height)
+          const room = found.draft.rooms[index]
+          if (room?.notch) {
+            context.beginPath()
+            roomPolygon(room).forEach(([px, pz], i) => {
+              const u = (px - room.x) / room.width,
+                v = (pz - room.z) / room.depth
+              const dx = x + (orientation.horizontal ? 1 - u : u) * rect.width
+              const dy = y + (orientation.vertical ? 1 - v : v) * rect.height
+              if (i === 0) context.moveTo(dx, dy)
+              else context.lineTo(dx, dy)
+            })
+            context.closePath()
+            context.fill()
+          } else context.fillRect(x, y, rect.width, rect.height)
           context.globalAlpha = 1
           context.strokeStyle = brand
-          context.strokeRect(x, y, region.rect.width, region.rect.height)
+          if (room?.notch) context.stroke()
+          else context.strokeRect(x, y, rect.width, rect.height)
           context.fillStyle = ink
-          context.fillText(String(index + 1), x + 6, y + 18)
+          if (!found.traced) context.fillText(String(index + 1), x + 6, y + 18)
         })
       }
     },
     [source, crop, found, orientation]
   )
 
-  function findRooms(target: Source, region: Crop, areaPyeong: number) {
+  function findRooms(
+    target: Source,
+    region: Crop,
+    areaPyeong: number,
+    fullImage: boolean
+  ) {
     const work = workRef.current
     cancelImportWork(work)
     const generation = work.generation
@@ -299,6 +324,15 @@ export function PlanImport({
       work.timer = null
       if (generation !== work.generation) return
       try {
+        if (fullImage && target.publicPlan?.trace) {
+          setFound({
+            ...traceFloorPlan(target.publicPlan.trace, target, areaPyeong),
+            traced: true,
+            crop: region,
+          })
+          setStatus("found")
+          return
+        }
         const pixels = pixelsOf(target, region)
         if (!pixels) throw new Error(imageReadError)
         const { gray, alpha } = toGrayscale(
@@ -320,7 +354,11 @@ export function PlanImport({
           )
           return
         }
-        setFound({ draft, analysis, crop: region })
+        setFound({
+          draft,
+          regions: analysis.regions.map((r) => r.rect),
+          crop: region,
+        })
         setStatus("found")
       } catch {
         setStatus("failed")
@@ -402,7 +440,7 @@ export function PlanImport({
         setArea(areaRef.current)
       }
       setSource(next)
-      findRooms(next, fullCrop(next), clampArea(areaRef.current))
+      findRooms(next, fullCrop(next), clampArea(areaRef.current), true)
     } catch {
       if (generation !== work.generation) return
       work.controller = null
@@ -477,6 +515,7 @@ export function PlanImport({
     }
   }
 
+  const traced = found?.traced
   const busy = status === "loading" || status === "analyzing"
   const statusText =
     status === "loading"
@@ -484,7 +523,9 @@ export function PlanImport({
       : status === "analyzing"
         ? "방을 찾고 있어요"
         : found
-          ? `방 ${found.draft.rooms.length}개를 찾았어요`
+          ? traced
+            ? `원본과 대조한 공간 ${found.draft.rooms.length}곳`
+            : `방 ${found.draft.rooms.length}개를 찾았어요`
           : source
             ? crop
               ? `고른 영역 ${crop.width} × ${crop.height}px`
@@ -628,6 +669,13 @@ export function PlanImport({
                       </select>
                     </label>
                   )}
+                  {traced && (
+                    <Type variant="caption">
+                      {source.publicPlan.trace?.note ??
+                        "발코니와 대피공간을 제외한 가구 배치용 초안이에요."}{" "}
+                      방 크기와 문 위치는 구조에서 조정할 수 있어요.
+                    </Type>
+                  )}
                   <PublicPlanOrientation
                     orientation={orientation}
                     onChange={setOrientation}
@@ -688,14 +736,15 @@ export function PlanImport({
               </Type>
 
               {error && <Callout tone="critical" description={error} />}
-              {warnings.map((warning) => (
-                <Callout
-                  key={warning}
-                  tone="warning"
-                  title={warningText[warning].title}
-                  description={warningText[warning].description}
-                />
-              ))}
+              {!traced &&
+                warnings.map((warning) => (
+                  <Callout
+                    key={warning}
+                    tone="warning"
+                    title={warningText[warning].title}
+                    description={warningText[warning].description}
+                  />
+                ))}
 
               <div className="plan-import-guide">
                 <Type variant="heading" as="h3">
@@ -765,7 +814,8 @@ export function PlanImport({
                       findRooms(
                         source,
                         crop ?? fullCrop(source),
-                        clampArea(area)
+                        clampArea(area),
+                        crop === null
                       )
                     }
                   >

@@ -564,6 +564,41 @@ describe("useStudioController project switching", () => {
   })
 })
 
+it("keeps the newest material visible while two server saves complete and retries a failed finish", async () => {
+  const app = await setup({ ...projectA, revision: 0 })
+  act(() => {
+    void app.get().setFinish(0, "floorFinish", "walnut")
+    void app.get().setFinish(0, "wallFinish", "sage")
+  })
+  await flush()
+  const latest = app.get().project.room!
+  expect(latest.rooms[0]).toMatchObject({
+    floorFinish: "walnut",
+    wallFinish: "sage",
+  })
+  expect(calls("saveRoom")).toHaveLength(1)
+  const first = {
+    ...latest,
+    rooms: latest.rooms.map(({ wallFinish: _wall, ...room }) => room),
+  }
+  calls("saveRoom")[0].resolve({ ...projectA, room: first, revision: 1 })
+  await flush()
+  expect(app.get().project.room?.rooms[0].wallFinish).toBe("sage")
+  expect((calls("saveRoom")[1].arg as Project).revision).toBe(1)
+  calls("saveRoom")[1].reject(new Error("offline"))
+  await flush()
+  expect(app.get().dirty).toBe(true)
+  act(() => app.get().saveProject())
+  await flush()
+  expect(calls("saveRoom")).toHaveLength(3)
+  calls("saveRoom")[2].resolve({ ...projectA, room: latest, revision: 2 })
+  await flush()
+  expect(app.get().project.room?.rooms[0]).toMatchObject({
+    floorFinish: "walnut",
+    wallFinish: "sage",
+  })
+})
+
 it("renames after the latest furniture write and does not duplicate an unapplied room draft", async () => {
   const app = await setup({ ...projectA, revision: 2 })
   await act(() => app.get().addFurniture("chair-shell"))

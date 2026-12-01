@@ -7,6 +7,7 @@ import {
 import { buildRoomGroup, buildDimensionRoom } from "../room-geometry"
 import { makeFurnitureModel, disposeGroup } from "../scene-models"
 import { overviewDistance } from "../overview-camera"
+import { loadFloorMaps } from "../floor-patterns"
 import type { Project, RoomLabel, Point2 } from "../types"
 import { imageDimensions, type ShotSettings, type ReadCamera } from "./types"
 
@@ -242,7 +243,7 @@ export async function captureShot(
     )
   }
   const stage = new THREE.Group()
-  let floorMap: THREE.Texture | undefined
+  let floorMaps = new Map<string, THREE.Texture>()
   let light: THREE.DirectionalLight | undefined
   let disposed = false
   try {
@@ -289,27 +290,21 @@ export async function captureShot(
     await whileActive(frame(), signal)
     signal.throwIfAborted()
     if (project.room) {
-      const loadingFloor = new THREE.TextureLoader()
-        .loadAsync(import.meta.env.BASE_URL + "models/finishes/oak-floor.webp")
-        .then((texture) => {
-          if (signal.aborted) {
-            texture.dispose()
-            return undefined
-          }
-          return texture
-        })
-        .catch(() => undefined)
-      floorMap = await whileActive(loadingFloor, signal)
-      if (floorMap) {
-        floorMap.colorSpace = THREE.SRGBColorSpace
-        floorMap.wrapS = floorMap.wrapT = THREE.RepeatWrapping
-        floorMap.repeat.set(1 / 2.4, 1 / 1.2)
-      }
+      const room = project.room
+      const ready = new Promise<void>((resolve) => {
+        floorMaps = loadFloorMaps(
+          room.rooms,
+          renderer.capabilities.getMaxAnisotropy(),
+          new THREE.LoadingManager(resolve)
+        )
+        if (!floorMaps.size) resolve()
+      })
+      await whileActive(ready, signal)
       signal.throwIfAborted()
       const shell = buildRoomGroup(project.room, mode, view?.doorAngles, {
         overview: settings.camera !== "editor" || !focusRoom,
         focusRoom: settings.camera === "editor" ? focusRoom : undefined,
-        floorMap,
+        floorMaps,
       })
       shell.traverse((node) => {
         if (node instanceof THREE.Sprite) node.visible = false
@@ -370,7 +365,7 @@ export async function captureShot(
   } finally {
     disposed = true
     disposeGroup(stage)
-    floorMap?.dispose()
+    for (const texture of floorMaps.values()) texture.dispose()
     light?.shadow.dispose()
     renderer.dispose()
     renderer.forceContextLoss()

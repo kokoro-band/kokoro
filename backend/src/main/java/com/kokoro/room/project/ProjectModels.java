@@ -123,20 +123,30 @@ public final class ProjectModels {
             @NotNull Double z,
             @NotNull Double rotation,
             @NotBlank String color,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Boolean locked,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String variantId,
             @JsonInclude(JsonInclude.Include.NON_NULL) FurnitureSize size
     ) {
-        /** Catalog furniture takes its footprint from the catalog and carries no size. */
-        public FurnitureItem(String id, String catalogId, String name, String category,
-                             Double x, Double z, Double rotation, String color) {
-            this(id, catalogId, name, category, x, z, rotation, color, null);
+        public FurnitureItem(String id, String catalogId, String name, String category, Double x, Double z,
+                             Double rotation, String color) {
+            this(id, catalogId, name, category, x, z, rotation, color, null, null, null);
+        }
+
+        public FurnitureItem(String id, String catalogId, String name, String category, Double x, Double z,
+                             Double rotation, String color, FurnitureSize size) {
+            this(id, catalogId, name, category, x, z, rotation, color, null, null, size);
+        }
+
+        public boolean lockEnabled() {
+            return Boolean.TRUE.equals(locked);
         }
 
         public FurnitureItem moved(double x, double z) {
-            return new FurnitureItem(id, catalogId, name, category, x, z, rotation, color, size);
+            return new FurnitureItem(id, catalogId, name, category, x, z, rotation, color, locked, variantId, size);
         }
 
         public FurnitureItem rotated(double rotation) {
-            return new FurnitureItem(id, catalogId, name, category, x, z, rotation, color, size);
+            return new FurnitureItem(id, catalogId, name, category, x, z, rotation, color, locked, variantId, size);
         }
     }
 
@@ -155,8 +165,14 @@ public final class ProjectModels {
             FloorPlan floorPlan,
             List<FurnitureItem> furniture,
             Instant updatedAt,
-            long revision
-    ) {}
+            long revision,
+            @JsonInclude(JsonInclude.Include.NON_NULL) JsonNode floors
+    ) {
+        public RenovationProject(String id, String ownerId, String name, String roomType, Dimensions dimensions,
+                                 RoomModel room, FloorPlan floorPlan, List<FurnitureItem> furniture, Instant updatedAt, long revision) {
+            this(id, ownerId, name, roomType, dimensions, room, floorPlan, furniture, updatedAt, revision, null);
+        }
+    }
 
     public record SaveRoomRequest(@NotNull @Valid RoomModel room, @PositiveOrZero Long expectedRevision) {}
 

@@ -75,6 +75,71 @@ class ProjectRevisionIntegrationTest {
     }
 
     @Test
+    void duplicatesAllStoredFloorsAndFurnitureOptionsIndependently() throws Exception {
+        String id = create();
+        layout(id, Map.of("furniture", furniture("locked-chair")));
+        jdbc.update("UPDATE projects SET floors = ?::jsonb WHERE id = ?",
+                """
+                [{"id":"base","name":"1층","elevation":0,"height":2.4},
+                 {"id":"upper","name":"2층","elevation":2.4,"height":2.4,
+                  "room":{"rooms":[{"name":"침실","finish":{"floor":"walnut-plank"}}]},
+                  "furniture":[{"id":"upper-chair","locked":true,"variantId":"source-walnut"}]}]
+                """, id);
+        jdbc.update("UPDATE furniture_items SET locked = true, variant_id = 'source-walnut' WHERE project_id = ?", id);
+        var copy = json(duplicate(id, Map.of("name","다층 사본")).andExpect(status().isCreated()).andReturn());
+        String copyId = copy.path("id").asString();
+        assertEquals("walnut-plank", copy.at("/floors/1/room/rooms/0/finish/floor").asText());
+        assertEquals(read(id).path("floors"), copy.path("floors"));
+        var edited = new java.util.HashMap<>(furniture("locked-chair").get(0));
+        edited.put("locked", false);
+        assertEquals(200, layout(copyId, Map.of("furniture", List.of(edited))).getResponse().getStatus());
+        assertEquals(copy.path("floors"), read(copyId).path("floors"));
+        assertTrue(read(id).at("/furniture/0/locked").asBoolean());
+        assertEquals(jdbc.queryForObject("SELECT floors::text FROM projects WHERE id=?", String.class, id),
+                jdbc.queryForObject("SELECT floors::text FROM projects WHERE id=?", String.class, copyId));
+        assertEquals("source-walnut", copy.at("/furniture/0/variantId").asText());
+        assertTrue(copy.at("/furniture/0/locked").asBoolean());
+        rename(copyId, Map.of("name", "사본 편집")).andExpect(status().isOk());
+        assertEquals("버전 검사", read(id).path("name").asText());
+    }
+
+    @Test
+    void oldClientCanEditAnotherItemWithoutClearingOptionsButCannotMoveOrRemoveALockedItem() throws Exception {
+        String id = create();
+        var chair = furniture("locked-chair").get(0);
+        var neighbor = new java.util.HashMap<>(furniture("neighbor").get(0));
+        layout(id, Map.of("furniture", List.of(chair, neighbor)));
+        jdbc.update("UPDATE furniture_items SET locked = true, variant_id = 'source-walnut' WHERE project_id = ? AND id = 'locked-chair'", id);
+        neighbor.put("x", 4);
+        var saved = layout(id, Map.of("furniture", List.of(chair, neighbor), "expectedRevision",1));
+        assertEquals(200, saved.getResponse().getStatus());
+        assertEquals("source-walnut", read(id).at("/furniture/0/variantId").asText());
+        assertTrue(read(id).at("/furniture/0/locked").asBoolean());
+        for (var field : List.of("x", "z", "rotation")) {
+            var moved = new java.util.HashMap<>(chair);
+            moved.put(field, 9);
+            assertEquals(400, layout(id, Map.of("furniture", List.of(moved, neighbor), "expectedRevision",2)).getResponse().getStatus());
+        }
+        assertEquals(400, layout(id, Map.of("furniture", List.of(neighbor), "expectedRevision",2)).getResponse().getStatus());
+        assertRevision(read(id), 2);
+        var unlocked = new java.util.HashMap<>(chair);
+        unlocked.put("locked", false);
+        assertEquals(200, layout(id, Map.of("furniture", List.of(unlocked, neighbor), "expectedRevision",2)).getResponse().getStatus());
+        assertEquals(200, layout(id, Map.of("furniture", List.of(neighbor), "expectedRevision",3)).getResponse().getStatus());
+    }
+
+    @Test
+    void refusesMalformedFurnitureOptionBeforeSavingIt() throws Exception {
+        String id = create();
+        for (String invalid : List.of("not a variant", "x".repeat(101))) {
+            var item = new java.util.HashMap<>(furniture("chair").get(0));
+            item.put("variantId", invalid);
+            assertEquals(400, layout(id, Map.of("furniture", List.of(item))).getResponse().getStatus());
+        }
+        assertRevision(read(id), 0);
+    }
+
+    @Test
     void editsPreserveOriginalRoomFinishAndStoredUpperFloors() throws Exception {
         String id = create();
         layout(id, Map.of("furniture", furniture("original-chair")));

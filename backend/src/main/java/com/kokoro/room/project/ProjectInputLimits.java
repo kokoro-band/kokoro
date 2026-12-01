@@ -52,6 +52,8 @@ public final class ProjectInputLimits {
             text(item.catalogId(), 100, "가구 카탈로그 식별자는 공백이 아닌 100자 이내 값이어야 합니다.");
             text(item.name(), 200, "가구 이름은 공백이 아닌 200자 이내 값이어야 합니다.");
             text(item.color(), 20, "가구 색상은 공백이 아닌 20자 이내 값이어야 합니다.");
+            if (item.variantId() != null && (item.variantId().length() > 100 || !item.variantId().matches("[a-z0-9]+(?:-[a-z0-9]+)*")))
+                throw new ResponseStatusException(BAD_REQUEST, "가구 변형 식별자는 소문자와 숫자 및 하이픈으로 만든 100자 이내 값이어야 합니다.");
             if (RESERVED_IDS.contains(item.id()) || RESERVED_IDS.contains(item.catalogId()))
                 throw new ResponseStatusException(BAD_REQUEST, "사용할 수 없는 가구 식별자입니다.");
             if (item.category() == null || !FurnitureCatalog.CATEGORIES.contains(item.category()))

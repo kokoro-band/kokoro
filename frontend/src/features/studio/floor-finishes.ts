@@ -8,11 +8,13 @@ export type FloorFinishEdit = { roomFinishes: Map<string, RoomFinishes[]> }
 function materials({
   floorFinish,
   wallFinish,
+  ceilingFinish,
   finish,
 }: RoomLabel): RoomFinishes {
   return {
     ...(floorFinish != null && { floorFinish }),
     ...(wallFinish != null && { wallFinish }),
+    ...(ceilingFinish != null && { ceilingFinish }),
     ...(finish != null && { finish }),
   }
 }
@@ -83,6 +85,7 @@ export function restoreFloorFinishes(project: Project, edit: FloorFinishEdit) {
           {
             floorFinish: _floor,
             wallFinish: _wall,
+            ceilingFinish: _ceiling,
             finish: _finish,
             ...structure
           },

@@ -5,6 +5,7 @@ import { floorTextureUrl } from "../floor-patterns"
 import { formatPrice } from "../format"
 import {
   finishCatalog,
+  finishSurfaces,
   selectedFinish,
   studioCatalog,
   roomQuote,
@@ -14,6 +15,12 @@ import { activeFloorId, floorEntries } from "../floors"
 import type { FinishScope } from "../floor-finishes"
 import type { Project, RoomModel } from "../types"
 import "./room-finishes.css"
+
+const surfaceNames: Record<Surface, string> = {
+  floorFinish: "바닥재",
+  wallFinish: "벽 마감재",
+  ceilingFinish: "천장 도장",
+}
 
 export function FinishPalette({
   project,
@@ -77,8 +84,8 @@ export function FinishPalette({
       )}
       {draggable && (
         <p className="finish-drag-help">
-          바닥재는 방 바닥에 끌어 놓으세요. 3D에서 안쪽 벽면에 놓으면 그 방의 벽
-          전체에 적용돼요.
+          마감재를 도면 위에 끌어 놓으세요. 천장 도장은 3D 눈높이 보기에서
+          천장에 놓을 수 있어요.
         </p>
       )}
       {scope !== "house" &&
@@ -89,9 +96,9 @@ export function FinishPalette({
             최근 도면의 마감 가져오기
           </button>
         )}
-      {(["floorFinish", "wallFinish"] as const).map((surface) => (
+      {finishSurfaces.map((surface) => (
         <fieldset key={surface}>
-          <legend>{surface === "floorFinish" ? "바닥재" : "벽 마감재"}</legend>
+          <legend>{surfaceNames[surface]}</legend>
           {Object.entries(finishCatalog[surface]).map(([id, finish]) => {
             const fromSource = !Object.hasOwn(studioCatalog[surface], id)
             if (
@@ -134,7 +141,11 @@ export function FinishPalette({
                 />
                 <span>
                   {finish.name}
-                  <small>㎡당 {formatPrice(finish.price)}</small>
+                  <small>
+                    {id === "original"
+                      ? "추가 재료비 없음"
+                      : `㎡당 ${formatPrice(finish.price)}`}
+                  </small>
                 </span>
                 {selected && (
                   <span aria-hidden="true" className="finish-check">
@@ -194,6 +205,14 @@ export function FinishEstimate({
             </span>
             <b>{formatPrice(q.wallCost)}</b>
           </p>
+          {q.ceilingCost > 0 && (
+            <p>
+              <span>
+                {q.ceiling.name} 천장 {q.floorArea.toFixed(2)}㎡
+              </span>
+              <b>{formatPrice(q.ceilingCost)}</b>
+            </p>
+          )}
           <small>문과 창 {q.openingArea.toFixed(2)}㎡ 차감</small>
         </details>
       ))}

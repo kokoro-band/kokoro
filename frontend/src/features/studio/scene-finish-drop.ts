@@ -27,6 +27,10 @@ export function createFinishPicker(
     if (!hit?.face) return null
     const x = hit.point.x + model.bounds.width / 2
     const z = hit.point.z + model.bounds.depth / 2
+    if (hit.object.userData.finishCeiling) {
+      const index = roomAtPoint(model.rooms, x, z)
+      return index < 0 ? null : { index, surface: "ceilingFinish" }
+    }
     const normal = hit.face.normal
     if (hit.object === floor && normal.z > 0.99) {
       const index = roomAtPoint(model.rooms, x, z)
@@ -85,13 +89,19 @@ export function bindFinishDrop(
       if (target && allowed) apply(target.index, finish.surface, finish.id)
       return
     }
-    const surface = finish.surface === "floorFinish" ? "바닥" : "벽 전체"
+    const surface = {
+      floorFinish: "바닥",
+      wallFinish: "벽 전체",
+      ceilingFinish: "천장",
+    }[finish.surface]
     const message =
       target && allowed
         ? `${model.rooms[target.index].name} ${surface}에 ${finish.name} 적용`
         : finish.surface === "floorFinish"
           ? "방 바닥에 놓으세요"
-          : "3D에서 방 안쪽 벽면에 놓으세요"
+          : finish.surface === "ceilingFinish"
+            ? "눈높이 보기에서 천장에 놓으세요"
+            : "3D에서 방 안쪽 벽면에 놓으세요"
     if (hint.textContent !== message) hint.textContent = message
     hint.hidden = false
   }

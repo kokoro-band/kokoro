@@ -124,6 +124,8 @@ public class RoomModelValidator {
                     }
                     if (label.floorFinish() != null && !FINISHES.path("floorFinish").has(label.floorFinish()))
                         add(errors, path + ".floorFinish", "등록된 바닥재를 골라 주세요.");
+                    if (label.ceilingFinish() != null && !FINISHES.path("ceilingFinish").has(label.ceilingFinish()))
+                        add(errors, path + ".ceilingFinish", "등록된 천장 도장을 골라 주세요.");
                     if (label.wallFinish() != null && !FINISHES.path("wallFinish").has(label.wallFinish()))
                         add(errors, path + ".wallFinish", "등록된 벽 마감재를 골라 주세요.");
                     if (label.finish() != null) {

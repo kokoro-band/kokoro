@@ -27,7 +27,7 @@ import type {
 
 const colors = {
   floorEdge: "#A99780",
-  ceiling: "#F4F2EC",
+  ceiling: finishCatalog.ceilingFinish.original.color,
   exteriorWall: "#DDD2C1",
   interiorWall: "#EFE5D6",
   glass: "#B6CAC9",
@@ -530,7 +530,8 @@ function buildCeiling(
   outline: Point2[],
   height: number,
   offsetX: number,
-  offsetZ: number
+  offsetZ: number,
+  color = colors.ceiling
 ) {
   const shape = new THREE.Shape(
     outline.map(([x, z]) => new THREE.Vector2(x + offsetX, -(z + offsetZ)))
@@ -538,13 +539,14 @@ function buildCeiling(
   const mesh = new THREE.Mesh(
     new THREE.ShapeGeometry(shape),
     new THREE.MeshStandardMaterial({
-      color: colors.ceiling,
+      color,
       roughness: 0.95,
       side: THREE.BackSide,
     })
   )
   mesh.rotation.x = -Math.PI / 2
   mesh.position.y = height
+  mesh.userData.finishCeiling = true
   return mesh
 }
 
@@ -1109,6 +1111,20 @@ export function buildRoomGroup(
 
   if (mode === "vr") {
     group.add(buildCeiling(model.outline, wallHeight, offsetX, offsetZ))
+    for (const room of model.rooms) {
+      if (!room.ceilingFinish || room.ceilingFinish === "original") continue
+      const paint = finishCatalog.ceilingFinish[room.ceilingFinish]
+      // Keep the original ceiling above gaps in the plan. The painted face sits just below it.
+      group.add(
+        buildCeiling(
+          room.polygon,
+          wallHeight - 0.001,
+          offsetX,
+          offsetZ,
+          paint.color
+        )
+      )
+    }
   }
 
   const labelHeight =

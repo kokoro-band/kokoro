@@ -2,7 +2,13 @@ import source from "../../../../docs/contracts/room-finishes.json?raw"
 import original from "../../../../docs/contracts/finish-catalog.json?raw"
 import type { FinishItem, Point2, RoomLabel, RoomModel, Wall } from "./types"
 
-export type Surface = "floorFinish" | "wallFinish"
+type BaseSurface = "floorFinish" | "wallFinish"
+export const finishSurfaces = [
+  "floorFinish",
+  "wallFinish",
+  "ceilingFinish",
+] as const
+export type Surface = (typeof finishSurfaces)[number]
 type Finish = {
   name: string
   color: string
@@ -13,6 +19,7 @@ export const studioCatalog: Catalog = JSON.parse(source)
 export const sourceCatalog: Record<Surface, Record<string, FinishItem>> = {
   floorFinish: {},
   wallFinish: {},
+  ceilingFinish: {},
 }
 const sourceItems: FinishItem[] = JSON.parse(original).items
 for (const item of sourceItems) {
@@ -20,13 +27,20 @@ for (const item of sourceItems) {
     item
 }
 export const finishCatalog: Catalog = {
+  ceilingFinish: studioCatalog.ceilingFinish,
   floorFinish: { ...studioCatalog.floorFinish, ...sourceCatalog.floorFinish },
   wallFinish: { ...studioCatalog.wallFinish, ...sourceCatalog.wallFinish },
 }
-export const defaultFinishes = { floorFinish: "oak", wallFinish: "linen" }
+export const defaultFinishes = {
+  floorFinish: "oak",
+  wallFinish: "linen",
+  ceilingFinish: "original",
+}
 const kinds = { floorFinish: "floor", wallFinish: "wall" } as const
 
 export function selectedFinish(room: RoomLabel, surface: Surface) {
+  if (surface === "ceilingFinish")
+    return room.ceilingFinish ?? defaultFinishes.ceilingFinish
   return (
     room[surface] ??
     (room.finish ? room.finish[kinds[surface]] : defaultFinishes[surface])
@@ -65,10 +79,15 @@ export function finishSelection(
   let changed = false
   const rooms = model.rooms.map((room, i) => {
     if (index !== null && index !== i) return room
-    const kind = kinds[surface]
     if (selectedFinish(room, surface) === id) return room
     changed = true
     const next = { ...room }
+    if (surface === "ceilingFinish") {
+      if (id === defaultFinishes.ceilingFinish) delete next.ceilingFinish
+      else next.ceilingFinish = id
+      return next
+    }
+    const kind = kinds[surface]
     if (Object.hasOwn(sourceCatalog[surface], id)) {
       // Entering the source catalog otherwise turns an implicit native finish into an unselected surface.
       const otherSurface =
@@ -155,13 +174,15 @@ export function roomQuote(model: RoomModel, room: RoomLabel) {
   wallArea = Math.max(0, wallArea - openingArea)
   const floor = finishCatalog.floorFinish[finishId(room, "floorFinish")]
   const wall = finishCatalog.wallFinish[finishId(room, "wallFinish")]
-  function cost(surface: Surface, area: number, price: number) {
+  function cost(surface: BaseSurface, area: number, price: number) {
     if (room.finish && !room[surface]) {
       if (!room.finish[kinds[surface]]) return 0
       area = Math.round(area * 100) / 100
     }
     return Math.round(area * price)
   }
+  const ceiling = finishCatalog.ceilingFinish[finishId(room, "ceilingFinish")]
+  const ceilingCost = Math.round(floorArea * ceiling.price)
   const floorCost = cost("floorFinish", floorArea, floor.price)
   const wallCost = cost("wallFinish", wallArea, wall.price)
   return {
@@ -172,6 +193,8 @@ export function roomQuote(model: RoomModel, room: RoomLabel) {
     openingArea,
     floorCost,
     wallCost,
-    total: floorCost + wallCost,
+    ceiling,
+    ceilingCost,
+    total: floorCost + wallCost + ceilingCost,
   }
 }

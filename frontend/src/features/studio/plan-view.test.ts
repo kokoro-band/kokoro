@@ -61,6 +61,15 @@ it("draws the toilet bowl outline, sink basin and front of the refrigerator", ()
       ).material.color.getHex()
     )
   }
+  expect(surface("bath-slim-vanity", 0.24, 0.05)).not.toBe(
+    surface("bath-slim-vanity", 0, 0.05)
+  )
+  expect(surface("bath-glass-shower", 0.117, -0.259)).not.toBe(
+    surface("bath-glass-shower", 0, 0)
+  )
+  expect(surface("kitchen-induction-base", -0.15, 0)).not.toBe(
+    surface("kitchen-induction-base", -0.024, 0)
+  )
   expect(surface("kitchen-fridge", -0.224, 0.286)).toBeDefined()
   expect(surface("kitchen-fridge", 0.18, 0.286)).toBeUndefined()
   expect(surface("kitchen-fridge", 0.18, 0.2)).toBeDefined()

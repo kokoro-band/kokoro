@@ -417,6 +417,9 @@ def furniture_from_parts(item):
         label = part["label"]
         metal = part.get("metal", 0)
         surface = mat(label, part.get("color", item["color"]), 0.4 if metal else 0.65, metal)
+        if "opacity" in part:
+            surface.node_tree.nodes.get("Principled BSDF").inputs["Alpha"].default_value = part["opacity"]
+            surface.surface_render_method = "BLENDED"
         if "path" in part:
             points = [(x, -z, y) for x, y, z in part["path"]]
             for start, end in pairwise(points):
@@ -1405,6 +1408,9 @@ builders = {
     "bath-compact-toilet": (furniture_from_parts, 0.78),
     "kitchen-sink-unit": (furniture_from_parts, 1.14),
     "kitchen-fridge": (furniture_from_parts, 1.72),
+    "bath-slim-vanity": (furniture_from_parts, 0.98),
+    "bath-glass-shower": (furniture_from_parts, 2.02),
+    "kitchen-induction-base": (furniture_from_parts, 0.9),
 }
 
 

@@ -48,7 +48,10 @@ function instantiateFurnitureModel(template: THREE.Group, item: CatalogItem) {
   model.traverse((object) => {
     object.userData.sharedAsset = true
     if (object instanceof THREE.Mesh) {
-      object.castShadow = true
+      const materials = Array.isArray(object.material)
+        ? object.material
+        : [object.material]
+      object.castShadow = materials.some((material) => !material.transparent)
       object.receiveShadow = true
     }
   })

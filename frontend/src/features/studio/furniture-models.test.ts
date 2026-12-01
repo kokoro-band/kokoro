@@ -55,6 +55,9 @@ const modelHeights: Record<string, number> = {
   "bath-compact-toilet": 0.78,
   "kitchen-sink-unit": 1.14,
   "kitchen-fridge": 1.72,
+  "bath-slim-vanity": 0.98,
+  "bath-glass-shower": 2.02,
+  "kitchen-induction-base": 0.9,
 }
 
 it("publishes the complete furniture collection", () => {
@@ -555,3 +558,74 @@ describe("editable model fallback", () => {
     expect(group.children).toEqual([original])
   })
 })
+
+it.each(["published", "fallback"])(
+  "shows the compact inset sink, glazed shower and three induction rings in the %s fixtures",
+  async (variant) => {
+    async function surface(id: string) {
+      const item = catalog.find((entry) => entry.id === id)
+      expect(item, id).toBeDefined()
+      const model =
+        variant === "fallback"
+          ? fallback(item!)
+          : (
+              await new GLTFLoader().parseAsync(
+                Uint8Array.from(
+                  readFileSync(
+                    new URL(`../../../public/models/${id}.glb`, import.meta.url)
+                  )
+                ).buffer,
+                ""
+              )
+            ).scene
+      model.updateMatrixWorld(true)
+      const bounds = new THREE.Box3().setFromObject(model)
+      expect(bounds.min.y).toBeCloseTo(0, 3)
+      expect(bounds.max.y).toBeCloseTo(modelHeights[id], 3)
+      expect(bounds.max.x - bounds.min.x).toBeCloseTo(item!.width, 3)
+      expect(bounds.max.z - bounds.min.z).toBeCloseTo(item!.depth, 3)
+      const top = (x: number, z: number) =>
+        new THREE.Raycaster(
+          new THREE.Vector3(x, 3, z),
+          new THREE.Vector3(0, -1, 0)
+        ).intersectObject(model)[0]
+      return { model, top }
+    }
+    const sink = await surface("bath-slim-vanity")
+    expect(sink.top(0, 0.075)!.point.y).toBeLessThan(0.75)
+    expect(sink.top(0.23, 0.04)!.point.y).toBeCloseTo(0.83, 2)
+    expect(sink.top(0, -0.144)!.point.y).toBeGreaterThan(0.94)
+    const shower = await surface("bath-glass-shower")
+    const front = new THREE.Raycaster(
+      new THREE.Vector3(0.1, 1.4, 1),
+      new THREE.Vector3(0, 0, -1)
+    ).intersectObject(shower.model)[0]
+    const side = new THREE.Raycaster(
+      new THREE.Vector3(1, 1.4, 0),
+      new THREE.Vector3(-1, 0, 0)
+    ).intersectObject(shower.model)[0]
+    for (const pane of [front, side]) {
+      const material = (
+        pane.object as THREE.Mesh<
+          THREE.BufferGeometry,
+          THREE.MeshStandardMaterial
+        >
+      ).material
+      expect(material.transparent).toBe(true)
+      expect(material.opacity).toBeGreaterThan(0.1)
+      expect(material.opacity).toBeLessThan(0.4)
+    }
+    expect(shower.top(0.16, 0.1)!.point.y).toBeLessThan(0.09)
+    expect(shower.top(-0.15, -0.12)!.point.y).toBeGreaterThan(1.85)
+    const hob = await surface("kitchen-induction-base")
+    for (const [x, z, radius] of [
+      [-0.15, 0, 0.126],
+      [0.15, -0.1, 0.083],
+      [0.15, 0.1, 0.065],
+    ]) {
+      const ring = hob.top(x + radius, z)!
+      const center = hob.top(x, z)!
+      expect(ring.point.y).toBeGreaterThan(center.point.y + 0.001)
+    }
+  }
+)

@@ -697,6 +697,60 @@
         "modelAsset": "kitchen-fridge.glb",
         "modelSha256": "eccd0dfe68296954d1c0df4c120278f3703d4603ee55abbc01689abb57e08db4"
       }
+    },
+    {
+      "id": "bath-slim-vanity",
+      "name": "슬림 서랍 세면대",
+      "category": "설비",
+      "description": "좁은 욕실에 놓는 폭 55cm, 깊이 40cm의 세면 하부장. 매립 세면볼과 서랍 두 개, 높이 98cm의 수전이 있는 코코로 예제 설비",
+      "price": 329000,
+      "width": 0.55,
+      "depth": 0.4,
+      "color": "#B89070",
+      "modelUrl": "/models/bath-slim-vanity.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "bath-slim-vanity.glb",
+        "modelSha256": "0adb1a5d342dddc433c319ac9a26f6c16d9d4749551808b49edce25fc83a1eaf"
+      }
+    },
+    {
+      "id": "bath-glass-shower",
+      "name": "소형 유리 샤워부스",
+      "category": "설비",
+      "description": "80cm 정사각 트레이에 투명 여닫이 유리문과 레인 샤워기, 바닥 배수구를 갖춘 높이 202cm의 코코로 예제 설비",
+      "price": 489000,
+      "width": 0.8,
+      "depth": 0.8,
+      "color": "#A5D9D4",
+      "modelUrl": "/models/bath-glass-shower.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "bath-glass-shower.glb",
+        "modelSha256": "eb5e978f7d937714b353e4dfea9848677e1da9ff1ebba792f9c3dd41c4483a3e"
+      }
+    },
+    {
+      "id": "kitchen-induction-base",
+      "name": "3구 인덕션 하부장",
+      "category": "설비",
+      "description": "폭 90cm 상판에 3구 인덕션과 수납 서랍을 갖춘 높이 90cm의 코코로 예제 주방 설비",
+      "price": 569000,
+      "width": 0.9,
+      "depth": 0.6,
+      "color": "#889388",
+      "modelUrl": "/models/kitchen-induction-base.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "kitchen-induction-base.glb",
+        "modelSha256": "d1b9ca96f2b030d4761c979b191f8741138ac7b0e2151876f0ad0f011ceb0a86"
+      }
     }
   ],
   "dimensionKind": "mixed",

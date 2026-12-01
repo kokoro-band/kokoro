@@ -855,7 +855,7 @@ export function SceneEditor({
         <Suspense fallback={null}>
           <RenderStudio
             key={project.id}
-            editorAvailable={mode === "3d"}
+            editorMode={mode}
             editorFurniture={visibleFurniture}
             project={project}
             initialRoom={

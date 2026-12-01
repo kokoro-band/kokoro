@@ -22,6 +22,60 @@ export function addBox(
   return mesh
 }
 
+function addCorkStool(group: THREE.Group, color: string) {
+  // The cork seat and three splayed legs use the profile in the Blender asset.
+  const profile = [
+    [0, 0.47],
+    [0.172, 0.47],
+    [0.193, 0.482],
+    [0.2, 0.517],
+    [0.19, 0.545],
+    [0.176, 0.55],
+    [0, 0.55],
+  ].map(([radius, height]) => new THREE.Vector2(radius, height))
+  const seat = new THREE.Mesh(
+    new THREE.LatheGeometry(profile, 16),
+    new THREE.MeshStandardMaterial({ color, roughness: 0.94 })
+  )
+  seat.castShadow = seat.receiveShadow = true
+  group.add(seat)
+  const beech = new THREE.MeshStandardMaterial({
+    color: "#A68162",
+    roughness: 0.8,
+  })
+  const upright = new THREE.Vector3(0, 1, 0)
+  function rod(
+    from: THREE.Vector3,
+    to: THREE.Vector3,
+    base: number,
+    top: number
+  ) {
+    const axis = to.clone().sub(from)
+    const mesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(top, base, axis.length(), 8),
+      beech
+    )
+    mesh.position.copy(from).lerp(to, 0.5)
+    mesh.quaternion.setFromUnitVectors(upright, axis.normalize())
+    mesh.castShadow = mesh.receiveShadow = true
+    group.add(mesh)
+  }
+  const footrests = []
+  for (let i = 0; i < 3; i++) {
+    const angle = (i * 2 * Math.PI) / 3 + Math.PI / 2
+    const point = (radius: number, height: number) =>
+      new THREE.Vector3(
+        radius * Math.cos(angle),
+        height,
+        -radius * Math.sin(angle)
+      )
+    rod(point(0.185, 0.012), point(0.106, 0.49), 0.023, 0.032)
+    footrests.push(point(0.156, 0.18))
+  }
+  for (let i = 0; i < 3; i++)
+    rod(footrests[i], footrests[(i + 1) % 3], 0.013, 0.013)
+}
+
 function addTrestleTable(
   group: THREE.Group,
   width: number,
@@ -81,9 +135,11 @@ export function makeFallbackModel(item: Furniture, catalogItem?: CatalogItem) {
     addTrestleTable(group, width, depth, item.color)
   } else if (item.catalogId === "chair-bench") {
     addDiningBench(group, width, depth, item.color)
+  } else if (item.catalogId === "chair-stool") {
+    addCorkStool(group, item.color)
   } else if (item.category === "소파") {
     addBox(group, [width, 0.35, depth], [0, 0.38, 0], item.color)
-    addBox(group, [width, 0.5, 0.18], [0, 0.73, depth / 2 - 0.08], item.color)
+    addBox(group, [width, 0.5, 0.18], [0, 0.73, -depth / 2 + 0.08], item.color)
     addBox(group, [0.15, 0.5, depth], [-width / 2 + 0.07, 0.6, 0], item.color)
     addBox(group, [0.15, 0.5, depth], [width / 2 - 0.07, 0.6, 0], item.color)
     for (const x of [-width / 2 + 0.15, width / 2 - 0.15]) {
@@ -131,7 +187,7 @@ export function makeFallbackModel(item: Furniture, catalogItem?: CatalogItem) {
     }
   } else if (item.category === "의자") {
     addBox(group, [width, 0.12, depth], [0, 0.48, 0], item.color)
-    addBox(group, [width, 0.55, 0.12], [0, 0.78, depth / 2 - 0.06], item.color)
+    addBox(group, [width, 0.55, 0.12], [0, 0.78, -depth / 2 + 0.06], item.color)
     for (const x of [-0.24, 0.24]) {
       for (const z of [-0.23, 0.23])
         addBox(group, [0.045, 0.45, 0.045], [x, 0.23, z], "#53493E")

@@ -18,6 +18,7 @@ export type ShotLighting = {
   elevation: number
   sunlight: number
   ambient: number
+  colorTemperature?: number
 }
 
 export type ShotSettings = {

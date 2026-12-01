@@ -249,7 +249,7 @@ export async function captureShot(
     scene.add(
       stage,
       new THREE.HemisphereLight(
-        "#fffaf0",
+        palette.roomLight,
         palette.ground,
         palette.ambientIntensity
       )

@@ -6,6 +6,7 @@ import {
   walkSpawn,
   type DesktopCamera,
 } from "../editing/camera-math"
+import { overviewLabelLayout } from "./overview-labels"
 import { followSelection } from "./selection-tools"
 import { OrbitControls } from "three/addons/controls/OrbitControls.js"
 
@@ -413,6 +414,10 @@ export function RoomScene({
       }
       setInteriorRoomNames(interiorRoomNamesRef.current)
       scene.add(roomGroup)
+      const updateOverviewLabels =
+        overview && camera instanceof THREE.PerspectiveCamera
+          ? overviewLabelLayout(roomGroup, camera)
+          : undefined
       const updateCut = () => updateFocusedRoomWalls(roomGroup, camera.position)
       if (mode === "3d" && focusRoom) {
         updateCut()
@@ -988,6 +993,7 @@ export function RoomScene({
         for (const helper of doorHighlights.values()) {
           if (helper.visible) helper.update()
         }
+        updateOverviewLabels?.(viewportWidth, viewportHeight)
         renderer.render(scene, camera)
         const toolbar = selectionToolsRef?.current
         if (toolbar)

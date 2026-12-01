@@ -384,6 +384,29 @@
   pointer-events: none;
 }
 
+.photo-candidate-outline {
+  position: absolute;
+  border: 2px dashed var(--seed-color-fg-neutral);
+  box-shadow: 0 0 0 1px white;
+  pointer-events: none;
+}
+.photo-candidate-outline b {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.4rem;
+  height: 1.4rem;
+  background: var(--seed-color-fg-neutral);
+  color: var(--seed-color-fg-neutral-inverted);
+  font-size: var(--seed-font-size-t3);
+  line-height: 1;
+}
+.photo-candidates > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--seed-dimension-x2);
+  margin-top: var(--seed-dimension-x2);
+}
+
 .photo-result {
   display: flex;
   flex-direction: column;

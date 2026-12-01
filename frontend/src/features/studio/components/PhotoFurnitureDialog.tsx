@@ -34,6 +34,12 @@ import {
 import { furnitureCategories, type Furniture } from "@/features/studio/types"
 
 import { rankPhotoFurnitureModels } from "../photo-furniture-model"
+import {
+  detectPhoto,
+  usePhotoCandidates,
+  type DetectPhoto,
+} from "../use-photo-candidates"
+import { PhotoCandidates, PhotoCandidateOutlines } from "./PhotoCandidates"
 import { MeterField } from "./MeterField"
 import { PhotoAppearancePicker } from "./PhotoAppearancePicker"
 
@@ -55,14 +61,17 @@ export function PhotoFurnitureDialog({
   onOpenChange,
   onAdd,
   measure = measurePhoto,
+  detect = detectPhoto,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   onAdd: (item: Furniture) => boolean
+  detect?: DetectPhoto
   measure?: typeof measurePhoto
 }) {
   const [step, setStep] = useState<Step>("pick")
   const [photo, setPhoto] = useState<File | null>(null)
+  const candidates = usePhotoCandidates(open ? photo : null, detect)
   const [preview, setPreview] = useState<string | null>(null)
   const [imageRatio, setImageRatio] = useState<number | null>(null)
   const [box, setBox] = useState<PhotoBox | null>(null)
@@ -75,9 +84,15 @@ export function PhotoFurnitureDialog({
   const [measured, setMeasured] = useState<MeasuredSize | null>(null)
   const [size, setSize] = useState({ width: 0, depth: 0, height: 0 })
   const [name, setName] = useState("내 가구")
-  const [category, setCategory] = useState<Furniture["category"]>("기타")
+  const [chosenCategory, setChosenCategory] = useState<
+    Furniture["category"] | null
+  >(null)
+  const suggestedCategory = candidates?.find(
+    (candidate) => candidate.box === box
+  )?.category
+  const category = chosenCategory ?? suggestedCategory ?? "기타"
   const [selectedModelId, setSelectedModelId] = useState<string>()
-  const candidates =
+  const appearanceCandidates =
     step === "result"
       ? rankPhotoFurnitureModels(category, {
           width: size.width / 100,
@@ -85,7 +100,7 @@ export function PhotoFurnitureDialog({
           height: size.height / 100,
         })
       : []
-  const modelCatalogId = candidates.find(
+  const modelCatalogId = appearanceCandidates.find(
     (model) => model.id === selectedModelId
   )?.id
   const fileRef = useRef<HTMLInputElement>(null)
@@ -113,7 +128,7 @@ export function PhotoFurnitureDialog({
     setError(null)
     setMeasured(null)
     setName("내 가구")
-    setCategory("기타")
+    setChosenCategory(null)
   }
 
   function close(next: boolean) {
@@ -128,6 +143,8 @@ export function PhotoFurnitureDialog({
     setMeasured(null)
     setImageRatio(null)
     setSelectedModelId(undefined)
+    setChosenCategory(null)
+    setDrag(null)
     setPhoto(file)
     setPreview(URL.createObjectURL(file))
     setStep("box")
@@ -291,6 +308,9 @@ export function PhotoFurnitureDialog({
                       )
                   }}
                 />
+                {step === "box" && !box && !drag && (
+                  <PhotoCandidateOutlines candidates={candidates} />
+                )}
                 {shownBox && (
                   <span
                     className="photo-box"
@@ -304,6 +324,16 @@ export function PhotoFurnitureDialog({
                   />
                 )}
               </div>
+            )}
+            {step === "box" && (
+              <PhotoCandidates
+                candidates={candidates}
+                box={box}
+                onChoose={(candidate) => {
+                  setBox(candidate.box)
+                  setError(null)
+                }}
+              />
             )}
             {step === "measuring" && (
               <Type variant="description" as="p" role="status">
@@ -331,9 +361,9 @@ export function PhotoFurnitureDialog({
                   size="medium"
                   value={[category]}
                   onValueChange={([value]) => {
-                    if (value && value !== category) {
-                      setCategory(value as Furniture["category"])
-                      setSelectedModelId(undefined)
+                    if (value) {
+                      setChosenCategory(value as Furniture["category"])
+                      if (value !== category) setSelectedModelId(undefined)
                     }
                   }}
                 >
@@ -375,7 +405,7 @@ export function PhotoFurnitureDialog({
                       ? { url: preview, box, imageRatio }
                       : undefined
                   }
-                  candidates={candidates}
+                  candidates={appearanceCandidates}
                   selectedId={modelCatalogId}
                   onSelect={setSelectedModelId}
                 />

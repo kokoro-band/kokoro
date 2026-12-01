@@ -35,7 +35,12 @@ import {
   Plus,
   Ruler,
 } from "lucide-react"
-import { noWalkingSpace, type DesktopCamera } from "../../editing/camera-math"
+import {
+  defaultWalkLens,
+  maxEyeHeightCm,
+  noWalkingSpace,
+  type DesktopCamera,
+} from "../../editing/camera-math"
 import type { ViewportCameraTools } from "../RoomScene"
 import { HelpBubbleAnchor } from "seed-design/ui/help-bubble"
 import { activeFloorId } from "../floors"
@@ -52,6 +57,7 @@ import {
 } from "seed-design/ui/menu"
 
 import { SnackbarAvoidOverlap } from "seed-design/ui/snackbar"
+import { WalkCameraSettings } from "./WalkCameraSettings"
 import { VrEntryCard } from "./VrEntryCard"
 import { ToolbarChoice } from "@/components/kokoro/ToolbarChoice"
 import { Type } from "@/components/kokoro/Type"
@@ -174,6 +180,13 @@ export function SceneEditor({
   ) => boolean
 }) {
   const [cameraMode, setCameraMode] = useState<DesktopCamera>("orbit")
+  const [walkLens, setWalkLens] = useState(defaultWalkLens)
+  const maxHeightCm = maxEyeHeightCm(
+    project.room?.wallHeight ?? project.dimensions.height
+  )
+  const changeWalkFov = useCallback((fov: number) => {
+    setWalkLens((lens) => ({ ...lens, fov }))
+  }, [])
   const [walkMessage, setWalkMessage] = useState("")
   const walking = mode === "3d" && cameraMode === "walk"
   const canvasRegion = useRef<HTMLDivElement>(null)
@@ -573,6 +586,8 @@ export function SceneEditor({
             ])}
             cameraMode={mode === "3d" ? cameraMode : "orbit"}
             onWalkUnavailable={walkUnavailable}
+            walkLens={walkLens}
+            onWalkFovChange={changeWalkFov}
             paused={renderOpen}
             cameraRef={captureCamera}
             dimensions={project.dimensions}
@@ -675,6 +690,13 @@ export function SceneEditor({
               <Maximize size={16} />
             </button>
             {walking && roomNameToggle}
+            {walking && (
+              <WalkCameraSettings
+                lens={walkLens}
+                maxHeightCm={maxHeightCm}
+                onChange={setWalkLens}
+              />
+            )}
             {mode === "2d" && roomModel && (
               <button
                 type="button"
@@ -839,7 +861,7 @@ export function SceneEditor({
         <Suspense fallback={null}>
           <RenderStudio
             key={project.id}
-            editorAvailable={mode === "3d"}
+            editorMode={mode}
             editorFurniture={visibleFurniture}
             project={project}
             initialRoom={

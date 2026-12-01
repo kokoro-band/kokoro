@@ -6,8 +6,11 @@ import {
   buildRoomGroup,
   buildDimensionRoom,
   updateFocusedRoomWalls,
+  updatePlanLabels,
 } from "../room-geometry"
 import { makeFurnitureModel, disposeGroup } from "../scene-models"
+import { upgradePlanFurniture } from "../plan-furniture-image"
+import { planShotCamera, planShotProject } from "./plan"
 import { overviewDistance } from "../overview-camera"
 import type { Project, RoomLabel, Point2 } from "../types"
 import { imageDimensions, type ShotSettings, type ReadCamera } from "./types"
@@ -119,6 +122,7 @@ function snapshotCamera(
   const bounds = project.room?.bounds ?? project.dimensions,
     height = project.room?.wallHeight ?? project.dimensions.height
   const extent = Math.hypot(bounds.width, bounds.depth, height)
+  if (settings.camera === "plan") return planShotCamera(project, aspect)
   if (settings.camera === "top") {
     const frameHeight = Math.max(bounds.depth, bounds.width / aspect) * 1.12
     const camera = new THREE.OrthographicCamera(
@@ -223,13 +227,15 @@ void main(){
 }
 
 export async function captureShot(
-  project: Project,
+  source: Project,
   settings: ShotSettings,
   view: ReturnType<ReadCamera> | undefined,
   focusRoom: RoomLabel | null,
   signal: AbortSignal,
   progress: (percent: number) => void
 ) {
+  const plan = settings.camera === "plan"
+  const project = plan ? planShotProject(source, settings.planRoom) : source
   const [width, height] = imageDimensions(settings)
   signal.throwIfAborted()
   let renderer: THREE.WebGLRenderer
@@ -258,14 +264,16 @@ export async function captureShot(
       throw new Error(
         "기기에서 이 이미지 크기를 만들 수 없어요. 해상도를 낮춰 주세요."
       )
-    renderer.toneMapping = THREE.ACESFilmicToneMapping
-    renderer.shadowMap.enabled = true
+    renderer.toneMapping = plan
+      ? THREE.NoToneMapping
+      : THREE.ACESFilmicToneMapping
+    renderer.shadowMap.enabled = !plan
     renderer.shadowMap.type = THREE.PCFShadowMap
     const palette = palettes[settings.time]
     const bounds = project.room?.bounds ?? project.dimensions
     const extent = Math.max(bounds.width, bounds.depth)
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color(palette.sky)
+    scene.background = new THREE.Color(plan ? "#F7F8F8" : palette.sky)
     scene.add(stage, new THREE.HemisphereLight("#fffaf0", palette.ground, 1.9))
     light = new THREE.DirectionalLight(palette.sun, 2.2)
     light.position
@@ -289,7 +297,7 @@ export async function captureShot(
       settings.camera === "eye" ||
       settings.camera === "panorama" ||
       (settings.camera === "editor" && view?.interior)
-    const mode = interior ? "vr" : "3d"
+    const mode = plan ? "2d" : interior ? "vr" : "3d"
     progress(10)
     await whileActive(frame(), signal)
     signal.throwIfAborted()
@@ -308,7 +316,8 @@ export async function captureShot(
       await whileActive(ready, signal)
       signal.throwIfAborted()
       const shell = buildRoomGroup(project.room, mode, view?.doorAngles, {
-        overview: settings.camera !== "editor" || !focusRoom,
+        overview: !plan && (settings.camera !== "editor" || !focusRoom),
+        exteriorOutline: source.room?.outline,
         focusRoom: settings.camera === "editor" ? focusRoom : undefined,
         floorMaps,
       })
@@ -317,19 +326,26 @@ export async function captureShot(
           shell,
           new THREE.Vector3().fromArray(view.position)
         )
-      shell.traverse((node) => {
-        if (node instanceof THREE.Sprite) node.visible = false
-      })
+      if (plan) updatePlanLabels(shell, project.room, project.furniture)
+      else
+        shell.traverse((node) => {
+          if (node instanceof THREE.Sprite) node.visible = false
+        })
       stage.add(shell)
     } else stage.add(buildDimensionRoom(mode, project.dimensions))
     let loaded = 0
     await whileActive(
       Promise.all(
         project.furniture.map(async (item) => {
-          const { group, catalogItem } = makeFurnitureModel(item, bounds, "3d")
+          const { group, catalogItem } = makeFurnitureModel(
+            item,
+            bounds,
+            plan ? "2d" : "3d"
+          )
           stage.add(group)
-          if (catalogItem?.modelUrl) {
-            await upgradeFurnitureModel(
+          if (catalogItem && (plan || catalogItem.modelUrl)) {
+            const upgrade = plan ? upgradePlanFurniture : upgradeFurnitureModel
+            await upgrade(
               group,
               catalogItem,
               () => !disposed && !signal.aborted,

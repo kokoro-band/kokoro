@@ -1019,10 +1019,12 @@ export function buildRoomGroup(
   previousDoorAngles?: ReadonlyMap<string, number>,
   {
     overview = false,
+    exteriorOutline = model.outline,
     focusRoom,
     floorMaps,
   }: {
     overview?: boolean
+    exteriorOutline?: Point2[]
     focusRoom?: RoomLabel | null
     floorMaps?: Map<string, THREE.Texture>
   } = {}
@@ -1055,7 +1057,7 @@ export function buildRoomGroup(
     const openings = model.openings.filter(
       (opening) => opening.wallId === wall.id
     )
-    const exterior = isExteriorWall(wall, model.outline)
+    const exterior = isExteriorWall(wall, exteriorOutline)
     if (mode === "2d") {
       group.add(
         buildPlanWall(wall, openings, exterior, offsetX, offsetZ, doors)

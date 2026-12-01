@@ -24,11 +24,13 @@ import {
 import { ActionButton, Icon } from "@seed-design/react"
 import {
   Camera,
+  Copy,
   DoorClosed,
   DoorOpen,
   Maximize,
   Minus,
   Plus,
+  RotateCw,
   Ruler,
 } from "lucide-react"
 import type { ViewportCameraTools } from "../RoomScene"
@@ -103,6 +105,7 @@ export function SceneEditor({
   minimap,
   isMobile,
   selectedId,
+  selectionActions,
   mode,
   canUndo,
   canRedo,
@@ -126,6 +129,7 @@ export function SceneEditor({
   minimap?: ReactNode
   isMobile?: boolean
   selectedId: string | null
+  selectionActions?: { rotate: () => void; duplicate: () => void }
   mode: ViewMode
   canUndo: boolean
   canRedo: boolean
@@ -153,6 +157,7 @@ export function SceneEditor({
   const captureCamera = useRef<ReadCamera | null>(null)
   const [renderOpen, setRenderOpen] = useState(false)
   const panelRef = useRef<HTMLElement>(null)
+  const selectionTools = useRef<HTMLDivElement>(null)
   const scopeRef = useRef<HTMLElement>(null)
   const xrEntryRef = useRef<HTMLDivElement>(null)
   const [isFullscreen, setIsFullscreen] = useState(false)
@@ -490,6 +495,7 @@ export function SceneEditor({
             onCameraTools={setCameraTools}
             furniture={visibleFurniture}
             selectedId={selectedId}
+            selectionToolsRef={selectionTools}
             mode={mode}
             tool={tool}
             room={project.room}
@@ -557,6 +563,32 @@ export function SceneEditor({
                 <Ruler size={16} />
               </button>
             )}
+          </div>
+        )}
+        {selectedId && selectionActions && !isMobile && mode !== "vr" && (
+          <div
+            className="viewport-overlay selection-tools"
+            role="group"
+            aria-label="선택 가구 도구"
+            ref={selectionTools}
+            hidden
+          >
+            <button
+              type="button"
+              aria-label="선택 가구 90도 회전"
+              title="90도 회전"
+              onClick={selectionActions.rotate}
+            >
+              <RotateCw size={16} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              aria-label="선택 가구 복사"
+              title="가구 복사"
+              onClick={selectionActions.duplicate}
+            >
+              <Copy size={16} aria-hidden="true" />
+            </button>
           </div>
         )}
         {mode === "vr" && (

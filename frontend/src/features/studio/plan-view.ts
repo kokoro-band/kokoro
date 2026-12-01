@@ -130,10 +130,40 @@ export function planFurnitureSymbol(item: Furniture, entry?: CatalogItem) {
   }
   const r = Math.min(width, depth)
   const id = item.catalogId
-  if (id === "bath-compact-toilet") {
+  if (id === "bath-slim-vanity") {
+    edged(0, 0, width, depth, light, 0.012)
+    edged(0, 0.028, width * 0.69, depth * 0.58, fill, 0.027)
+    panel(0, -0.122, 0.025, 0.078, ink, 0.008)
+    panel(0, 0.012, 0.03, 0.03, ink, 0.015)
+  } else if (id === "bath-glass-shower") {
+    edged(0, 0, width, depth, light, 0.025)
+    panel(0.117, -0.259, 0.174, 0.05, ink, 0.008)
+    panel(0.375, -0.01, 0.016, 0.74, ink, 0.004)
+    panel(0, 0.357, 0.76, 0.016, ink, 0.004)
+    panel(-0.138, 0.377, 0.024, 0.042, ink, 0.006)
+    panel(-0.15, -0.23, 0.025, 0.26, ink, 0.008)
+    edged(-0.15, -0.12, 0.174, 0.174, fill, 0.087)
+  } else if (id === "kitchen-induction-base") {
+    edged(0, 0, width, depth, light, 0.01)
+    panel(0, -0.004, 0.677, 0.464, ink, 0.008)
+    for (const [x, z, radius] of [
+      [-0.15, 0, 0.126],
+      [0.15, -0.1, 0.083],
+      [0.15, 0.1, 0.065],
+    ]) {
+      const diameter = radius * 2
+      panel(x, z, diameter + 0.008, diameter + 0.008, light, radius + 0.004)
+      panel(x, z, diameter - 0.008, diameter - 0.008, ink, radius - 0.004)
+    }
+  } else if (id === "bath-compact-toilet") {
     edged(0, depth * 0.125, width * 0.98, depth * 0.75, light, width / 2)
     edged(0, depth * 0.13, width * 0.63, depth * 0.5, fill, width * 0.32)
     edged(0, -depth * 0.36, width, depth * 0.28, light, width * 0.08)
+  } else if (id === "kitchen-fridge") {
+    // The door and its protruding grip show which side must remain accessible.
+    edged(0, -0.035, width, depth - 0.07, fill, 0.02)
+    edged(0, 0.247, width - 0.01, 0.035, light, 0.012)
+    edged(-0.224, 0.286, 0.026, 0.048, light, 0.005)
   } else if (id === "kitchen-sink-unit") {
     edged(0, 0, width, depth, fill, r * 0.04)
     edged(

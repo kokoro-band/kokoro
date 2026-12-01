@@ -42,7 +42,7 @@ it.each([0.45, 1, 2.4])(
   }
 )
 
-it("draws the toilet bowl outline and distinguishes the sink basin from the worktop", () => {
+it("draws the toilet bowl outline, sink basin and front of the refrigerator", () => {
   function surface(id: string, x: number, z: number) {
     const entry = catalog.find((item) => item.id === id)!
     const symbol = planFurnitureSymbol(
@@ -61,6 +61,18 @@ it("draws the toilet bowl outline and distinguishes the sink basin from the work
       ).material.color.getHex()
     )
   }
+  expect(surface("bath-slim-vanity", 0.24, 0.05)).not.toBe(
+    surface("bath-slim-vanity", 0, 0.05)
+  )
+  expect(surface("bath-glass-shower", 0.117, -0.259)).not.toBe(
+    surface("bath-glass-shower", 0, 0)
+  )
+  expect(surface("kitchen-induction-base", -0.15, 0)).not.toBe(
+    surface("kitchen-induction-base", -0.024, 0)
+  )
+  expect(surface("kitchen-fridge", -0.224, 0.286)).toBeDefined()
+  expect(surface("kitchen-fridge", 0.18, 0.286)).toBeUndefined()
+  expect(surface("kitchen-fridge", 0.18, 0.2)).toBeDefined()
   expect(surface("bath-compact-toilet", 0.177, 0.25)).toBeUndefined()
   expect(surface("bath-compact-toilet", 0, 0.21)).toBeDefined()
   expect(surface("kitchen-sink-unit", -0.13, 0.05)).not.toBe(

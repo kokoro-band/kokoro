@@ -1,4 +1,5 @@
 import * as THREE from "three"
+import { hasAuthoredPlanParts, makeFurnitureFromParts } from "./furniture-parts"
 import type { CatalogItem, Furniture, Point2, RoomLabel } from "./types"
 import { insideRoom, overlaps, type Box } from "./placement-issues"
 import { labelPoint } from "./room-builder"
@@ -79,6 +80,25 @@ export function planLabelAnchor(
 export function planFurnitureSymbol(item: Furniture, entry?: CatalogItem) {
   const { width, depth } = item.size ?? entry ?? { width: 0.6, depth: 0.6 }
   const group = new THREE.Group()
+  if (
+    entry &&
+    !item.size &&
+    (item.catalogId.startsWith("air-") || hasAuthoredPlanParts(item.catalogId))
+  ) {
+    const model = makeFurnitureFromParts(entry.id, item.color)
+    if (model) {
+      model.scale.y = 0.008
+      model.position.y = 0.035
+      model.traverse((part) => {
+        if (!(part instanceof THREE.Mesh)) return
+        const surface = part.material as THREE.MeshStandardMaterial
+        part.material = new THREE.MeshBasicMaterial({ color: surface.color })
+        surface.dispose()
+      })
+      group.add(model)
+      return group
+    }
+  }
   const ink = new THREE.Color(item.color).lerp(new THREE.Color("#283931"), 0.64)
   const fill = new THREE.Color(item.color).lerp(new THREE.Color("#fbf7ee"), 0.4)
   const light = new THREE.Color(item.color).lerp(

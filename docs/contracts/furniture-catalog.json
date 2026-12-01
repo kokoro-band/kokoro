@@ -805,6 +805,168 @@
         "modelAsset": "laundry-drying-rack.glb",
         "modelSha256": "68643ff111fffb9e25db5cdccec7018a645a9accaeb9abb51b96c6d96333e508"
       }
+    },
+    {
+      "id": "air-floor-ac",
+      "name": "스탠드 에어컨",
+      "category": "설비",
+      "description": "높이 174cm의 슬림 냉방기. 세로 송풍구와 하단 흡기구가 있는 코코로 예제 가전",
+      "price": 799000,
+      "width": 0.42,
+      "depth": 0.32,
+      "color": "#CAD5C8",
+      "modelUrl": "/models/air-floor-ac.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "air-floor-ac.glb",
+        "modelSha256": "ce13b087b97bf2a943c4ac253cd158558c132f22190653f56c4c6896a7991bef"
+      }
+    },
+    {
+      "id": "air-cylinder-purifier",
+      "name": "원통형 공기청정기",
+      "category": "설비",
+      "description": "높이 56cm의 세이지 공기청정기. 하부 필터 흡기구와 상단 토출구가 있는 코코로 예제 가전",
+      "price": 179000,
+      "width": 0.32,
+      "depth": 0.32,
+      "color": "#9BAF99",
+      "modelUrl": "/models/air-cylinder-purifier.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "air-cylinder-purifier.glb",
+        "modelSha256": "7c5f8473a5739143f7b1cba1b06b6e070fbb833eeee4590dea6b5da9e938e8c3"
+      }
+    },
+    {
+      "id": "air-pedestal-fan",
+      "name": "스탠드 선풍기",
+      "category": "설비",
+      "description": "높이 112cm의 받침형 선풍기. 보호망 안쪽의 다섯 날개와 금속 지지대를 갖춘 코코로 예제 가전",
+      "price": 89000,
+      "width": 0.4,
+      "depth": 0.36,
+      "color": "#D2DACA",
+      "modelUrl": "/models/air-pedestal-fan.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "air-pedestal-fan.glb",
+        "modelSha256": "5c5fdec371dfe79bbcf9443f764995f39efb87cfc600a00198ad8781e3c5fbac"
+      }
+    },
+    {
+      "id": "bed-single-storage",
+      "name": "수납형 싱글 침대",
+      "category": "침대",
+      "description": "높이 90cm의 1인용 수납 침대. 오크 헤드보드와 옆 서랍 두 개에 테라코타색 이불을 갖춘 코코로 예제 가구",
+      "price": 349000,
+      "width": 1.06,
+      "depth": 2.04,
+      "color": "#C7755C",
+      "modelUrl": "/models/bed-single-storage.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "bed-single-storage.glb",
+        "modelSha256": "e17347e25efd8ff72b2b79351557b1078e1d60a92c34ce57e54d4b387285a3c6"
+      }
+    },
+    {
+      "id": "table-reading-nightstand",
+      "name": "독서등 협탁",
+      "category": "테이블",
+      "description": "높이 104cm의 침대 옆 협탁. 하부 선반과 서랍과 황동 독서등을 한곳에 담은 코코로 예제 가구",
+      "price": 129000,
+      "width": 0.4,
+      "depth": 0.38,
+      "color": "#AD8B68",
+      "modelUrl": "/models/table-reading-nightstand.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "table-reading-nightstand.glb",
+        "modelSha256": "b7dadb1c9e02e6794d4c84910a615afdedc05aa1c11005b0e16f7a3ed6b2766a"
+      }
+    },
+    {
+      "id": "decor-standing-mirror",
+      "name": "자립형 전신 거울",
+      "category": "장식",
+      "description": "높이 166cm의 아치형 전신 거울. 뒤쪽 지지대로 세우며 은빛 무광 거울면을 갖춘 코코로 예제 가구",
+      "price": 99000,
+      "width": 0.5,
+      "depth": 0.4,
+      "color": "#A17852",
+      "modelUrl": "/models/decor-standing-mirror.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "decor-standing-mirror.glb",
+        "modelSha256": "52292a47e902c0426cd52933ca5c9b82e58146cb22dc81194ca387cf2beb6bb8"
+      }
+    },
+    {
+      "id": "storage-entry-shoe-cabinet",
+      "name": "슬림 틸트 신발장",
+      "category": "수납",
+      "description": "깊이 24cm와 높이 99cm의 바닥형 신발장. 두 개의 틸트 도어와 오크 상판을 갖춘 코코로 예제 가구",
+      "price": 139000,
+      "width": 0.64,
+      "depth": 0.24,
+      "color": "#82927F",
+      "modelUrl": "/models/storage-entry-shoe-cabinet.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "storage-entry-shoe-cabinet.glb",
+        "modelSha256": "359969295cfb267e539fc7cd47ac9e6801a1834f3629cb39ebaaacd3ba3e60fc"
+      }
+    },
+    {
+      "id": "chair-entry-shoe-bench",
+      "name": "신발 선반 벤치",
+      "category": "의자",
+      "description": "높이 46cm의 현관 벤치. 원목 좌판 아래에 신발을 놓는 열린 선반을 갖춘 코코로 예제 가구",
+      "price": 89000,
+      "width": 0.76,
+      "depth": 0.31,
+      "color": "#C59B70",
+      "modelUrl": "/models/chair-entry-shoe-bench.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "chair-entry-shoe-bench.glb",
+        "modelSha256": "fbe93490667ef46692743b311877cac1ce0ae1e981a425488326ff3fe78fd2d2"
+      }
+    },
+    {
+      "id": "storage-entry-coat-rack",
+      "name": "가지형 자립 옷걸이",
+      "category": "수납",
+      "description": "높이 167cm의 자립형 옷걸이. 높이가 다른 가지 후크와 십자형 받침을 갖춘 코코로 예제 가구",
+      "price": 69000,
+      "width": 0.4,
+      "depth": 0.4,
+      "color": "#42645A",
+      "modelUrl": "/models/storage-entry-coat-rack.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "storage-entry-coat-rack.glb",
+        "modelSha256": "8cedaefaccbf11e8e2a84490a750f49466b70b15d85ecedd2a09308cef196f21"
+      }
     }
   ],
   "dimensionKind": "mixed",

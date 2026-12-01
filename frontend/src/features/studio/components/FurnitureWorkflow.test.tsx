@@ -490,6 +490,91 @@ describe("moving furniture between rooms", () => {
     }
   )
 
+  it("arrays copies with a gap from the rotated edges and records one undo step", async () => {
+    const source = { ...chair, rotation: 45 }
+    const ui = await setup({ ...twoRooms(), furniture: [source] })
+    await act(async () => ui.controller.current!.selectFurniture(source.id))
+    await ui.click("배열 배치")
+    await ui.type("가구 사이 여백 (cm)", "12")
+    await ui.click("배열 적용")
+    const pieces = ui.saved().furniture
+    expect(pieces).toHaveLength(3)
+    expect(new Set(pieces.map((item) => item.id)).size).toBe(3)
+    const spacing = 0.65 * Math.SQRT2 + 0.12
+    for (const [index, item] of pieces.entries()) {
+      expect(item.x).toBeCloseTo(source.x + spacing * index)
+      expect({ ...item, id: source.id, x: source.x }).toEqual(source)
+    }
+    expect(placementIssues(ui.saved())).toEqual([])
+    await act(async () => ui.controller.current!.undo())
+    expect(ui.saved().furniture).toEqual([source])
+    expect(ui.controller.current!.canUndo).toBe(false)
+    await act(async () => ui.controller.current!.redo())
+    expect(ui.saved().furniture).toEqual(pieces)
+  })
+
+  it("reveals the fourth chair and selects only that copy without renaming it", async () => {
+    const ui = await setup({ furniture: [chair] })
+    await act(async () => ui.controller.current!.selectFurniture(chair.id))
+    await ui.click("배열 배치")
+    await ui.type("추가할 개수", "3")
+    await ui.click("배열 적용")
+    const pieces = ui.saved().furniture
+    expect(pieces).toHaveLength(4)
+    await ui.click("선택 해제")
+    const shortcuts = ui.container.querySelector('[aria-label="편집할 가구"]')!
+    const labels = () =>
+      Array.from(shortcuts.querySelectorAll("button[aria-label]"), (button) =>
+        button.getAttribute("aria-label")
+      )
+    expect(labels()).toEqual([
+      "셸 체어 1번 편집",
+      "셸 체어 2번 편집",
+      "셸 체어 3번 편집",
+    ])
+    await ui.click("가구 4개 모두 보기")
+    expect(ui.button("셸 체어 4번 편집").textContent).toContain("4번")
+    await ui.click("접기")
+    expect(labels()).toHaveLength(3)
+    await ui.click("가구 4개 모두 보기")
+    await ui.click("셸 체어 4번 편집")
+    expect(ui.controller.current!.selectedId).toBe(pieces[3].id)
+    expect(ui.saved().furniture).toEqual(pieces)
+    expect(pieces.every((item) => item.name === chair.name)).toBe(true)
+  })
+
+  it("keeps unnumbered shortcuts when the only matching name is in another room", async () => {
+    const ui = await setup({
+      ...twoRooms(),
+      furniture: [chair, { ...chair, id: "other-room", x: 6 }],
+    })
+    const shortcuts = ui.container.querySelector('[aria-label="편집할 가구"]')!
+    expect([...shortcuts.querySelectorAll("button")]).toEqual([
+      ui.button("셸 체어 편집"),
+    ])
+    expect(shortcuts.textContent).toBe("셸 체어")
+  })
+
+  it("cancels without saving or partially placing copies against a wall or other furniture", async () => {
+    const obstacle = { ...chair, id: "second", x: 3.7 }
+    const before = [chair, obstacle]
+    const ui = await setup({ ...twoRooms(), furniture: before })
+    await act(async () => ui.controller.current!.selectFurniture(chair.id))
+    await ui.click("배열 배치")
+    await ui.click("배열 적용")
+    expect(ui.container.querySelector('[role="alert"]')?.textContent).toContain(
+      "놓을 수 없어요"
+    )
+    expect(ui.saved().furniture).toEqual(before)
+    expect(ui.controller.current!.canUndo).toBe(false)
+    await ui.click("배열 취소")
+    expect(
+      ui.container.querySelector('[aria-label="가구 사이 여백 (cm)"]')
+    ).toBeNull()
+    expect(ui.saved().furniture).toEqual(before)
+    expect(ui.controller.current!.selectedId).toBe(chair.id)
+  })
+
   it("keeps the original selection when only the neighboring room has space", async () => {
     const home = twoRooms(0.8, 0.8)
     const source = { ...chair, x: 5.2, z: 0.4 }

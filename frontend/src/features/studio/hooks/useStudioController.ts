@@ -46,6 +46,8 @@ import {
   roomForFurniture,
 } from "@/features/studio/house-navigation"
 import {
+  arrayFurniture,
+  type FurnitureArray,
   constrainFurniturePose,
   findFreePlacement,
   findFurniturePlacement,
@@ -768,6 +770,22 @@ export function useStudioController() {
       `${withObjectParticle(current.name)} ${withDirectionParticle(room.name)} 옮겼어요.`
     )
     return placed
+  }
+
+  function arraySelected(options: FurnitureArray): string | null {
+    if (
+      isConfirmationPending(commandReviewRef.current) ||
+      conflictRef.current?.status === "applying"
+    )
+      return "진행 중인 변경을 마친 뒤 다시 시도해 주세요."
+    const current = projectRef.current
+    const source = current.furniture.find((item) => item.id === selectedId)
+    if (!source) return "배치할 가구를 먼저 선택해 주세요."
+    const copies = arrayFurniture(current, source, options)
+    if (typeof copies === "string") return copies
+    commitFurniture([...current.furniture, ...copies])
+    setNotice(`${source.name} ${copies.length}개를 추가했어요.`)
+    return null
   }
 
   function duplicateSelected() {
@@ -1683,6 +1701,7 @@ export function useStudioController() {
     setCategory,
     addFurniture,
     duplicateSelected,
+    arraySelected,
     retryUpload,
     setMode,
     undo,

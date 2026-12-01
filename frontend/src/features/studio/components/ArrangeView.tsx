@@ -373,6 +373,7 @@ export function ArrangeView({
       onPreview={(update) => studio.previewSelected(update)}
       onCommitPreview={commitMove}
       onDuplicate={studio.duplicateSelected}
+      onArray={studio.arraySelected}
       onDelete={deleteSelected}
       roomName={selectedRoomName}
       moveTargets={isMobile && !sheetElement ? [] : moveTargets}
@@ -390,6 +391,7 @@ export function ArrangeView({
       </Type>
       {!isMobile && (
         <FurnitureShortcuts
+          key={roomIndex ?? "house"}
           items={studio.project.furniture}
           rooms={rooms}
           roomIndex={roomIndex}

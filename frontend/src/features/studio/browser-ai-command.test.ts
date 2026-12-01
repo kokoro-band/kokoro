@@ -231,3 +231,32 @@ it.each([
     else Reflect.deleteProperty(navigator, "gpu")
   }
 })
+
+it("keeps locked furniture when browser AI rotates or clears the room", async () => {
+  const project = structuredClone(sampleProject)
+  const locked = {
+    ...project.furniture.find((item) => item.catalogId === "chair-shell")!,
+    locked: true,
+  }
+  const other = project.furniture[0]
+  project.furniture = [locked, other]
+  const rotate = {
+    action: "ROTATE" as const,
+    catalogId: locked.catalogId,
+    rotation: 90,
+    placement: null,
+    anchorCatalogId: null,
+  }
+  expect(() => proposeBrowserIntent(project, rotate)).toThrow("잠금")
+  const proposal = proposeBrowserIntent(project, {
+    ...rotate,
+    action: "CLEAR",
+    catalogId: null,
+    rotation: null,
+  })
+  expect(proposal.proposedCommands).toEqual([
+    { type: "REMOVE", furnitureId: other.id },
+  ])
+  const confirmed = await confirmCommand(project, proposal.proposalId!)
+  expect(confirmed.project.furniture).toEqual([locked])
+})

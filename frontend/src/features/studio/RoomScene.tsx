@@ -710,6 +710,8 @@ export function RoomScene({
         const item = furnitureRef.current.find((entry) => entry.id === hit.id)
         const model = runtime.models.get(hit.id)
         if (!item || !model) return false
+        onSelect(item.id)
+        if (item.locked) return true
         const center: [number, number] = [
           model.group.position.x,
           model.group.position.z,
@@ -724,12 +726,17 @@ export function RoomScene({
           ),
           changed: false,
         }
-        onSelect(item.id)
         hand.pulse(0.5, 40)
         return true
       }
       function holdInVr(hand: VrHand, deltaSeconds: number) {
         if (!grab) return
+        if (
+          furnitureRef.current.find((item) => item.id === grab?.item.id)?.locked
+        ) {
+          cancelInVr()
+          return
+        }
         const step = holdStep(
           grab.hold,
           hand.target?.kind === "floor"

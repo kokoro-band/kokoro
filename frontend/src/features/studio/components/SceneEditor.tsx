@@ -670,6 +670,10 @@ export function SceneEditor({
                 type="button"
                 aria-label="선택 가구 90도 회전"
                 title="90도 회전"
+                disabled={
+                  project.furniture.find((item) => item.id === selectedId)
+                    ?.locked
+                }
                 onClick={selectionActions.rotate}
               >
                 <RotateCw size={16} aria-hidden="true" />

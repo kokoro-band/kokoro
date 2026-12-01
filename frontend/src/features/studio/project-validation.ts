@@ -259,11 +259,28 @@ export function assertFurnitureWrite(
         )
     }
     id(item.id, ids)
+    furnitureOptions(item)
     furnitureSizeOf(id(item.catalogId), item.size)
     choice(item.category, furnitureCategories)
     number(item.x)
     number(item.z)
     number(item.rotation)
+  }
+}
+
+function furnitureOptions(
+  item: Record<string, unknown>
+): Pick<Furniture, "locked" | "variantId"> {
+  check(item.locked == null || typeof item.locked === "boolean")
+  check(
+    item.variantId == null ||
+      (typeof item.variantId === "string" &&
+        item.variantId.length <= 100 &&
+        /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(item.variantId))
+  )
+  return {
+    ...(item.locked != null && { locked: item.locked }),
+    ...(item.variantId != null && { variantId: item.variantId }),
   }
 }
 
@@ -289,6 +306,7 @@ export function parseStoredProject(value: unknown): Project {
         z: number(item.z),
         rotation: number(item.rotation),
         color: text(item.color, 64),
+        ...furnitureOptions(item),
         ...(size ? { size } : {}),
       }
     }

@@ -692,7 +692,7 @@ export function useStudioController() {
     )
       return false
     const current = projectRef.current.furniture.find((item) => item.id === id)
-    if (!current) return false
+    if (!current || current.locked) return false
     const next = pose(current)
     if (
       next.x === current.x &&
@@ -789,7 +789,7 @@ export function useStudioController() {
     const current = projectRef.current.furniture.find(
       (item) => item.id === selectedId
     )
-    if (!current) return null
+    if (!current || current.locked) return null
     // A turn with no room is refused whole. Turning part-way or shifting the
     // item to make room would both move it somewhere the user did not ask for.
     const blocker =
@@ -832,7 +832,7 @@ export function useStudioController() {
     const current = projectRef.current.furniture.find(
       (item) => item.id === selectedId
     )
-    if (!current) return null
+    if (!current || current.locked) return null
     const [x, z] = roomCenter(room)
     const placed = findFreePlacement(
       projectRef.current,
@@ -890,11 +890,9 @@ export function useStudioController() {
       setNotice("원본 가구를 방 안으로 옮긴 뒤 복사해 주세요.", "critical")
       return
     }
-    const copy = findFreePlacement(
-      current,
-      { ...source, id: crypto.randomUUID() },
-      room
-    )
+    const independent = { ...source, id: crypto.randomUUID() }
+    delete independent.locked
+    const copy = findFreePlacement(current, independent, room)
     if (!copy) {
       setNotice("이 방에는 가구를 복사할 자리가 없어요.", "critical")
       return
@@ -904,9 +902,20 @@ export function useStudioController() {
     setNotice(`${withObjectParticle(source.name)} 복사했어요.`)
   }
 
+  function toggleSelectedLock() {
+    if (!selected) return
+    const furniture = projectRef.current.furniture
+    commitFurniture(
+      furniture.map((item) =>
+        item.id === selected.id ? { ...item, locked: !item.locked } : item
+      )
+    )
+  }
+
   function deleteSelected() {
     if (isConfirmationPending(commandReviewRef.current)) return
     if (conflictRef.current?.status === "applying") return
+    if (!selected || selected.locked) return
     commitFurniture(project.furniture.filter((item) => item.id !== selectedId))
     setSelectedId(null)
   }
@@ -973,8 +982,17 @@ export function useStudioController() {
   function replayEdit(edit: Edit) {
     const current = projectRef.current
     if (Array.isArray(edit)) {
-      setDraft({ ...current, furniture: edit })
-      void persistLayout(edit)
+      // The API preserves old clients' missing lock fields. Undoing a lock must send an explicit unlock.
+      const locked = new Set(
+        current.furniture.filter((item) => item.locked).map((item) => item.id)
+      )
+      const furniture = edit.map((item) =>
+        item.locked == null && locked.has(item.id)
+          ? { ...item, locked: false }
+          : item
+      )
+      setDraft({ ...current, furniture })
+      void persistLayout(furniture)
       return current.furniture
     }
     if (!current.room) return
@@ -2029,6 +2047,7 @@ export function useStudioController() {
     updateSelected,
     moveSelectedToRoom,
     deleteSelected,
+    toggleSelectedLock,
     dismissNotice,
     uploadFloorPlan: (file?: File) => void handleUpload(file),
     createProject: handleCreate,

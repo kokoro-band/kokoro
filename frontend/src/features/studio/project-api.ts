@@ -544,9 +544,13 @@ export async function sendCommand(
   const clearing =
     normalized.includes("비워") || normalized.includes("전부삭제")
   if (clearing) {
-    furniture = furniture.filter((item) => !inFocus(item))
+    furniture = furniture.filter((item) => item.locked || !inFocus(item))
     actions.push(
-      focus?.length ? "이 방의 가구를 모두 비웠어요" : "가구를 모두 비웠어요"
+      project.furniture.some((item) => item.locked && inFocus(item))
+        ? "잠긴 가구를 유지했어요"
+        : focus?.length
+          ? "이 방의 가구를 모두 비웠어요"
+          : "가구를 모두 비웠어요"
     )
   } else {
     for (const target of targets) {
@@ -563,6 +567,12 @@ export async function sendCommand(
       if ((moving || rotating || removing) && !existing) {
         if (focus?.length) missing.push(target.word)
         continue
+      }
+      if (existing?.locked && (removing || moving || rotating)) {
+        return {
+          ...emptyCommandResponse(project),
+          reply: `${existing.name}의 위치 잠금을 먼저 풀어 주세요.`,
+        }
       }
       if (removing) {
         if (existing) {
@@ -611,7 +621,7 @@ export async function sendCommand(
       }
     }
     if (normalized.includes("미니멀") && actions.length === 0) {
-      furniture = furniture.filter((item) => !inFocus(item))
+      furniture = furniture.filter((item) => item.locked || !inFocus(item))
       const preset = [
         makeFurniture("sofa-cloud", ...at(0.28, 0.68)),
         makeFurniture("table-oak", ...at(0.55, 0.5)),
@@ -667,7 +677,11 @@ export async function sendCommand(
         rotation: item.rotation,
       })),
   ]
-  if (clearing && !focus?.length)
+  if (
+    clearing &&
+    !focus?.length &&
+    !project.furniture.some((item) => item.locked)
+  )
     commands.splice(0, commands.length, { type: "CLEAR" })
   const result: CommandResponse = {
     ...emptyCommandResponse(project),

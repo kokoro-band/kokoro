@@ -5,6 +5,7 @@ import {
   IconXmarkLine,
 } from "@karrotmarket/react-monochrome-icon"
 import { ActionButton, Icon, PrefixIcon } from "@seed-design/react"
+import { LockKeyhole, LockKeyholeOpen } from "lucide-react"
 import { Slider } from "seed-design/ui/slider"
 import { Callout } from "seed-design/ui/callout"
 import { Type } from "@/components/kokoro/Type"
@@ -28,6 +29,7 @@ export function FurnitureInspector({
   onDuplicate,
   onArray,
   onDelete,
+  onToggleLock,
   onClose,
   issue,
   roomName,
@@ -44,6 +46,7 @@ export function FurnitureInspector({
   onDuplicate: () => void
   onArray: (options: FurnitureArray) => string | null
   onDelete: () => void
+  onToggleLock: () => void
   onClose?: () => void
   issue?: string
   roomName?: string
@@ -135,7 +138,7 @@ export function FurnitureInspector({
               {roomName}
             </Type>
           </div>
-          {moveTargets.length > 0 && onMoveToRoom && (
+          {!selected.locked && moveTargets.length > 0 && onMoveToRoom && (
             <FurnitureRoomMenu
               targets={moveTargets}
               onMove={onMoveToRoom}
@@ -156,60 +159,82 @@ export function FurnitureInspector({
       )}
 
       <section className="inspector-section" aria-labelledby="position-title">
-        <Type variant="heading" as="h3" id="position-title">
-          위치
-        </Type>
-        <div className="field-pair">
-          <MeterField
-            label="가로"
-            value={selected.x}
-            max={bounds.width}
-            onCommit={(x) => place({ x })}
-          />
-          <MeterField
-            label="세로"
-            value={selected.z}
-            max={bounds.depth}
-            onCommit={(z) => place({ z })}
-          />
-        </div>
-        <Type variant="caption" as="p" role="status">
-          {adjusted
-            ? "집 바깥 경계에 닿아 들어갈 수 있는 위치에 맞췄어요."
-            : "평면도 왼쪽 위 모서리에서 잰 거리예요."}
-        </Type>
-      </section>
-
-      <section className="inspector-section" aria-labelledby="rotation-title">
         <div className="inspector-section-heading">
-          <Type variant="heading" as="h3" id="rotation-title">
-            방향
+          <Type variant="heading" as="h3" id="position-title">
+            위치
           </Type>
-          <Type variant="label" numeric>
-            {selected.rotation}°
-          </Type>
+          <ActionButton
+            variant="neutralWeak"
+            size="small"
+            onClick={onToggleLock}
+          >
+            {selected.locked ? (
+              <LockKeyholeOpen size={16} aria-hidden />
+            ) : (
+              <LockKeyhole size={16} aria-hidden />
+            )}
+            {selected.locked ? "위치 잠금 해제" : "위치 잠금"}
+          </ActionButton>
         </div>
-        <Slider
-          min={0}
-          max={345}
-          step={15}
-          values={[selected.rotation]}
-          markers={[
-            { value: 0, label: "0°" },
-            { value: 90, label: "90°" },
-            { value: 180, label: "180°" },
-            { value: 270, label: "270°" },
-          ]}
-          getAriaLabel={() => "가구 방향"}
-          getAriaValuetext={(value) => `${value}도`}
-          hideValueIndicator
-          onValuesChange={([rotation]) => onPreview({ rotation })}
-          onValuesCommit={onCommitPreview}
-          // 키보드로 바꾼 값은 손을 뗄 때 한 번에 기록합니다.
-          onKeyUp={onCommitPreview}
-        />
+        {selected.locked ? (
+          <Type variant="description" as="p">
+            위치가 잠겨 있어요. 옮기거나 돌리거나 빼려면 잠금을 풀어 주세요.
+          </Type>
+        ) : (
+          <>
+            <div className="field-pair">
+              <MeterField
+                label="가로"
+                value={selected.x}
+                max={bounds.width}
+                onCommit={(x) => place({ x })}
+              />
+              <MeterField
+                label="세로"
+                value={selected.z}
+                max={bounds.depth}
+                onCommit={(z) => place({ z })}
+              />
+            </div>
+            <Type variant="caption" as="p" role="status">
+              {adjusted
+                ? "집 바깥 경계에 닿아 들어갈 수 있는 위치에 맞췄어요."
+                : "평면도 왼쪽 위 모서리에서 잰 거리예요."}
+            </Type>
+          </>
+        )}
       </section>
-
+      {!selected.locked && (
+        <section className="inspector-section" aria-labelledby="rotation-title">
+          <div className="inspector-section-heading">
+            <Type variant="heading" as="h3" id="rotation-title">
+              방향
+            </Type>
+            <Type variant="label" numeric>
+              {selected.rotation}°
+            </Type>
+          </div>
+          <Slider
+            min={0}
+            max={345}
+            step={15}
+            values={[selected.rotation]}
+            markers={[
+              { value: 0, label: "0°" },
+              { value: 90, label: "90°" },
+              { value: 180, label: "180°" },
+              { value: 270, label: "270°" },
+            ]}
+            getAriaLabel={() => "가구 방향"}
+            getAriaValuetext={(value) => `${value}도`}
+            hideValueIndicator
+            onValuesChange={([rotation]) => onPreview({ rotation })}
+            onValuesCommit={onCommitPreview}
+            // 키보드로 바꾼 값은 손을 뗄 때 한 번에 기록합니다.
+            onKeyUp={onCommitPreview}
+          />
+        </section>
+      )}
       <footer className="inspector-footer">
         <div className="field-pair">
           <ActionButton
@@ -233,6 +258,7 @@ export function FurnitureInspector({
           variant="ghost"
           size="medium"
           color="fg.critical"
+          disabled={selected.locked}
           className="inspector-delete"
           onClick={onDelete}
         >

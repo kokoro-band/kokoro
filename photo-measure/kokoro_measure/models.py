@@ -25,7 +25,11 @@ class ModelMeasurer:
     @torch.no_grad()
     def _points(self, photo: Photo):
         tensor = torch.tensor(np.asarray(photo.image) / 255, dtype=torch.float32, device=self.device)
-        out = self.moge.infer(tensor.permute(2, 0, 1), fov_x=photo.fov_x)
+        out = self.moge.infer(
+            tensor.permute(2, 0, 1),
+            fov_x=photo.fov_x,
+            use_fp16=torch.device(self.device).type == "cuda",
+        )
         return (
             out["points"].cpu().numpy(),
             out["mask"].cpu().numpy() > 0.5,

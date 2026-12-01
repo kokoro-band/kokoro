@@ -134,3 +134,20 @@ def test_measurement_failure_is_reported(serve):
 def test_unknown_path_is_404(serve):
     status, _, _ = request(serve(FakeMeasurer()) + "/nope")
     assert status == 404
+
+
+def test_unexpected_measurement_failure_returns_json_and_allows_retry(serve):
+    measurer = FakeMeasurer(error=RuntimeError("private inference details"))
+    url = serve(measurer) + "/measure?box=0,0,1,1"
+
+    status, headers, raw = request(url, "POST", photo_bytes())
+
+    assert status == 500
+    assert headers["Access-Control-Allow-Origin"] == ORIGIN
+    assert json.loads(raw) == {"error": "internal_error", "message": "사진 크기를 재는 중 오류가 발생했어요."}
+
+    measurer.error = None
+    status, _, raw = request(url, "POST", photo_bytes())
+
+    assert status == 200
+    assert json.loads(raw)["widthCm"] == 56.1

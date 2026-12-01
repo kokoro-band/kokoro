@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -16,6 +17,7 @@ from .photo import PhotoError, load_photo, parse_box
 
 DEFAULT_ORIGINS = ("http://localhost:5173", "https://kokoro-band.github.io")
 DEFAULT_MAX_BYTES = 25 * 1024 * 1024
+logger = logging.getLogger(__name__)
 
 
 def make_server(measurer, host: str, port: int, origins=DEFAULT_ORIGINS, max_bytes=DEFAULT_MAX_BYTES):
@@ -89,6 +91,9 @@ def make_server(measurer, host: str, port: int, origins=DEFAULT_ORIGINS, max_byt
                     result = measurer.measure(photo, box)
             except MeasureError as err:
                 return self._error(422, "measure_failed", str(err))
+            except Exception:
+                logger.exception("사진 측정 중 예기치 않은 오류가 발생했습니다.")
+                return self._error(500, "internal_error", "사진 크기를 재는 중 오류가 발생했어요.")
             self._send(
                 200,
                 {

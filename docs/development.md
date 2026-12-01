@@ -19,6 +19,22 @@ On Nix, `nix develop` (or `direnv allow`) from the repo root provides `vp`, Node
 - Auth profiles: `local` (default) runs as `local-user` with no token. `prod` validates Cognito JWTs via `COGNITO_ISSUER_URI`.
 - `./mvnw test` runs PostgreSQL via Testcontainers, so Docker must be running.
 
+### Demo sign-in (`backend/` and `frontend/`)
+
+Use the Spring `demo` profile with `VITE_AUTH_MODE=demo` on the frontend. `POST /api/auth/login` issues a token. Authenticated users see their own projects. The token expires after `DEMO_TOKEN_TTL` (default `PT12H`).
+
+Supply `DEMO_ACCOUNTS` as comma-separated `name:bcryptHash` entries and `DEMO_JWT_SECRET` as a random signing key of at least 32 bytes. Spring rejects an empty account list or an invalid signing key. For a local demonstration, run from `backend/` with a throwaway password:
+
+```bash
+DEMO_HASH=$(htpasswd -nbB -C 10 demo 'local-test-password' | cut -d: -f2)
+SPRING_PROFILES_ACTIVE=demo \
+DEMO_ACCOUNTS="demo:$DEMO_HASH" \
+DEMO_JWT_SECRET="<random signing key of at least 32 bytes>" \
+./mvnw spring-boot:run
+```
+
+`POST /api/auth/signup` accepts `username` and `password` and returns `201` with the login token. The username permits 3 to 32 letters, digits, underscores and hyphens and is stored in lowercase. The password requires at least 8 characters and at most 72 bytes, and the database stores a bcrypt hash. A name already in use or reserved by demo configuration or local project ownership returns `409`. Reaching `DEMO_MAX_USERS` (default 200) returns `429`. Demo accounts have no password change, reset or token refresh.
+
 ## Playwright E2E
 
 Install Chromium once:

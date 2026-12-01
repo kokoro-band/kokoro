@@ -2,7 +2,13 @@ import * as THREE from "three"
 import type { OrbitControls } from "three/addons/controls/OrbitControls.js"
 import type { Point2 } from "../studio/types"
 import {
+  defaultWalkLens,
   fitDistance,
+  maxEyeHeightCm,
+  maxWalkFov,
+  minEyeHeightCm,
+  minWalkFov,
+  type WalkLens,
   stepWalk,
   zoomDistance,
   type DesktopCamera,
@@ -26,6 +32,7 @@ export function createDesktopCamera({
   walkable,
   restoreOrbit,
   onNoSpace,
+  onWalkFovChange,
 }: {
   camera: THREE.PerspectiveCamera
   controls: OrbitControls
@@ -37,10 +44,12 @@ export function createDesktopCamera({
   walkable: (x: number, z: number) => boolean
   restoreOrbit: () => void
   onNoSpace: () => void
+  onWalkFovChange?: (fov: number) => void
 }) {
   const defaultMaxDistance = controls.maxDistance
   const keys = new Set<string>()
   let view: DesktopCamera = "orbit"
+  let lens = defaultWalkLens
   let yaw = 0
   let pitch = 0
   let pointer: { id: number; x: number; y: number } | undefined
@@ -75,8 +84,23 @@ export function createDesktopCamera({
     controls.update()
   }
 
+  function setWalkLens(next: WalkLens) {
+    lens = {
+      heightCm: THREE.MathUtils.clamp(
+        next.heightCm,
+        minEyeHeightCm,
+        maxEyeHeightCm(scope.height)
+      ),
+      fov: THREE.MathUtils.clamp(next.fov, minWalkFov, maxWalkFov),
+    }
+    if (!isWalking()) return
+    camera.position.y = lens.heightCm / 100
+    camera.fov = lens.fov
+    camera.updateProjectionMatrix()
+  }
+
   function reset() {
-    camera.fov = view === "top" ? 20 : isWalking() ? 65 : 40
+    camera.fov = view === "top" ? 20 : isWalking() ? lens.fov : 40
     controls.maxDistance = defaultMaxDistance
     camera.updateProjectionMatrix()
     if (isWalking()) {
@@ -85,7 +109,7 @@ export function createDesktopCamera({
         onNoSpace()
         return
       }
-      camera.position.set(point[0], 1.6, point[1])
+      camera.position.set(point[0], lens.heightCm / 100, point[1])
       yaw = 0
       pitch = -0.16
       look()
@@ -98,8 +122,11 @@ export function createDesktopCamera({
 
   function zoom(factor: number) {
     if (isWalking()) {
-      camera.fov = zoomDistance(camera.fov, factor, 25, 70)
-      camera.updateProjectionMatrix()
+      const fov = Math.round(
+        zoomDistance(camera.fov, factor, minWalkFov, maxWalkFov)
+      )
+      setWalkLens({ ...lens, fov })
+      onWalkFovChange?.(fov)
       return
     }
     const offset = camera.position.clone().sub(controls.target)
@@ -124,7 +151,7 @@ export function createDesktopCamera({
       seconds,
       walkable
     )
-    camera.position.set(x, 1.6, z)
+    camera.position.set(x, lens.heightCm / 100, z)
     look()
   }
 
@@ -213,6 +240,7 @@ export function createDesktopCamera({
 
   return {
     isWalking,
+    setWalkLens,
     setView(next: DesktopCamera) {
       if (view === next) return
       clear()

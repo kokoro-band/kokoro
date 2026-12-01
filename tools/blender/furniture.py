@@ -1036,6 +1036,7 @@ def trestle(item):
             base,
             0.018,
         )
+        box("Trestle end tie", (side * w * 0.33, 0, 0.29), (0.085, d * 0.59, 0.082), base, 0.009)
     box("Cross rail", (0, 0, 0.29), (w * 0.68, 0.07, 0.092), base, 0.01)
 
 
@@ -1097,6 +1098,8 @@ def bench(item):
     box("Bench rail", (0, 0, 0.348), (w - 0.045, d - 0.025, 0.075), wood, 0.021)
     box("Long seat pad", (0, 0, 0.407), (w, d, 0.104), cloth, 0.046, 4)
     legs(wood, w * 0.39, d * 0.30, 0.342, 0.041, 1.06)
+    for side in (-1, 1):
+        box("Bench end tie", (side * w * 0.40, 0, 0.144), (0.057, d * 0.66, 0.054), wood, 0.007)
     box("Lower stretcher", (0, 0, 0.144), (w * 0.79, 0.055, 0.063), wood, 0.01)
 
 

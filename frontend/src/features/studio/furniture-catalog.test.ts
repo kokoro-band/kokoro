@@ -48,7 +48,7 @@ describe("shared furniture catalog", () => {
     }
   })
 
-  it.each(["침대", "수납"])(
+  it.each(["침대", "수납", "설비"])(
     "accepts %s as a furniture category",
     (category) => {
       const item = { ...source.items[0], category }

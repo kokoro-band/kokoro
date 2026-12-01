@@ -8,6 +8,7 @@ export const furnitureCategories = [
   "침대",
   "수납",
   "장식",
+  "설비",
 ] as const
 export type Category = "전체" | (typeof furnitureCategories)[number]
 

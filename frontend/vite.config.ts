@@ -28,7 +28,13 @@ export default defineConfig({
     ),
   },
   // Loading a table fallback during editing must not trigger a dev-server refresh.
-  optimizeDeps: { include: ["three/addons/utils/BufferGeometryUtils.js"] },
+  optimizeDeps: {
+    // Uploading the first photo starts a worker after the dialog has state.
+    include: [
+      "three/addons/utils/BufferGeometryUtils.js",
+      "@huggingface/transformers",
+    ],
+  },
   test: {
     exclude: ["**/node_modules/**", "**/.git/**", "e2e/**/*.spec.ts"],
     server: {

@@ -23,7 +23,7 @@ export function MeterField({
   onDraftChange,
 }: {
   label: string
-  value: number
+  value: number | null
   min?: number
   max: number
   disabled?: boolean
@@ -35,7 +35,9 @@ export function MeterField({
   | { onDraftChange: (value: number | null) => void; onCommit?: never }
 )) {
   const [draft, setDraft] = useState<string | null>(null)
-  const shown = draft ?? (step >= 1 ? String(value) : value.toFixed(precision))
+  const shown =
+    draft ??
+    (value === null ? "" : step >= 1 ? String(value) : value.toFixed(precision))
 
   function readDraft(raw: string) {
     const parsed = Number(raw.replace(",", "."))

@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto"
+import { fileURLToPath } from "node:url"
 import { expect } from "@playwright/test"
 import { apiURL } from "../playwright.config"
 import type { Furniture, Project } from "../src/features/studio/types"
 import {
   createRoom,
+  openFurniture,
   projectResponse,
   reloadProject,
   savedResponse,
@@ -158,5 +160,71 @@ suite(
     await dialog.getByRole("button", { name: "닫기", exact: true }).click()
     await expect(dialog).toBeHidden()
     await expect(opener).toBeVisible()
+  }
+)
+
+suite(
+  "adds a photo with corrected catalog dimensions when measurement is offline @narrow",
+  async ({ page, projectIds }, info) => {
+    const mobile = info.project.name === "narrow"
+    const room = await createRoom(page, (id) => projectIds.push(id))
+    await openFurniture(page, mobile)
+    await page
+      .getByRole("button", { name: "사진으로 추가", exact: true })
+      .click()
+    const dialog = page.getByRole("dialog", { name: "사진으로 가구 추가" })
+    const chooser = page.waitForEvent("filechooser")
+    await dialog
+      .getByRole("button", {
+        name: mobile ? "사진 찍기" : "사진 고르기",
+        exact: true,
+      })
+      .click()
+    const file = await chooser
+    expect(await file.element().getAttribute("capture")).toBe(
+      mobile ? "environment" : null
+    )
+    await file.setFiles(
+      fileURLToPath(
+        new URL("../public/models/thumbnails/chair-shell.webp", import.meta.url)
+      )
+    )
+    const image = dialog.getByRole("img", { name: "고른 가구 사진" })
+    await expect
+      .poll(() => image.evaluate((node: HTMLImageElement) => node.naturalWidth))
+      .toBeGreaterThan(0)
+    const box = (await image.boundingBox())!
+    await page.mouse.move(box.x + box.width * 0.1, box.y + box.height * 0.1)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width * 0.9, box.y + box.height * 0.9)
+    await page.mouse.up()
+    await page.route("**/measure?box=**", (route) =>
+      route.abort("connectionrefused")
+    )
+    await dialog.getByRole("button", { name: "크기 재기" }).click()
+    await expect(dialog).toContainText("측정 서버에 연결하지 못했어요")
+    await dialog.getByRole("button", { name: "종류와 치수 입력" }).click()
+    await dialog.getByLabel("이름", { exact: true }).fill("우리 집 의자")
+    await dialog.getByRole("combobox").click()
+    await page.getByRole("option", { name: "의자", exact: true }).click()
+    await expect(dialog).toContainText("셸 체어")
+    await expect(dialog.getByLabel("가로", { exact: true })).toHaveValue("65")
+    await expect(dialog.getByLabel("높이", { exact: true })).toHaveValue("80")
+    await dialog.getByLabel("가로", { exact: true }).fill("58")
+    await expect(dialog.getByText("직접 입력", { exact: true })).toHaveCount(1)
+    await expect(
+      dialog.getByText("카탈로그 예시", { exact: true })
+    ).toHaveCount(2)
+    const write = savedResponse(page, `/projects/${room.id}/layout`)
+    await dialog.getByRole("button", { name: "추가하기", exact: true }).click()
+    const saved = await projectResponse(await write)
+    expect(saved.furniture).toHaveLength(1)
+    expect(saved.furniture[0]).toMatchObject({
+      name: "우리 집 의자",
+      category: "의자",
+      catalogId: "custom-box",
+      size: { width: 0.58, depth: 0.65, height: 0.8 },
+    })
+    await reloadProject(page, saved)
   }
 )

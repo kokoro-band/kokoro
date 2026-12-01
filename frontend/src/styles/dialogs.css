@@ -342,6 +342,19 @@
 }
 
 /* 사진으로 가구 추가 */
+.photo-entry-actions {
+  display: flex;
+  gap: var(--seed-dimension-x2);
+}
+.photo-entry-actions > button {
+  flex: 1;
+}
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .photo-entry-actions .photo-camera {
+    display: none;
+  }
+}
+
 .photo-furniture-body {
   display: flex;
   flex-direction: column;

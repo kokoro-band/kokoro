@@ -9,6 +9,14 @@ import {
   summary,
 } from "./helpers"
 
+type CatalogPlacement = {
+  id: string
+  name: string
+  category?: string
+  dimensions: string
+  description: string
+}
+
 for (const scenario of [
   {
     category: "설비",
@@ -79,6 +87,108 @@ for (const scenario of [
       },
     ],
   },
+  {
+    name: "three utility room laundry fixtures",
+    total: "₩557,000",
+    items: [
+      {
+        id: "laundry-drum-washer",
+        name: "소형 드럼세탁기",
+        dimensions: "54 cm",
+        description: "80cm",
+      },
+      {
+        id: "laundry-woven-basket",
+        name: "직조 빨래 바구니",
+        dimensions: "40 cm",
+        description: "52cm",
+      },
+      {
+        id: "laundry-drying-rack",
+        name: "접이식 빨래 건조대",
+        dimensions: "124 cm",
+        description: "95cm",
+      },
+    ],
+  },
+  {
+    name: "three air appliances",
+    total: "₩1,067,000",
+    items: [
+      {
+        id: "air-floor-ac",
+        name: "스탠드 에어컨",
+        dimensions: "42 cm",
+        description: "174cm",
+      },
+      {
+        id: "air-cylinder-purifier",
+        name: "원통형 공기청정기",
+        dimensions: "32 cm",
+        description: "56cm",
+      },
+      {
+        id: "air-pedestal-fan",
+        name: "스탠드 선풍기",
+        dimensions: "40 cm",
+        description: "112cm",
+      },
+    ],
+  },
+  {
+    name: "three entryway pieces",
+    total: "₩297,000",
+    items: [
+      {
+        id: "storage-entry-shoe-cabinet",
+        name: "슬림 틸트 신발장",
+        category: "수납",
+        dimensions: "64 cm",
+        description: "99cm",
+      },
+      {
+        id: "chair-entry-shoe-bench",
+        name: "신발 선반 벤치",
+        category: "의자",
+        dimensions: "76 cm",
+        description: "46cm",
+      },
+      {
+        id: "storage-entry-coat-rack",
+        name: "가지형 자립 옷걸이",
+        category: "수납",
+        dimensions: "40 cm",
+        description: "167cm",
+      },
+    ],
+  },
+  {
+    name: "the single bedroom set",
+    total: "₩577,000",
+    items: [
+      {
+        id: "bed-single-storage",
+        name: "수납형 싱글 침대",
+        category: "침대",
+        dimensions: "106 cm",
+        description: "90cm",
+      },
+      {
+        id: "table-reading-nightstand",
+        name: "독서등 협탁",
+        category: "테이블",
+        dimensions: "40 cm",
+        description: "104cm",
+      },
+      {
+        id: "decor-standing-mirror",
+        name: "자립형 전신 거울",
+        category: "장식",
+        dimensions: "50 cm",
+        description: "166cm",
+      },
+    ],
+  },
 ]) {
   suite(
     `@narrow installs ${scenario.name} and reopens their estimate`,
@@ -86,10 +196,13 @@ for (const scenario of [
       const room = await createRoom(page, (id) => projectIds.push(id))
       const narrow = info.project.name === "narrow"
       await openFurniture(page, narrow)
-      const fixtures = scenario.items
+      const fixtures: CatalogPlacement[] = scenario.items
       for (const [i, fixture] of fixtures.entries()) {
         await page
-          .getByRole("tab", { name: scenario.category, exact: true })
+          .getByRole("tab", {
+            name: fixture.category ?? scenario.category ?? "설비",
+            exact: true,
+          })
           .click()
         await page
           .getByRole("searchbox", { name: "가구 검색" })

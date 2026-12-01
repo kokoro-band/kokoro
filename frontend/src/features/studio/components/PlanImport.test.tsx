@@ -2,7 +2,12 @@
 import { act, StrictMode, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, describe, expect, it, vi } from "vite-plus/test"
-import { draftAreaPyeong, type RoomDraft } from "../room-builder"
+import {
+  buildRoomModel,
+  draftAreaPyeong,
+  draftFromModel,
+  type RoomDraft,
+} from "../room-builder"
 import { jpegFixture, pngFixture, webpFixture } from "../plan-image-fixtures"
 import { PlanImport } from "./PlanImport"
 
@@ -107,6 +112,12 @@ function setup(manualReads = false, divided = false) {
     function (this: HTMLCanvasElement) {
       return {
         setTransform() {},
+        beginPath() {},
+        moveTo() {},
+        lineTo() {},
+        closePath() {},
+        fill() {},
+        stroke() {},
         fillRect() {},
         strokeRect() {},
         fillText() {},
@@ -209,6 +220,58 @@ function setup(manualReads = false, divided = false) {
     unmount,
     click: (name: string) => act(() => button(name).click()),
     text: () => document.body.textContent ?? "",
+    search(value: string) {
+      const input = document.querySelector<HTMLInputElement>(
+        'input[type="search"]'
+      )!
+      act(() => {
+        Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value"
+        )!.set!.call(input, value)
+        input.dispatchEvent(new Event("input", { bubbles: true }))
+      })
+    },
+    crop() {
+      const canvas = document.querySelector("canvas")!
+      vi.spyOn(canvas, "getBoundingClientRect").mockReturnValue({
+        x: 0,
+        y: 0,
+        left: 0,
+        top: 0,
+        right: 200,
+        bottom: 200,
+        width: 200,
+        height: 200,
+        toJSON() {},
+      })
+      canvas.setPointerCapture = vi.fn()
+      act(() => {
+        canvas.dispatchEvent(
+          new PointerEvent("pointerdown", {
+            bubbles: true,
+            pointerId: 1,
+            clientX: 30,
+            clientY: 30,
+          })
+        )
+      })
+      act(() => {
+        canvas.dispatchEvent(
+          new PointerEvent("pointermove", {
+            bubbles: true,
+            pointerId: 1,
+            clientX: 130,
+            clientY: 130,
+          })
+        )
+      })
+      act(() => {
+        canvas.dispatchEvent(
+          new PointerEvent("pointerup", { bubbles: true, pointerId: 1 })
+        )
+      })
+    },
     async valid() {
       choose(png())
       await decode()
@@ -254,20 +317,9 @@ describe("PlanImport file recovery with real SEED and analysis", () => {
   it("finds a published plan by address and uses its area only after preview confirmation", async () => {
     const ui = setup()
     ui.click("공개 도면 찾기")
-    const input = document.querySelector<HTMLInputElement>(
-      'input[aria-label="단지명, 주소, 주택형 검색"]'
-    )!
-    const search = (value: string) =>
-      act(() => {
-        Object.getOwnPropertyDescriptor(
-          HTMLInputElement.prototype,
-          "value"
-        )!.set!.call(input, value)
-        input.dispatchEvent(new Event("input", { bubbles: true }))
-      })
-    search("없는 주소")
+    ui.search("없는 주소")
     expect(ui.text()).toContain("등록된 도면이 없어요")
-    search("대변로 43 59A")
+    ui.search("대변로 43 59A")
     const result = "부산기장 웨이브리즈 59A형"
     expect(ui.button(result)).toBeDefined()
     expect(ui.text()).not.toContain("51.5837")
@@ -284,6 +336,397 @@ describe("PlanImport file recovery with real SEED and analysis", () => {
     ui.click("이 배치로 시작")
     expect(ui.imported).toHaveBeenCalledOnce()
     expect(ui.imported.mock.calls[0][1]).toBeCloseTo(59.99 / 3.3058, 1)
+  })
+
+  it("opens the traced Galmae rooms on their source sides with an open kitchen, doors and windows after reopening", async () => {
+    const ui = setup()
+    ui.click("공개 도면 찾기")
+    ui.click("구리갈매 6단지 74A형")
+    await ui.decode()
+    await ui.analyze()
+    expect(ui.imported).not.toHaveBeenCalled()
+    ui.click("이 배치로 시작")
+    const draft: RoomDraft = ui.imported.mock.lastCall![0]
+    expect(draft.rooms.map((r) => r.name)).toEqual(
+      expect.arrayContaining([
+        "거실",
+        "주방/식당",
+        "침실 1",
+        "침실 2",
+        "침실 3",
+        "공용욕실",
+        "부부욕실",
+        "현관",
+        "팬트리",
+        "드레스룸",
+      ])
+    )
+    const model = buildRoomModel(draft)
+    const tiled = (room: typeof model) =>
+      room.rooms
+        .filter((r) => r.floorFinish === "stone")
+        .map((r) => r.name)
+        .sort()
+    expect(tiled(model)).toEqual(["공용욕실", "부부욕실", "현관"])
+    const kitchen = draft.rooms.find((r) => r.name === "주방/식당")!
+    const lounge = draft.rooms.find((r) => r.name === "거실")!
+    expect(kitchen.z + kitchen.depth).toBeCloseTo(lounge.z)
+    // The API rejects even a sub-centimeter sliver outside the outline.
+    expect(model.rooms.find((r) => r.name === "주방/식당")!.polygon[1]).toEqual(
+      model.outline.find(([x, z]) => z === 0 && x > kitchen.x)
+    )
+    const midpoint = kitchen.x + kitchen.width / 2
+    expect(
+      model.walls.some(
+        ({ a, b }) =>
+          a[1] === lounge.z &&
+          b[1] === lounge.z &&
+          Math.min(a[0], b[0]) < midpoint &&
+          Math.max(a[0], b[0]) > midpoint
+      )
+    ).toBe(false)
+    expect(model.openings.filter((o) => o.type === "door").length).toBe(7)
+    expect(model.openings.filter((o) => o.type === "window").length).toBe(4)
+    expect(buildRoomModel(draftFromModel(model), model.openings)).toEqual(model)
+    ui.click("좌우 반전")
+    ui.click("상하 반전")
+    ui.click("이 배치로 시작")
+    const other = buildRoomModel(ui.imported.mock.lastCall![0])
+    expect(tiled(other)).toEqual(tiled(model))
+    const reflect = ([x, z]: number[]) => [
+      Number((model.bounds.width - x).toFixed(2)),
+      Number((model.bounds.depth - z).toFixed(2)),
+    ]
+    const paths = (m: typeof model, transform: (p: number[]) => number[]) =>
+      m.rooms.map((r) => [
+        r.name,
+        r.polygon.map((p) => transform(p).join(",")).sort(),
+      ])
+    expect(paths(other, (p) => p)).toEqual(paths(model, reflect))
+    const openings = (m: typeof model, transform: (p: number[]) => number[]) =>
+      m.openings
+        .map((o) => {
+          const wall = m.walls.find((w) => w.id === o.wallId)!
+          const length = Math.hypot(
+            wall.b[0] - wall.a[0],
+            wall.b[1] - wall.a[1]
+          )
+          return [
+            o.type,
+            ...[o.from, o.to]
+              .map((d) =>
+                transform(
+                  wall.a.map((v, i) =>
+                    Number((v + ((wall.b[i] - v) * d) / length).toFixed(2))
+                  )
+                ).join(",")
+              )
+              .sort(),
+          ].join("|")
+        })
+        .sort()
+    expect(openings(other, (p) => p)).toEqual(openings(model, reflect))
+    for (const area of [5, 31, 100]) {
+      ui.area(String(area))
+      ui.click("다시 찾기")
+      await ui.analyze()
+      ui.click("이 배치로 시작")
+      const resized: RoomDraft = ui.imported.mock.lastCall![0]
+      expect(resized.rooms.map((r) => r.name)).toEqual(
+        draft.rooms.map((r) => r.name)
+      )
+      expect(Math.abs(draftAreaPyeong(resized) - area)).toBeLessThan(0.5)
+      expect(buildRoomModel(resized).openings, `${area}평`).toHaveLength(
+        model.openings.length
+      )
+    }
+  })
+
+  it.each([
+    {
+      type: "46A",
+      rooms: 9,
+      tiles: ["욕실", "현관"],
+      shaft: "욕실",
+      corner: "nw",
+      doors: 4,
+      windows: 2,
+    },
+    {
+      type: "55A",
+      rooms: 11,
+      tiles: ["공용욕실", "부부욕실", "현관"],
+      shaft: "부부욕실",
+      corner: "ne",
+      doors: 6,
+      windows: 5,
+    },
+  ])(
+    "opens Jichuk $type with its own bedrooms, open kitchen, tiles and excluded bathroom shaft",
+    async (sample) => {
+      const ui = setup()
+      ui.click("공개 도면 찾기")
+      ui.click(`고양지축 A-1블록 신혼희망타운 ${sample.type}형`)
+      await ui.decode()
+      await ui.analyze()
+      ui.click("이 배치로 시작")
+      const draft: RoomDraft = ui.imported.mock.lastCall![0]
+      expect(draft.rooms).toHaveLength(sample.rooms)
+      const names = draft.rooms.map((r) => r.name)
+      expect(names).toEqual(
+        expect.arrayContaining([
+          "거실",
+          "주방/식당",
+          "침실 1",
+          "침실 2",
+          "현관",
+          "팬트리",
+          "드레스룸",
+          "복도",
+        ])
+      )
+      expect(names.includes("알파룸")).toBe(sample.type === "55A")
+      expect(
+        draft.rooms
+          .filter((r) => r.floorFinish === "stone")
+          .map((r) => r.name)
+          .sort()
+      ).toEqual(sample.tiles)
+      const kitchen = draft.rooms.find((r) => r.name === "주방/식당")!
+      const living = draft.rooms.find((r) => r.name === "거실")!
+      const center = kitchen.x + kitchen.width / 2
+      const model = buildRoomModel(draft)
+      expect(kitchen.z + kitchen.depth).toBeCloseTo(living.z)
+      expect(
+        model.walls.some(
+          ({ a, b }) =>
+            a[1] === living.z &&
+            b[1] === living.z &&
+            Math.min(a[0], b[0]) < center &&
+            Math.max(a[0], b[0]) > center
+        )
+      ).toBe(false)
+      expect(model.openings.filter((o) => o.type === "door")).toHaveLength(
+        sample.doors
+      )
+      expect(model.openings.filter((o) => o.type === "window")).toHaveLength(
+        sample.windows
+      )
+      const bath = draft.rooms.find((r) => r.name === sample.shaft)!
+      expect(bath.notch?.corner).toBe(sample.corner)
+      expect(buildRoomModel(draftFromModel(model), model.openings)).toEqual(
+        model
+      )
+      for (const [button, horizontal, vertical] of [
+        ["좌우 반전", true, false],
+        ["상하 반전", true, true],
+        ["좌우 반전", false, true],
+      ] as const) {
+        ui.click(button)
+        ui.click("이 배치로 시작")
+        const flipped = buildRoomModel(ui.imported.mock.lastCall![0])
+        const expected = model.rooms
+          .find((r) => r.name === sample.shaft)!
+          .polygon.map(([x, z]) =>
+            [
+              horizontal ? +(model.bounds.width - x).toFixed(2) : x,
+              vertical ? +(model.bounds.depth - z).toFixed(2) : z,
+            ].join(",")
+          )
+          .sort()
+        expect(
+          flipped.rooms
+            .find((r) => r.name === sample.shaft)!
+            .polygon.map((p) => p.join(","))
+            .sort()
+        ).toEqual(expected)
+        expect(flipped.openings).toHaveLength(model.openings.length)
+      }
+      for (const area of [5, 30, 100]) {
+        ui.area(String(area))
+        ui.click("다시 찾기")
+        await ui.analyze()
+        ui.click("이 배치로 시작")
+        const resized: RoomDraft = ui.imported.mock.lastCall![0]
+        expect(Math.abs(draftAreaPyeong(resized) - area)).toBeLessThan(0.7)
+        expect(buildRoomModel(resized).openings).toHaveLength(
+          model.openings.length
+        )
+      }
+    }
+  )
+
+  it.each([
+    [
+      "인천가정 루원시티루에블리 49A형 (4층 이상)",
+      ["침실 1", "침실 2"],
+      ["공용욕실", "현관"],
+      "대피공간",
+    ],
+    [
+      "부산기장 웨이브리즈 55A형",
+      [
+        "침실 1",
+        "침실 2",
+        "침실 3",
+        "팬트리",
+        "다용도실",
+        "드레스룸",
+        "파우더룸",
+      ],
+      ["공용욕실", "다용도실", "부부욕실", "현관"],
+      "기본형",
+    ],
+    [
+      "부산기장 웨이브리즈 59A형",
+      [
+        "침실 1",
+        "침실 2",
+        "침실 3",
+        "팬트리",
+        "다용도실",
+        "드레스룸",
+        "파우더룸",
+      ],
+      ["공용욕실", "다용도실", "부부욕실", "현관"],
+      "기본형",
+    ],
+    ["부산만덕5 e편한세상 금정산 39형", ["침실"], ["욕실", "현관"], "비확장형"],
+    [
+      "부산만덕5 e편한세상 금정산 51형",
+      ["침실 1", "침실 2"],
+      ["욕실", "현관"],
+      "확장형",
+    ],
+  ] as const)(
+    "imports and restores the named LH spaces of %s",
+    async (name, bedrooms, tiles, scope) => {
+      const ui = setup()
+      ui.click("공개 도면 찾기")
+      ui.click(name)
+      await ui.decode()
+      await ui.analyze()
+      expect(ui.imported).not.toHaveBeenCalled()
+      ui.click("이 배치로 시작")
+      const draft: RoomDraft = ui.imported.mock.lastCall![0]
+      const model = buildRoomModel(draft)
+      const names = model.rooms.map((r) => r.name)
+      expect(names).toEqual(
+        expect.arrayContaining(["주방/식당", "거실", ...bedrooms, ...tiles])
+      )
+      expect(names).not.toContain("발코니")
+      expect(ui.text()).toContain(scope)
+      expect(
+        model.rooms
+          .filter((r) => r.floorFinish === "stone")
+          .map((r) => r.name)
+          .sort()
+      ).toEqual(tiles)
+      const kitchen = draft.rooms.find((r) => r.name === "주방/식당")!
+      const living = draft.rooms.find((r) => r.name === "거실")!
+      expect(kitchen.z + kitchen.depth).toBeCloseTo(living.z)
+      const center =
+        (Math.max(kitchen.x, living.x) +
+          Math.min(kitchen.x + kitchen.width, living.x + living.width)) /
+        2
+      expect(
+        model.walls.some(
+          ({ a, b }) =>
+            a[1] === living.z &&
+            b[1] === living.z &&
+            Math.min(a[0], b[0]) < center &&
+            Math.max(a[0], b[0]) > center
+        )
+      ).toBe(false)
+      expect(
+        model.openings.filter((o) => o.type === "door").length
+      ).toBeGreaterThanOrEqual(3)
+      expect(
+        model.openings.filter((o) => o.type === "window").length
+      ).toBeGreaterThanOrEqual(2)
+      expect(buildRoomModel(draftFromModel(model), model.openings)).toEqual(
+        model
+      )
+      for (const flip of ["좌우 반전", "상하 반전", "좌우 반전"]) {
+        ui.click(flip)
+        ui.click("이 배치로 시작")
+        const mirrored = buildRoomModel(ui.imported.mock.lastCall![0])
+        expect(mirrored.rooms.map((r) => r.name)).toEqual(names)
+        expect(mirrored.openings).toHaveLength(model.openings.length)
+      }
+      for (const area of [5, 30, 100]) {
+        ui.area(String(area))
+        ui.click("다시 찾기")
+        await ui.analyze()
+        ui.click("이 배치로 시작")
+        const sized: RoomDraft = ui.imported.mock.lastCall![0]
+        expect(Math.abs(draftAreaPyeong(sized) - area)).toBeLessThan(0.7)
+        expect(buildRoomModel(sized).openings).toHaveLength(
+          model.openings.length
+        )
+      }
+    }
+  )
+
+  it("reads the chosen pixels for a Galmae crop or a separately uploaded file of the same name", async () => {
+    const ui = setup()
+    ui.click("공개 도면 찾기")
+    ui.click("구리갈매 6단지 74A형")
+    await ui.decode()
+    await ui.analyze()
+    ui.crop()
+    ui.click("고른 영역에서 찾기")
+    await ui.analyze()
+    expect(ui.text()).not.toContain("원본과 대조한 공간")
+    expect(ui.readPixels).toHaveBeenLastCalledWith(
+      expect.anything(),
+      30,
+      30,
+      100,
+      100
+    )
+    ui.choose(png("구리갈매 6단지 74A형.png"))
+    await ui.decode()
+    await ui.analyze()
+    ui.click("이 배치로 시작")
+    expect(ui.imported.mock.lastCall![0].rooms).toHaveLength(1)
+    expect(ui.imported.mock.lastCall![0].initialOpenings).toBeUndefined()
+  })
+
+  it("combines an apartment address with the exclusive area filter and restores all plans", () => {
+    const ui = setup()
+    ui.click("공개 도면 찾기")
+    const input = document.querySelector<HTMLInputElement>(
+      'input[type="search"]'
+    )!
+    for (const district of ["서구", "서해구"]) {
+      ui.search(`인천시${district} 봉오재1로49`)
+      expect(ui.text()).toContain("49A형 (4층 이상)")
+      expect(ui.text()).toContain("49.99㎡")
+      expect(ui.text()).toContain("인천광역시 서해구")
+    }
+    ui.search("경기고양시 오부자로99")
+    expect(ui.text()).toContain("55.76㎡")
+    expect(ui.text()).not.toContain("갈매")
+    const area = document.querySelector<HTMLSelectElement>(
+      'select[aria-label="전용면적"]'
+    )!
+    expect(area).not.toBeNull()
+    act(() => {
+      area.value = "large"
+      area.dispatchEvent(new Event("change", { bubbles: true }))
+    })
+    expect(ui.text()).toContain("등록된 도면이 없어요")
+    ui.search("갈매중앙로25 74a")
+    expect(ui.text()).toContain("74.95㎡")
+    ui.search("서울시 갈매")
+    ui.click("전체 도면 보기")
+    expect(input.value).toBe("")
+    expect(area.value).toBe("all")
+    expect(ui.text()).toContain("55.76㎡")
+    expect(ui.text()).toContain("74.95㎡")
+    expect(ui.text()).toContain("51.5837㎡")
+    expect(ui.imported).not.toHaveBeenCalled()
   })
 
   it("mirrors each detected room in both axes without changing its name or dimensions", async () => {
@@ -518,44 +961,7 @@ describe("PlanImport file recovery with real SEED and analysis", () => {
   it("preserves a selected crop when rejecting another file", async () => {
     const ui = setup()
     await ui.valid()
-    const canvas = document.querySelector("canvas")!
-    vi.spyOn(canvas, "getBoundingClientRect").mockReturnValue({
-      x: 0,
-      y: 0,
-      left: 0,
-      top: 0,
-      right: 200,
-      bottom: 200,
-      width: 200,
-      height: 200,
-      toJSON() {},
-    })
-    canvas.setPointerCapture = vi.fn()
-    act(() => {
-      canvas.dispatchEvent(
-        new PointerEvent("pointerdown", {
-          bubbles: true,
-          pointerId: 1,
-          clientX: 30,
-          clientY: 30,
-        })
-      )
-    })
-    act(() => {
-      canvas.dispatchEvent(
-        new PointerEvent("pointermove", {
-          bubbles: true,
-          pointerId: 1,
-          clientX: 130,
-          clientY: 130,
-        })
-      )
-    })
-    act(() => {
-      canvas.dispatchEvent(
-        new PointerEvent("pointerup", { bubbles: true, pointerId: 1 })
-      )
-    })
+    ui.crop()
     expect(ui.text()).toContain("고른 영역 100 × 100px")
     ui.choose(new File(["pdf"], "bad.pdf", { type: "application/pdf" }))
     expect(ui.text()).toContain("고른 영역 100 × 100px")

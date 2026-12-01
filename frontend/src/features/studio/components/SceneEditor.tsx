@@ -1,3 +1,4 @@
+import { EyeOff } from "lucide-react"
 import {
   lazy,
   useCallback,
@@ -35,9 +36,15 @@ import {
   Plus,
   Ruler,
 } from "lucide-react"
-import { noWalkingSpace, type DesktopCamera } from "../../editing/camera-math"
+import {
+  defaultWalkLens,
+  maxEyeHeightCm,
+  noWalkingSpace,
+  type DesktopCamera,
+} from "../../editing/camera-math"
 import type { ViewportCameraTools } from "../RoomScene"
 import { HelpBubbleAnchor } from "seed-design/ui/help-bubble"
+import { activeFloorId } from "../floors"
 import type { ApplyFinish } from "../finish-drag"
 import type { CatalogPlacement } from "../catalog-drag"
 import { ProgressCircle } from "seed-design/ui/progress-circle"
@@ -51,6 +58,8 @@ import {
 } from "seed-design/ui/menu"
 
 import { SnackbarAvoidOverlap } from "seed-design/ui/snackbar"
+import { FurnitureMirrorButtons } from "./FurnitureMirrorButtons"
+import { WalkCameraSettings } from "./WalkCameraSettings"
 import { VrEntryCard } from "./VrEntryCard"
 import { ToolbarChoice } from "@/components/kokoro/ToolbarChoice"
 import { Type } from "@/components/kokoro/Type"
@@ -147,7 +156,12 @@ export function SceneEditor({
   placementNotice?: ReactNode
   isMobile?: boolean
   selectedId: string | null
-  selectionActions?: { rotate: () => void; duplicate: () => void }
+  selectionActions?: {
+    rotate: () => void
+    hide?: () => void
+    duplicate: () => void
+    flip: (axis: "flipX" | "flipZ") => void
+  }
   mode: ViewMode
   canUndo: boolean
   canRedo: boolean
@@ -173,6 +187,13 @@ export function SceneEditor({
   ) => boolean
 }) {
   const [cameraMode, setCameraMode] = useState<DesktopCamera>("orbit")
+  const [walkLens, setWalkLens] = useState(defaultWalkLens)
+  const maxHeightCm = maxEyeHeightCm(
+    project.room?.wallHeight ?? project.dimensions.height
+  )
+  const changeWalkFov = useCallback((fov: number) => {
+    setWalkLens((lens) => ({ ...lens, fov }))
+  }, [])
   const [walkMessage, setWalkMessage] = useState("")
   const walking = mode === "3d" && cameraMode === "walk"
   const canvasRegion = useRef<HTMLDivElement>(null)
@@ -238,6 +259,9 @@ export function SceneEditor({
   ) {
     setDoorStates((states) => ({ ...states, [id]: open }))
   }, [])
+  const selectedFurniture = project.furniture.find(
+    (item) => item.id === selectedId
+  )
   const roomModel = project.room
   const doors =
     roomModel?.openings.filter((opening) => opening.type === "door") ?? []
@@ -565,8 +589,15 @@ export function SceneEditor({
           }
         >
           <RoomScene
+            walkScope={JSON.stringify([
+              project.id,
+              activeFloorId(project),
+              focusIndex,
+            ])}
             cameraMode={mode === "3d" ? cameraMode : "orbit"}
             onWalkUnavailable={walkUnavailable}
+            walkLens={walkLens}
+            onWalkFovChange={changeWalkFov}
             paused={renderOpen}
             cameraRef={captureCamera}
             dimensions={project.dimensions}
@@ -669,6 +700,13 @@ export function SceneEditor({
               <Maximize size={16} />
             </button>
             {walking && roomNameToggle}
+            {walking && (
+              <WalkCameraSettings
+                lens={walkLens}
+                maxHeightCm={maxHeightCm}
+                onChange={setWalkLens}
+              />
+            )}
             {mode === "2d" && roomModel && (
               <button
                 type="button"
@@ -691,7 +729,7 @@ export function SceneEditor({
           </p>
         )}
         {!walking &&
-          selectedId &&
+          selectedFurniture &&
           selectionActions &&
           !isMobile &&
           mode !== "vr" && (
@@ -706,14 +744,26 @@ export function SceneEditor({
                 type="button"
                 aria-label="선택 가구 90도 회전"
                 title="90도 회전"
-                disabled={
-                  project.furniture.find((item) => item.id === selectedId)
-                    ?.locked
-                }
+                disabled={selectedFurniture.locked}
                 onClick={selectionActions.rotate}
               >
                 <RotateCw size={16} aria-hidden="true" />
               </button>
+              {selectionActions.hide && (
+                <button
+                  type="button"
+                  aria-label="선택 가구 숨기기"
+                  title="편집 보기에서 숨기기"
+                  onClick={selectionActions.hide}
+                >
+                  <EyeOff size={16} aria-hidden />
+                </button>
+              )}
+              <FurnitureMirrorButtons
+                compact
+                item={selectedFurniture}
+                onFlip={selectionActions.flip}
+              />
               <button
                 type="button"
                 aria-label="선택 가구 복사"
@@ -833,7 +883,7 @@ export function SceneEditor({
         <Suspense fallback={null}>
           <RenderStudio
             key={project.id}
-            editorAvailable={mode === "3d"}
+            editorMode={mode}
             editorFurniture={visibleFurniture}
             project={project}
             initialRoom={

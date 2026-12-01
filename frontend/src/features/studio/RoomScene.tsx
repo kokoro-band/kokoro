@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from "react"
 import * as THREE from "three"
-import { createDesktopCamera } from "../editing/desktop-camera"
+import { defaultWalkLens, type WalkLens } from "../editing/camera-math"
+import { createDesktopCamera, type WalkPose } from "../editing/desktop-camera"
 import {
   walkingSurface,
   walkSpawn,
@@ -93,6 +94,9 @@ type SceneRuntime = {
 }
 
 type Props = {
+  walkScope: string
+  walkLens?: WalkLens
+  onWalkFovChange?: (fov: number) => void
   cameraMode?: DesktopCamera
   onWalkUnavailable?: () => void
   onDropFinish?: ApplyFinish
@@ -142,7 +146,10 @@ function setDoorHighlight(
 }
 
 export function RoomScene({
+  walkScope,
   paused = false,
+  walkLens = defaultWalkLens,
+  onWalkFovChange,
   cameraMode = "orbit",
   onWalkUnavailable,
   cameraRef,
@@ -185,6 +192,7 @@ export function RoomScene({
   )
   const hostRef = useRef<HTMLDivElement>(null)
   const runtimeRef = useRef<SceneRuntime | null>(null)
+  const savedWalk = useRef<{ scope: string; pose: WalkPose } | null>(null)
   const interiorRoomNamesRef = useRef(showInteriorRoomNames)
   useEffect(
     function updateInteriorRoomNames() {
@@ -534,7 +542,7 @@ export function RoomScene({
         measures?.update()
       }
       let disposeFinishDrop: (() => void) | undefined
-      if (room && mode !== "vr" && !walking && canDropFinish) {
+      if (room && mode !== "vr" && canDropFinish) {
         const pick = createFinishPicker(room, roomGroup, furnitureGroup)
         disposeFinishDrop = bindFinishDrop(
           renderer.domElement,
@@ -597,9 +605,15 @@ export function RoomScene({
           focusDepth
         )
       }
+      const previousWalk = savedWalk.current
+      savedWalk.current = null
       const desktop =
         mode === "3d" && camera instanceof THREE.PerspectiveCamera
           ? createDesktopCamera({
+              initialWalkPose:
+                walking && previousWalk?.scope === walkScope
+                  ? previousWalk.pose
+                  : undefined,
               camera,
               controls,
               canvas: renderer.domElement,
@@ -614,6 +628,7 @@ export function RoomScene({
               walkable,
               restoreOrbit: () => fitEditorCamera(false),
               onNoSpace: () => onWalkUnavailable?.(),
+              onWalkFovChange,
             })
           : null
       function zoomCamera(factor: number) {
@@ -997,6 +1012,8 @@ export function RoomScene({
       })
 
       return function disposeRoomRenderer() {
+        const pose = desktop?.walkPose()
+        savedWalk.current = pose ? { scope: walkScope, pose } : null
         doorAnglesRef.current = new Map(
           doors.map((door) => [door.id, door.angle])
         )
@@ -1033,7 +1050,9 @@ export function RoomScene({
     [
       cameraRef,
       onWalkUnavailable,
+      onWalkFovChange,
       canDropFinish,
+      walkScope,
       mode,
       walking,
       room,
@@ -1103,12 +1122,14 @@ export function RoomScene({
 
   useEffect(
     function synchronizeCursorTool() {
+      runtimeRef.current?.desktop?.setWalkLens(walkLens)
       runtimeRef.current?.desktop?.setView(cameraMode)
       runtimeRef.current?.interaction?.setTool(tool)
     },
     [
       tool,
       cameraMode,
+      walkLens,
       mode,
       walking,
       room,

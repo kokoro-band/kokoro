@@ -145,3 +145,39 @@ it("retains the original two-decimal quantities and labeled perimeter even witho
     wall: { price: 22000 },
   })
 })
+
+it("keeps the current native wall price when a source floor material is applied to it", () => {
+  const native = structuredClone(model)
+  const before = roomQuote(native, native.rooms[0])
+  const changed = finishSelection(native, 0, "floorFinish", "walnut-plank")
+  const stored = parseStoredProject({ ...sampleProject, room: changed }).room!
+  expect(roomQuote(stored, stored.rooms[0]).floor.price).toBe(92000)
+  expect(roomQuote(stored, stored.rooms[0]).wallCost).toBe(before.wallCost)
+  expect(roomQuote(stored, stored.rooms[1])).toEqual(
+    roomQuote(native, native.rooms[1])
+  )
+})
+
+it("quotes ceiling paint only for the chosen room and preserves it when reopening or editing the structure", () => {
+  const initial = roomQuote(model, model.rooms[0]).total
+  const painted = finishSelection(model, 0, "ceilingFinish", "ceiling-mist")
+  expect(painted.rooms[0].ceilingFinish).toBe("ceiling-mist")
+  expect(painted.rooms[1]).toBe(model.rooms[1])
+  expect(roomQuote(painted, painted.rooms[0])).toMatchObject({
+    ceilingCost: 66000,
+    total: initial + 66000,
+  })
+  expect(buildRoomModel(draftFromModel(painted)).rooms).toEqual(painted.rooms)
+  expect(
+    parseStoredProject({ ...sampleProject, room: painted }).room?.rooms
+  ).toEqual(painted.rooms)
+  const reset = finishSelection(painted, 0, "ceilingFinish", "original")
+  expect(reset.rooms).toEqual(model.rooms)
+  const invalid = {
+    ...model,
+    rooms: [{ ...model.rooms[0], ceilingFinish: "walnut" }],
+  }
+  expect(() =>
+    parseStoredProject({ ...sampleProject, room: invalid })
+  ).toThrow()
+})

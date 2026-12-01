@@ -70,6 +70,18 @@ const modelHeights: Record<string, number> = {
   "bath-slim-vanity": 0.98,
   "bath-glass-shower": 2.02,
   "kitchen-induction-base": 0.9,
+  "bed-single-storage": 0.9,
+  "table-reading-nightstand": 1.04,
+  "decor-standing-mirror": 1.66,
+  "air-floor-ac": 1.74,
+  "air-cylinder-purifier": 0.56,
+  "air-pedestal-fan": 1.12,
+  "laundry-drum-washer": 0.8,
+  "laundry-woven-basket": 0.52,
+  "laundry-drying-rack": 0.95,
+  "storage-entry-shoe-cabinet": 0.99,
+  "chair-entry-shoe-bench": 0.46,
+  "storage-entry-coat-rack": 1.67,
 }
 
 it("publishes the complete furniture collection", () => {
@@ -677,43 +689,44 @@ describe("editable model fallback", () => {
   })
 })
 
+async function fixtureSurface(id: string, variant: string) {
+  const item = catalog.find((entry) => entry.id === id)
+  expect(item, id).toBeDefined()
+  const model =
+    variant === "fallback"
+      ? fallback(item!)
+      : (
+          await new GLTFLoader().parseAsync(
+            Uint8Array.from(
+              readFileSync(
+                new URL(`../../../public/models/${id}.glb`, import.meta.url)
+              )
+            ).buffer,
+            ""
+          )
+        ).scene
+  model.updateMatrixWorld(true)
+  const bounds = new THREE.Box3().setFromObject(model)
+  expect(bounds.min.y).toBeCloseTo(0, 3)
+  expect(bounds.max.y).toBeCloseTo(modelHeights[id], 3)
+  expect(bounds.max.x - bounds.min.x).toBeCloseTo(item!.width, 3)
+  expect(bounds.max.z - bounds.min.z).toBeCloseTo(item!.depth, 3)
+  const top = (x: number, z: number) =>
+    new THREE.Raycaster(
+      new THREE.Vector3(x, 3, z),
+      new THREE.Vector3(0, -1, 0)
+    ).intersectObject(model)[0]
+  return { model, top }
+}
+
 it.each(["published", "fallback"])(
   "shows the compact inset sink, glazed shower and three induction rings in the %s fixtures",
   async (variant) => {
-    async function surface(id: string) {
-      const item = catalog.find((entry) => entry.id === id)
-      expect(item, id).toBeDefined()
-      const model =
-        variant === "fallback"
-          ? fallback(item!)
-          : (
-              await geometryLoader().parseAsync(
-                Uint8Array.from(
-                  readFileSync(
-                    new URL(`../../../public/models/${id}.glb`, import.meta.url)
-                  )
-                ).buffer,
-                ""
-              )
-            ).scene
-      model.updateMatrixWorld(true)
-      const bounds = new THREE.Box3().setFromObject(model)
-      expect(bounds.min.y).toBeCloseTo(0, 3)
-      expect(bounds.max.y).toBeCloseTo(modelHeights[id], 3)
-      expect(bounds.max.x - bounds.min.x).toBeCloseTo(item!.width, 3)
-      expect(bounds.max.z - bounds.min.z).toBeCloseTo(item!.depth, 3)
-      const top = (x: number, z: number) =>
-        new THREE.Raycaster(
-          new THREE.Vector3(x, 3, z),
-          new THREE.Vector3(0, -1, 0)
-        ).intersectObject(model)[0]
-      return { model, top }
-    }
-    const sink = await surface("bath-slim-vanity")
+    const sink = await fixtureSurface("bath-slim-vanity", variant)
     expect(sink.top(0, 0.075)!.point.y).toBeLessThan(0.75)
     expect(sink.top(0.23, 0.04)!.point.y).toBeCloseTo(0.83, 2)
     expect(sink.top(0, -0.144)!.point.y).toBeGreaterThan(0.94)
-    const shower = await surface("bath-glass-shower")
+    const shower = await fixtureSurface("bath-glass-shower", variant)
     const front = new THREE.Raycaster(
       new THREE.Vector3(0.1, 1.4, 1),
       new THREE.Vector3(0, 0, -1)
@@ -735,7 +748,7 @@ it.each(["published", "fallback"])(
     }
     expect(shower.top(0.16, 0.1)!.point.y).toBeLessThan(0.09)
     expect(shower.top(-0.15, -0.12)!.point.y).toBeGreaterThan(1.85)
-    const hob = await surface("kitchen-induction-base")
+    const hob = await fixtureSurface("kitchen-induction-base", variant)
     for (const [x, z, radius] of [
       [-0.15, 0, 0.126],
       [0.15, -0.1, 0.083],
@@ -797,5 +810,180 @@ it.each(["published", "fallback"])(
         3
       )
     }
+  }
+)
+
+it.each(["published", "fallback"])(
+  "keeps the glazed drum door, open weave and hinged rack distinguishable in %s",
+  async (variant) => {
+    const washer = await fixtureSurface("laundry-drum-washer", variant)
+    const front = (model: THREE.Object3D, x: number, y: number) =>
+      new THREE.Raycaster(
+        new THREE.Vector3(x, y, 1),
+        new THREE.Vector3(0, 0, -1)
+      ).intersectObject(model)[0]
+    const glass = front(washer.model, 0, 0.405)
+    const material = (
+      glass.object as THREE.Mesh<
+        THREE.BufferGeometry,
+        THREE.MeshStandardMaterial
+      >
+    ).material
+    expect(material.transparent).toBe(true)
+    expect(material.opacity).toBeGreaterThan(0.25)
+    expect(material.opacity).toBeLessThan(0.85)
+    expect(front(washer.model, 0.173, 0.405).point.z).toBeGreaterThan(
+      glass.point.z
+    )
+    const basket = await fixtureSurface("laundry-woven-basket", variant)
+    expect(basket.top(0, 0)!.point.y).toBeLessThan(0.04)
+    expect(basket.top(0.19, 0.13)!.point.y).toBeGreaterThan(0.43)
+    const woven = front(basket.model, 0.02, 0.135)
+    const gap = front(basket.model, 0.02, 0.15)
+    expect(woven.point.z).toBeGreaterThan(0.14)
+    expect(gap).toBeUndefined()
+    const rack = await fixtureSurface("laundry-drying-rack", variant)
+    expect(rack.top(0, 0.13)!.point.y).toBeCloseTo(0.814, 2)
+    expect(rack.top(0.5, 0.13)!.point.y).toBeGreaterThan(0.88)
+    expect(rack.top(0.035, 0.13)).toBeUndefined()
+    expect(front(rack.model, 0, 0.414).point.z).toBeGreaterThan(0.19)
+  }
+)
+
+it.each(["published", "fallback"])(
+  "keeps the air outlets, purifier grille and open fan guard in %s",
+  async (variant) => {
+    const ac = await fixtureSurface("air-floor-ac", variant)
+    const front = (model: THREE.Object3D, x: number, y: number) =>
+      new THREE.Raycaster(
+        new THREE.Vector3(x, y, 1),
+        new THREE.Vector3(0, 0, -1)
+      ).intersectObject(model)[0]
+    const outlet = front(ac.model, 0, 1.36),
+      body = front(ac.model, 0, 0.72)
+    expect(outlet.point.z).toBeGreaterThan(body.point.z + 0.001)
+    for (const y of [1.082, 1.194, 1.306, 1.418, 1.53]) {
+      for (const x of [-0.07, 0, 0.07]) {
+        const blade = front(ac.model, x, y)
+        const channel = front(ac.model, x, y + 0.025)
+        expect(blade.point.z - channel.point.z).toBeGreaterThan(0.002)
+      }
+    }
+    const purifier = await fixtureSurface("air-cylinder-purifier", variant)
+    expect(purifier.top(0.13, 0.13)).toBeUndefined()
+    expect(purifier.top(0.144, 0)!.point.y).toBeGreaterThan(
+      purifier.top(0.08, 0.034)!.point.y + 0.004
+    )
+    const fan = await fixtureSurface("air-pedestal-fan", variant)
+    expect(front(fan.model, 0.14, 0.58)).toBeUndefined()
+    expect(front(fan.model, 0, 0.58)).toBeDefined()
+    expect(front(fan.model, 0, 0.92)).toBeDefined()
+    // The fan head includes empty spaces between the blades and the guard wires.
+    const hits = Array.from({ length: 32 }, (_, i) => {
+      const a = ((i + 0.41) * Math.PI) / 16
+      return front(fan.model, 0.125 * Math.cos(a), 0.92 + 0.125 * Math.sin(a))
+    })
+    expect(hits.filter(Boolean).length).toBeGreaterThan(5)
+    expect(hits.filter(Boolean).length).toBeLessThan(32)
+  }
+)
+
+it.each([
+  { id: "air-floor-ac", maxDraws: 12 },
+  { id: "air-cylinder-purifier", maxDraws: 12 },
+  { id: "air-pedestal-fan", maxDraws: 12 },
+  { id: "bed-single-storage", maxDraws: 13 },
+  { id: "table-reading-nightstand", maxDraws: 13 },
+  { id: "decor-standing-mirror", maxDraws: 9 },
+  { id: "storage-entry-shoe-cabinet", maxDraws: 10 },
+  { id: "chair-entry-shoe-bench", maxDraws: 10 },
+  { id: "storage-entry-coat-rack", maxDraws: 10 },
+])("keeps $id within the indoor VR asset budget", async ({ id, maxDraws }) => {
+  const bytes = readFileSync(
+    new URL(`../../../public/models/${id}.glb`, import.meta.url)
+  )
+  expect(bytes.byteLength).toBeLessThan(180_000)
+  const { scene } = await new GLTFLoader().parseAsync(
+    Uint8Array.from(bytes).buffer,
+    ""
+  )
+  let draws = 0
+  let triangles = 0
+  scene.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return
+    draws += Array.isArray(object.material) ? object.material.length : 1
+    const geometry = object.geometry
+    triangles +=
+      (geometry.index?.count ?? geometry.attributes.position.count) / 3
+  })
+  expect(draws).toBeLessThanOrEqual(maxDraws)
+  expect(triangles).toBeLessThan(7_000)
+})
+
+it.each(["published", "fallback"])(
+  "shows bedside drawers, the reading lamp and a freestanding arch in %s",
+  async (variant) => {
+    const bed = await fixtureSurface("bed-single-storage", variant)
+    const edge = (model: THREE.Object3D, height: number, depth: number) =>
+      new THREE.Raycaster(
+        new THREE.Vector3(2, height, depth),
+        new THREE.Vector3(-1, 0, 0)
+      ).intersectObject(model)[0]?.point.x
+    expect(edge(bed.model, 0.265, -0.49)!).toBeGreaterThan(
+      edge(bed.model, 0.14, -0.49)! + 0.008
+    )
+    expect(bed.top(0, -0.68)!.point.y).toBeGreaterThan(
+      bed.top(0, 0.36)!.point.y + 0.04
+    )
+    const nightstand = await fixtureSurface("table-reading-nightstand", variant)
+    expect(nightstand.top(-0.07, -0.018)!.point.y).toBeGreaterThan(0.92)
+    expect(nightstand.top(0.12, 0.12)!.point.y).toBeCloseTo(0.49, 2)
+    const front = (model: THREE.Object3D, x: number, y: number) =>
+      new THREE.Raycaster(
+        new THREE.Vector3(x, y, 2),
+        new THREE.Vector3(0, 0, -1)
+      ).intersectObject(model)[0]
+    expect(front(nightstand.model, 0, 0.25)).toBeUndefined()
+    const mirror = await fixtureSurface("decor-standing-mirror", variant)
+    expect(front(mirror.model, 0.22, 1.62)).toBeUndefined()
+    const face = front(mirror.model, 0, 1.3)
+    expect(face.point.z).toBeLessThan(front(mirror.model, 0, 0.3).point.z - 0.1)
+    const surface = (face.object as THREE.Mesh)
+      .material as THREE.MeshStandardMaterial
+    expect(surface.transparent).toBe(false)
+    expect(surface.emissive.g).toBeGreaterThan(0.15)
+    expect(surface.metalness).toBeGreaterThan(0.35)
+    expect(surface.roughness).toBeGreaterThanOrEqual(0.2)
+    expect(surface.roughness).toBeLessThan(0.4)
+  }
+)
+
+it.each(["published", "fallback"])(
+  "preserves distinct fronts and open space on three entryway pieces in %s",
+  async (variant) => {
+    const front = (model: THREE.Object3D, x: number, y: number) =>
+      new THREE.Raycaster(
+        new THREE.Vector3(x, y, 2),
+        new THREE.Vector3(0, 0, -1)
+      ).intersectObject(model)[0]
+
+    const cabinet = await fixtureSurface("storage-entry-shoe-cabinet", variant)
+    // Both tilt door pulls project toward +Z from the face of their doors.
+    expect(front(cabinet.model, 0, 0.405).point.z).toBeGreaterThan(
+      front(cabinet.model, 0, 0.32).point.z + 0.01
+    )
+    expect(front(cabinet.model, 0, 0.825).point.z).toBeGreaterThan(
+      front(cabinet.model, 0, 0.72).point.z + 0.01
+    )
+
+    const bench = await fixtureSurface("chair-entry-shoe-bench", variant)
+    expect(bench.top(0, 0)!.point.y).toBeCloseTo(0.46, 3)
+    expect(front(bench.model, 0, 0.245)).toBeUndefined()
+    expect(front(bench.model, 0, 0.125).point.z).toBeGreaterThan(0.1)
+
+    const rack = await fixtureSurface("storage-entry-coat-rack", variant)
+    expect(rack.top(0.18, 0.18)).toBeUndefined()
+    expect(front(rack.model, 0, 1.51).point.z).toBeGreaterThan(0.13)
+    expect(front(rack.model, 0, 1.22).point.z).toBeLessThan(0.03)
   }
 )

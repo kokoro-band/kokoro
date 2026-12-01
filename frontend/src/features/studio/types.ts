@@ -33,6 +33,8 @@ export type Furniture = {
   rotation: number
   color: string
   size?: FurnitureSize
+  flipX?: boolean
+  flipZ?: boolean
   locked?: boolean
   variantId?: string
 }
@@ -101,6 +103,7 @@ export type RoomFinishes = {
   finish?: { floor?: string; wall?: string }
   floorFinish?: string
   wallFinish?: string
+  ceilingFinish?: string
 }
 
 export type RoomLabel = RoomFinishes & {

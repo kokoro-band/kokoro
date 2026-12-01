@@ -1,3 +1,14 @@
+import {
+  applyFloorFinishes,
+  restoreFloorFinishes,
+  type FloorFinishEdit,
+  type FinishScope,
+} from "../floor-finishes"
+import {
+  furnitureViewScope,
+  storeFurnitureVisibility,
+  useFurnitureVisibility,
+} from "../furniture-visibility"
 import { transferFurniture, type FloorFurnitureMove } from "../floor-furniture"
 import {
   activeFloorId,
@@ -13,6 +24,7 @@ import {
   isUpperFloorActive,
 } from "../floors"
 import { saveFloors } from "../project-api"
+import { kallaxColorOptions } from "../kallax-color-options"
 import { importRecentFinishes } from "../local-finish-import"
 import { finishSelection, type Surface } from "../room-finishes"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
@@ -177,7 +189,15 @@ export function useStudioController() {
       ? { status: "loading", message: "" }
       : { status: "ready", message: "" }
   )
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const visibilityScope = furnitureViewScope(
+    project,
+    isServerMode,
+    isServerMode ? currentSession()?.username : undefined
+  )
+  const hiddenFurniture = useFurnitureVisibility(project, visibilityScope)
+  const [selectionId, setSelectedId] = useState<string | null>(null)
+  const selectedId =
+    selectionId && hiddenFurniture.has(selectionId) ? null : selectionId
   const [mode, setMode] = useState<ViewMode>("3d")
   const [category, setCategory] = useState<Category>("전체")
   const [leftTab, setLeftTab] = useState<"furniture" | "placed">("furniture")
@@ -232,8 +252,11 @@ export function useStudioController() {
     "chat" | "save" | "upload" | "create" | null
   >(null)
   const [uploadAttempt, setUploadAttempt] = useState<UploadAttempt | null>(null)
-  type LocalEdit = Furniture[] | { room: RoomModel }
-  type Edit = LocalEdit | FloorFurnitureMove
+  type VisibilityEdit = {
+    visibility: { scope: string; id: string; hidden: boolean }
+  }
+  type LocalEdit = Furniture[] | { room: RoomModel } | VisibilityEdit
+  type Edit = LocalEdit | FloorFurnitureMove | FloorFinishEdit
   const [past, setPast] = useState<Edit[]>([])
   const [future, setFuture] = useState<Edit[]>([])
   const [dirty, setDirty] = useState(false)
@@ -819,10 +842,20 @@ export function useStudioController() {
     return placed
   }
 
+  function recordFloorEdit(inverse: Edit, history: "record" | "undo" | "redo") {
+    if (history === "undo") {
+      setPast((entries) => entries.slice(0, -1))
+      setFuture((entries) => [inverse, ...entries])
+    } else {
+      setPast((entries) => [...entries.slice(-29), inverse])
+      setFuture((entries) => (history === "redo" ? entries.slice(1) : []))
+    }
+  }
+
   async function moveAcrossFloors(
     id: string,
     target: Parameters<typeof transferFurniture>[2],
-    history: "move" | "undo" | "redo"
+    history: "record" | "undo" | "redo"
   ) {
     let inverse: FloorFurnitureMove
     return changeFloor(
@@ -834,13 +867,7 @@ export function useStudioController() {
       true,
       () => {
         setSelectedId(id)
-        if (history === "undo") {
-          setPast((entries) => entries.slice(0, -1))
-          setFuture((entries) => [inverse, ...entries])
-        } else {
-          setPast((entries) => [...entries.slice(-29), inverse])
-          setFuture((entries) => (history === "redo" ? entries.slice(1) : []))
-        }
+        recordFloorEdit(inverse, history)
       }
     )
   }
@@ -850,7 +877,7 @@ export function useStudioController() {
     const moved = await moveAcrossFloors(
       selectedId,
       { floorId, roomIndex },
-      "move"
+      "record"
     )
     if (moved) {
       const current = projectRef.current
@@ -909,6 +936,39 @@ export function useStudioController() {
     commitFurniture([...current.furniture, copy])
     setSelectedId(copy.id)
     setNotice(`${withObjectParticle(source.name)} 복사했어요.`)
+  }
+
+  function flipSelected(axis: "flipX" | "flipZ") {
+    const furniture = projectRef.current.furniture
+    const current = furniture.find((item) => item.id === selectedId)
+    if (!current || current.locked) return
+    commitFurniture(
+      furniture.map((item) =>
+        item.id === current.id ? { ...item, [axis]: !item[axis] } : item
+      )
+    )
+  }
+
+  function changeSelectedKallaxColor(catalogId: string) {
+    const furniture = projectRef.current.furniture
+    const current = furniture.find((item) => item.id === selectedId)
+    if (!current || current.locked || current.catalogId === catalogId) return
+    const color = kallaxColorOptions(current.catalogId).find(
+      ({ item }) => item.id === catalogId
+    )?.item
+    if (!color) return
+    commitFurniture(
+      furniture.map((item) =>
+        item.id === current.id
+          ? {
+              ...item,
+              catalogId: color.id,
+              name: color.name,
+              color: color.color,
+            }
+          : item
+      )
+    )
   }
 
   function toggleSelectedLock() {
@@ -990,7 +1050,44 @@ export function useStudioController() {
     return true
   }
 
+  function applyVisibility(
+    id: string,
+    hidden: boolean
+  ): VisibilityEdit | undefined {
+    if (!project.furniture.some((item) => item.id === id)) return
+    try {
+      storeFurnitureVisibility(visibilityScope, id, hidden)
+    } catch {
+      setNotice(
+        "이 브라우저에 표시 설정을 저장하지 못했어요. 저장 공간을 확인한 뒤 다시 시도해 주세요.",
+        "critical"
+      )
+      return
+    }
+    if (hidden && selectedId === id) setSelectedId(null)
+    return { visibility: { scope: visibilityScope, id, hidden: !hidden } }
+  }
+
+  function setFurnitureHidden(id: string, hidden: boolean) {
+    if (hiddenFurniture.has(id) === hidden) return false
+    const inverse = applyVisibility(id, hidden)
+    if (!inverse) return false
+    setPast((history) => [...history.slice(-29), inverse])
+    setFuture([])
+    setNotice(
+      hidden
+        ? "이 브라우저에서 숨겼어요. 배치한 가구 목록에서 다시 표시할 수 있어요."
+        : "편집 보기에 다시 표시했어요."
+    )
+    return true
+  }
+
   function replayEdit(edit: LocalEdit) {
+    if ("visibility" in edit) {
+      const { scope, id, hidden } = edit.visibility
+      if (scope === visibilityScope) return applyVisibility(id, hidden)
+      return
+    }
     const current = projectRef.current
     if (Array.isArray(edit)) {
       // The API preserves old clients' missing lock fields. Undoing a lock must send an explicit unlock.
@@ -1020,6 +1117,13 @@ export function useStudioController() {
       return
     const previous = past.at(-1)
     if (!previous) return
+    if ("roomFinishes" in previous) {
+      void saveFinishEdit(
+        (current) => restoreFloorFinishes(current, previous),
+        "undo"
+      )
+      return
+    }
     if ("slot" in previous) {
       void moveAcrossFloors(previous.id, previous.slot, "undo")
       return
@@ -1039,6 +1143,13 @@ export function useStudioController() {
       return
     const next = future[0]
     if (!next) return
+    if ("roomFinishes" in next) {
+      void saveFinishEdit(
+        (current) => restoreFloorFinishes(current, next),
+        "redo"
+      )
+      return
+    }
     if ("slot" in next) {
       void moveAcrossFloors(next.id, next.slot, "redo")
       return
@@ -1067,6 +1178,36 @@ export function useStudioController() {
 
   function setFinish(index: number | null, surface: Surface, id: string) {
     return editFinishes((room) => finishSelection(room, index, surface, id))
+  }
+
+  function saveFinishEdit(
+    edit: (current: Project) => { project: Project; original: FloorFinishEdit },
+    history: "record" | "undo" | "redo"
+  ) {
+    let inverse: FloorFinishEdit
+    return changeFloor(
+      (current) => {
+        const result = edit(current)
+        inverse = result.original
+        return result.project
+      },
+      true,
+      () => recordFloorEdit(inverse, history)
+    )
+  }
+
+  function setPaletteFinish(
+    index: number | null,
+    surface: Surface,
+    id: string,
+    scope: FinishScope
+  ) {
+    if ((projectRef.current.floors?.length ?? 0) < 2)
+      return setFinish(scope === "room" ? index : null, surface, id)
+    return saveFinishEdit(
+      (current) => applyFloorFinishes(current, scope, index, surface, id),
+      "record"
+    )
   }
 
   function importLocalFinishes() {
@@ -1796,7 +1937,7 @@ export function useStudioController() {
     return copy
   }
 
-  async function handleCreate(name: string) {
+  async function handleCreate(name: string, room?: RoomModel) {
     if (floorLock.current || isConfirmationPending(commandReviewRef.current))
       return false
     const trimmedName = name.trim()
@@ -1810,7 +1951,9 @@ export function useStudioController() {
     const navigation = navigationRef.current
     setBusy("create")
     try {
-      const created = await createProjectMutation.mutateAsync(trimmedName)
+      const created = await createProjectMutation.mutateAsync(
+        room ? { name: trimmedName, room } : trimmedName
+      )
       // The user opened another project while this one was being created.
       if (navigationRef.current !== navigation) return false
       if (!isServerMode)
@@ -1828,7 +1971,11 @@ export function useStudioController() {
       openProject(created)
       setMessages(initialMessages)
       setLeftTab("furniture")
-      setNotice("새 프로젝트를 만들었어요. 먼저 집 구조를 잡아 주세요.")
+      setNotice(
+        room
+          ? "공개 도면을 새 프로젝트에 저장했어요."
+          : "새 프로젝트를 만들었어요. 먼저 집 구조를 잡아 주세요."
+      )
       return true
     } catch (error) {
       if (navigationRef.current !== navigation) return false
@@ -2218,6 +2365,7 @@ export function useStudioController() {
     setLeftTab,
     setCategory,
     setFinish,
+    setPaletteFinish,
     importLocalFinishes: isServerMode ? undefined : importLocalFinishes,
     addFurniture,
     dropFurniture,
@@ -2245,7 +2393,11 @@ export function useStudioController() {
     moveSelectedToRoom,
     moveSelectedToFloor,
     deleteSelected,
+    flipSelected,
+    changeSelectedKallaxColor,
     toggleSelectedLock,
+    hiddenFurniture,
+    setFurnitureHidden,
     dismissNotice,
     uploadFloorPlan: (file?: File) => void handleUpload(file),
     createProject: handleCreate,

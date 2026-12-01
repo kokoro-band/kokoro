@@ -7,7 +7,7 @@ const alphaThreshold = 0.12
 
 type PlanImage = {
   texture: THREE.Texture
-  mask: ImageData
+  mask: { width: number; height: number; painted: Uint8Array }
 }
 
 function loadPlanImage(id: string) {
@@ -19,18 +19,25 @@ function loadPlanImage(id: string) {
       try {
         const image = texture.image as HTMLImageElement
         const canvas = document.createElement("canvas")
-        // A small shared alpha mask keeps clear corners and gaps click-through.
-        const scale = 96 / Math.max(image.width, image.height)
-        canvas.width = Math.max(1, Math.round(image.width * scale))
-        canvas.height = Math.max(1, Math.round(image.height * scale))
+        canvas.width = image.width
+        canvas.height = image.height
         const context = canvas.getContext("2d")
         if (!context) throw new Error("Plan image canvas unavailable")
-        context.drawImage(image, 0, 0, canvas.width, canvas.height)
-        texture.colorSpace = THREE.SRGBColorSpace
-        return {
-          texture,
-          mask: context.getImageData(0, 0, canvas.width, canvas.height),
+        context.drawImage(image, 0, 0)
+        const { width, height, data } = context.getImageData(
+          0,
+          0,
+          canvas.width,
+          canvas.height
+        )
+        // One bit per original texel preserves thin rails and the gaps between them.
+        const painted = new Uint8Array(Math.ceil((width * height) / 8))
+        for (let i = 0; i < width * height; i++) {
+          if (data[i * 4 + 3] >= 255 * alphaThreshold)
+            painted[i >> 3] |= 1 << (i & 7)
         }
+        texture.colorSpace = THREE.SRGBColorSpace
+        return { texture, mask: { width, height, painted } }
       } catch (error) {
         texture.dispose()
         throw error
@@ -78,8 +85,8 @@ export async function upgradePlanFurniture(
           mask.height - 1,
           Math.max(0, Math.floor((1 - uv.y) * mask.height))
         )
-        if (mask.data[(y * mask.width + x) * 4 + 3] < 255 * alphaThreshold)
-          hits.splice(i, 1)
+        const index = y * mask.width + x
+        if (!(mask.painted[index >> 3] & (1 << (index & 7)))) hits.splice(i, 1)
       }
     }
     const fallback = group.children[0] as THREE.Group

@@ -10,12 +10,13 @@ import json
 import random
 import runpy
 import sys
+from functools import partial
 from itertools import pairwise, product
 from math import cos, pi, radians, sin
 from pathlib import Path
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 surfaces = runpy.run_path(str(Path(__file__).with_name("furniture_surfaces.py")))
 
@@ -420,43 +421,82 @@ def quilted_profile(profile, pattern):
     return [*result, profile[-1]]
 
 
-def furniture_from_parts(item):
-    filename = "fixture-parts.json" if item["category"] == "설비" else "retail-table-parts.json"
-    if item.get("floorCovering"):
-        filename = "rug-parts.json"
+def upright_panel(label, outline, depth, surface):
+    # The common outline is seen from the front in X/Y. Blender uses -Y for depth.
+    n = len(outline)
+    verts = [(x, -z, y) for z in (-depth / 2, depth / 2) for x, y in outline]
+    faces = [tuple(reversed(range(n))), tuple(range(n, n * 2))]
+    for i in range(n):
+        j = (i + 1) % n
+        faces.append((i, j, j + n, i + n))
+    return mesh(label, verts, faces, surface)
+
+
+def furniture_from_parts(item, filename=None):
+    if filename is None:
+        if item.get("floorCovering"):
+            filename = "rug-parts.json"
+        elif item["category"] == "설비":
+            filename = "fixture-parts.json"
+        else:
+            filename = "retail-table-parts.json"
     recipes = Path(__file__).resolve().parents[2] / "frontend/src/features/studio" / filename
     parts = json.loads(recipes.read_text())[item["id"]]
     for part in parts:
         label = part["label"]
         metal = part.get("metal", 0)
-        surface = mat(label, part.get("color", item["color"]), 0.4 if metal else 0.65, metal)
+        surface = mat(label, part.get("color", item["color"]), part.get("rough", 0.4 if metal else 0.65), metal)
+        if "emissive" in part:
+            bsdf = surface.node_tree.nodes.get("Principled BSDF")
+            bsdf.inputs["Emission Color"].default_value = rgba(part["emissive"])
+            bsdf.inputs["Emission Strength"].default_value = 1
         if "opacity" in part:
             surface.node_tree.nodes.get("Principled BSDF").inputs["Alpha"].default_value = part["opacity"]
             surface.surface_render_method = "BLENDED"
-        if "path" in part:
-            points = [(x, -z, y) for x, y, z in part["path"]]
-            for start, end in pairwise(points):
-                rod(label, start, end, part["radius"], part["radius"], surface, 16)
-            continue
-        if "bar" in part:
-            start, end = [(x, -z, y) for x, y, z in part["bar"]]
-            rod(label, start, end, part["radius"], part["radius"], surface, 12)
-            continue
+        radial = part.get("radial")
+        if radial:
+            before = set(scene.objects)
         for x, y, z in product(*(part.get(axis, [0]) for axis in "xyz")):
             center = (x, -z, y)
-            if "box" in part:
+            if "path" in part or "bar" in part:
+                points = [(px + x, -pz - z, py + y)
+                          for px, py, pz in (part.get("path") or part["bar"])]
+                sides = part.get("segments", 16 if "path" in part else 12)
+                for start, end in pairwise(points):
+                    rod(label, start, end, part["radius"], part["radius"], surface, sides)
+                continue
+            if "panel" in part:
+                obj = upright_panel(label, part["panel"], part["thickness"], surface)
+                obj.rotation_euler.x = radians(part.get("tilt", 0))
+                obj.location = center
+            elif "box" in part:
                 width, height, depth = part["box"]
                 box(label, center, (width, depth, height), surface, part.get("bevel", 0))
             else:
                 profile = [(height, radius) for radius, height in part["profile"]]
+                segments = part.get("segments", 64)
                 if "stretch" in part:
-                    obj = ring(label, (0, 0, 0), profile, surface, 64, caps=False)
+                    obj = ring(label, (0, 0, 0), profile, surface, segments, caps=False)
                     sx, sy, sz = part["stretch"]
                     obj.scale = (sx, sz, sy)
                     obj.rotation_euler.x = radians(part.get("tilt", 0))
                     obj.location = center
                 else:
-                    ring(label, center, profile, surface, 64, caps=False)
+                    ring(label, center, profile, surface, segments, caps=False)
+
+        if radial:
+            bpy.context.view_layer.update()
+            originals = [obj for obj in scene.objects if obj not in before]
+            x, y, z = radial["center"]
+            origin = Vector((x, -z, y))
+            axis = Vector((0, 0, 1) if radial["axis"] == "y" else (0, -1, 0))
+            for i in range(1, radial["count"]):
+                rotation = Matrix.Rotation(2 * pi * i / radial["count"], 4, axis)
+                transform = Matrix.Translation(origin) @ rotation @ Matrix.Translation(-origin)
+                for original in originals:
+                    duplicate = original.copy()
+                    scene.collection.objects.link(duplicate)
+                    duplicate.matrix_world = transform @ original.matrix_world
 
 
 def poang_chair(item):
@@ -1410,6 +1450,9 @@ def washstand(item):
     )
 
 
+bedroom_furniture = partial(furniture_from_parts, filename="bedroom-parts.json")
+entryway_furniture = partial(furniture_from_parts, filename="entryway-parts.json")
+
 builders = {
     "sofa-cloud": (lambda i: sofa(i, False), 0.86),
     "sofa-moss": (lambda i: sofa(i, True), 0.78),
@@ -1449,6 +1492,18 @@ builders = {
     "bath-slim-vanity": (furniture_from_parts, 0.98),
     "bath-glass-shower": (furniture_from_parts, 2.02),
     "kitchen-induction-base": (furniture_from_parts, 0.9),
+    "bed-single-storage": (bedroom_furniture, 0.9),
+    "table-reading-nightstand": (bedroom_furniture, 1.04),
+    "decor-standing-mirror": (bedroom_furniture, 1.66),
+    "storage-entry-shoe-cabinet": (entryway_furniture, 0.99),
+    "chair-entry-shoe-bench": (entryway_furniture, 0.46),
+    "storage-entry-coat-rack": (entryway_furniture, 1.67),
+    "air-floor-ac": (furniture_from_parts, 1.74),
+    "air-cylinder-purifier": (furniture_from_parts, 0.56),
+    "air-pedestal-fan": (furniture_from_parts, 1.12),
+    "laundry-drum-washer": (furniture_from_parts, 0.8),
+    "laundry-woven-basket": (furniture_from_parts, 0.52),
+    "laundry-drying-rack": (furniture_from_parts, 0.95),
 }
 
 

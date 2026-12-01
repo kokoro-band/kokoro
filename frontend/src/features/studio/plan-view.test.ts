@@ -61,6 +61,14 @@ it("draws the toilet bowl outline, sink basin and front of the refrigerator", ()
       ).material.color.getHex()
     )
   }
+  expect(surface("laundry-drum-washer", 0, 0.2)).not.toBe(
+    surface("laundry-drum-washer", 0, -0.1)
+  )
+  expect(surface("laundry-woven-basket", 0, 0)).not.toBe(
+    surface("laundry-woven-basket", 0, 0.16)
+  )
+  expect(surface("laundry-drying-rack", 0, 0.13)).toBeDefined()
+  expect(surface("laundry-drying-rack", 0.035, 0.13)).toBeUndefined()
   expect(surface("bath-slim-vanity", 0.24, 0.05)).not.toBe(
     surface("bath-slim-vanity", 0, 0.05)
   )

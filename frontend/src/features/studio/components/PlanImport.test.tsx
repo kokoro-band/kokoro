@@ -2,7 +2,7 @@
 import { act, StrictMode, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, describe, expect, it, vi } from "vite-plus/test"
-import { draftAreaPyeong } from "../room-builder"
+import { draftAreaPyeong, type RoomDraft } from "../room-builder"
 import { jpegFixture, pngFixture, webpFixture } from "../plan-image-fixtures"
 import { PlanImport } from "./PlanImport"
 
@@ -16,7 +16,7 @@ afterEach(() => {
 })
 
 // Browser file-read scheduling, decoding and drawing are controlled. Header validation and analysis stay real.
-function setup(manualReads = false) {
+function setup(manualReads = false, divided = false) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
   const readers: ControlledReader[] = []
@@ -88,7 +88,13 @@ function setup(manualReads = false) {
             const py = y + row
             const inside = px >= 20 && px < 180 && py >= 20 && py < 180
             const wall =
-              inside && (px < 26 || px >= 174 || py < 26 || py >= 174)
+              inside &&
+              (px < 26 ||
+                px >= 174 ||
+                py < 26 ||
+                py >= 174 ||
+                (divided &&
+                  ((px >= 114 && px < 120) || (py >= 114 && py < 120))))
             if (wall)
               data.fill(0, (row * width + col) * 4, (row * width + col) * 4 + 3)
           }
@@ -100,6 +106,7 @@ function setup(manualReads = false) {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
     function (this: HTMLCanvasElement) {
       return {
+        setTransform() {},
         fillRect() {},
         strokeRect() {},
         fillText() {},
@@ -277,6 +284,59 @@ describe("PlanImport file recovery with real SEED and analysis", () => {
     ui.click("이 배치로 시작")
     expect(ui.imported).toHaveBeenCalledOnce()
     expect(ui.imported.mock.calls[0][1]).toBeCloseTo(59.99 / 3.3058, 1)
+  })
+
+  it("mirrors each detected room in both axes without changing its name or dimensions", async () => {
+    const ui = setup(false, true)
+    const selectPlan = async (name: string) => {
+      ui.click("공개 도면 찾기")
+      ui.click(name)
+      await ui.decode()
+      await ui.analyze()
+    }
+    await selectPlan("부산기장 웨이브리즈 59A형")
+    ui.click("이 배치로 시작")
+    const original: RoomDraft = ui.imported.mock.calls[0][0]
+    expect(original.rooms.length).toBeGreaterThan(1)
+    const width = Math.max(...original.rooms.map((room) => room.x + room.width))
+    const depth = Math.max(...original.rooms.map((room) => room.z + room.depth))
+    const apply = (horizontal: boolean, vertical: boolean) => {
+      expect(ui.button("좌우 반전").getAttribute("aria-pressed")).toBe(
+        String(horizontal)
+      )
+      expect(ui.button("상하 반전").getAttribute("aria-pressed")).toBe(
+        String(vertical)
+      )
+      ui.click("이 배치로 시작")
+      const result: RoomDraft = ui.imported.mock.lastCall![0]
+      for (const [index, room] of result.rooms.entries()) {
+        const base = original.rooms[index]
+        expect(room).toMatchObject({
+          id: base.id,
+          name: base.name,
+          width: base.width,
+          depth: base.depth,
+        })
+        expect(room.x).toBeCloseTo(
+          horizontal ? width - base.x - base.width : base.x
+        )
+        expect(room.z).toBeCloseTo(
+          vertical ? depth - base.z - base.depth : base.z
+        )
+      }
+    }
+    ui.click("좌우 반전")
+    apply(true, false)
+    ui.click("상하 반전")
+    apply(true, true)
+    ui.click("좌우 반전")
+    apply(false, true)
+    ui.click("상하 반전")
+    apply(false, false)
+    ui.click("좌우 반전")
+    await selectPlan("부산만덕5 e편한세상 금정산 51형")
+    expect(ui.button("좌우 반전").getAttribute("aria-pressed")).toBe("false")
+    expect(ui.button("상하 반전").getAttribute("aria-pressed")).toBe("false")
   })
 
   it("can leave public search and return to the same reviewed upload", async () => {

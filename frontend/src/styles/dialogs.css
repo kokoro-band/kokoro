@@ -123,6 +123,13 @@
   object-fit: contain;
 }
 
+.public-plan-orientation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--seed-dimension-x2);
+  margin-block: var(--seed-dimension-x1);
+}
+
 .public-plan-credit a,
 .public-plan-source {
   width: fit-content;

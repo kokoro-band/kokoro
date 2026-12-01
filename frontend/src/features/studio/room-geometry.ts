@@ -1,4 +1,6 @@
 import * as THREE from "three"
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
+import { makeDoorLever } from "./door-lever"
 
 import { createFinishMaterials } from "./finish-materials"
 import {
@@ -29,7 +31,7 @@ const colors = {
   interiorWall: "#EFE5D6",
   glass: "#B6CAC9",
   frame: "#F7F0E4",
-  door: "#AA805B",
+  door: "#BC9974",
   label: "#40392F",
 }
 
@@ -118,6 +120,97 @@ function wallFrame(wall: Wall) {
       return new THREE.Vector3(ax + dx * t + offsetX, y, az + dz * t + offsetZ)
     },
   }
+}
+
+// The profile runs along local X. Its top edge recedes slightly towards the wall.
+function addSkirting(
+  group: THREE.Group,
+  model: Pick<
+    RoomModel,
+    "outline" | "bounds" | "wallHeight" | "walls" | "openings"
+  >
+) {
+  const profile = new THREE.Shape()
+  profile.moveTo(0, 0)
+  profile.lineTo(-0.015, 0)
+  profile.lineTo(-0.015, 0.94)
+  profile.lineTo(-0.011, 1)
+  profile.lineTo(0, 1)
+  profile.closePath()
+  const unit = new THREE.ExtrudeGeometry(profile, {
+    depth: 1,
+    bevelEnabled: false,
+  })
+  unit.rotateY(Math.PI / 2)
+  const segments: THREE.BufferGeometry[] = []
+  for (const wall of model.walls) {
+    const frame = wallFrame(wall)
+    if (frame.length === 0) continue
+    const nx = Math.sin(frame.angle),
+      nz = Math.cos(frame.angle)
+    const openings = model.openings.filter(
+      (opening) => opening.wallId === wall.id
+    )
+    const pieces = sliceWall(
+      frame.length,
+      Math.min(0.08, model.wallHeight),
+      openings
+    )
+    // A single straight wall can be outside-facing for only part of a concave plan.
+    const corners = model.outline
+      .filter((point) => isOnSegment(point, wall.a, wall.b))
+      .map(([x, z]) => Math.hypot(x - wall.a[0], z - wall.a[1]))
+      .sort((a, b) => a - b)
+    for (const piece of pieces) {
+      if (piece.bottom !== 0 || piece.top <= 0) continue
+      const cuts = [
+        piece.from,
+        ...corners.filter((at) => at > piece.from && at < piece.to),
+        piece.to,
+      ]
+      for (let i = 1; i < cuts.length; i++) {
+        const start = cuts[i - 1],
+          end = cuts[i]
+        if (end - start < 1e-6) continue
+        const center = frame.pointAt((start + end) / 2, 0, 0, 0)
+        for (const side of [-1, 1]) {
+          const face = (side * wall.thickness) / 2
+          const sample = face + side * 0.008
+          if (
+            !pointInPolygon(
+              [center.x + nx * sample, center.z + nz * sample],
+              model.outline
+            )
+          )
+            continue
+          const origin = frame.pointAt(
+            side > 0 ? start : end,
+            0,
+            -model.bounds.width / 2,
+            -model.bounds.depth / 2
+          )
+          const part = unit
+            .clone()
+            .scale(end - start, piece.top, 1)
+            .rotateY(frame.angle + (side > 0 ? 0 : Math.PI))
+            .translate(origin.x + nx * face, 0, origin.z + nz * face)
+          segments.push(part)
+        }
+      }
+    }
+  }
+  unit.dispose()
+  if (!segments.length) return
+  // Batch all boards. The structural wall and floor remain the editing and VR targets.
+  const mesh = new THREE.Mesh(
+    mergeGeometries(segments),
+    new THREE.MeshStandardMaterial({ color: colors.frame, roughness: 0.72 })
+  )
+  for (const part of segments) part.dispose()
+  mesh.name = "wall-skirting"
+  mesh.receiveShadow = true
+  mesh.raycast = () => {}
+  group.add(mesh)
 }
 
 function buildPlanWall(
@@ -250,7 +343,9 @@ function buildWall(
   offsetX: number,
   offsetZ: number,
   doorRest: number,
-  doors: DoorState[]
+  doors: DoorState[],
+  lever: THREE.Mesh | undefined,
+  doorMap?: THREE.Texture
 ) {
   const group = new THREE.Group()
   group.name = wall.id
@@ -297,6 +392,7 @@ function buildWall(
   })
   const doorMaterial = new THREE.MeshStandardMaterial({
     color: colors.door,
+    map: doorMap ?? null,
     roughness: 0.7,
   })
   const frameDepth = wall.thickness + 0.02
@@ -336,10 +432,17 @@ function buildWall(
     )
 
     if (opening.type === "window") {
+      const sillHeight = Math.min(frameSize, openingHeight)
       addFramePart(
-        [width, frameSize, frameDepth],
-        [width / 2, opening.bottom + frameSize / 2, 0]
+        [width + 0.06, sillHeight, frameDepth + 0.09],
+        [width / 2, opening.bottom + sillHeight / 2, 0]
       )
+      if (width >= 1.2 && openingHeight > frameSize * 2) {
+        addFramePart(
+          [0.035, openingHeight - frameSize * 2, 0.06],
+          [width / 2, opening.bottom + openingHeight / 2, 0]
+        )
+      }
       const glass = new THREE.Mesh(
         new THREE.BoxGeometry(
           width - frameSize * 2,
@@ -372,13 +475,43 @@ function buildWall(
         manualOpen: null,
       })
       const leafWidth = width - frameSize * 2
-      const leaf = new THREE.Mesh(
-        new THREE.BoxGeometry(leafWidth, openingHeight - frameSize, 0.04),
-        doorMaterial
+      const leafHeight = openingHeight - frameSize
+      const geometry = new THREE.BoxGeometry(leafWidth, leafHeight, 0.04)
+      // Meter UVs keep the same upright grain when an overview cuts the leaf short.
+      const positions = geometry.getAttribute("position")
+      const normals = geometry.getAttribute("normal")
+      const uv = geometry.getAttribute("uv")
+      for (let i = 0; i < uv.count; i++) {
+        const x = positions.getX(i) + leafWidth / 2
+        const y = positions.getY(i) + leafHeight / 2
+        const z = positions.getZ(i) + 0.02
+        uv.setXY(
+          i,
+          Math.abs(normals.getX(i)) > 0.5 ? z : x,
+          Math.abs(normals.getY(i)) > 0.5 ? z : y
+        )
+      }
+      const leaf = new THREE.Mesh(geometry, doorMaterial)
+      leaf.position.set(
+        leafWidth / 2,
+        opening.bottom + (openingHeight - frameSize) / 2,
+        0
       )
-      leaf.position.set(leafWidth / 2, (openingHeight - frameSize) / 2, 0)
       leaf.castShadow = true
       hinge.add(leaf)
+      // In the overview a shortened exterior wall can end below the spindle.
+      if (lever && leafWidth >= 0.22 && openingHeight - frameSize >= 1.03) {
+        for (const side of [-1, 1]) {
+          const handle = lever.clone()
+          handle.position.set(
+            leafWidth - 0.085,
+            opening.bottom + 1,
+            side * 0.02
+          )
+          handle.scale.z = side
+          hinge.add(handle)
+        }
+      }
     }
   }
 
@@ -854,7 +987,13 @@ export function buildRoomGroup(
     buildFloor(model.outline, offsetX, offsetZ, mode, floorMaps?.get("oak"))
   )
 
+  if (mode !== "2d") addSkirting(group, model)
+
   const doorRest = 0
+  const lever =
+    mode !== "2d" && model.openings.some((opening) => opening.type === "door")
+      ? makeDoorLever()
+      : undefined
   const doors: DoorState[] = []
   for (const wall of model.walls) {
     const openings = model.openings.filter(
@@ -878,7 +1017,9 @@ export function buildRoomGroup(
         offsetX,
         offsetZ,
         doorRest,
-        doors
+        doors,
+        lever,
+        floorMaps?.get("door-oak")
       )
     )
   }
@@ -954,21 +1095,24 @@ export function buildDimensionRoom(
   oakMap?: THREE.Texture
 ) {
   const group = new THREE.Group()
-  group.add(
-    buildFloor(
-      [
-        [0, 0],
-        [width, 0],
-        [width, depth],
-        [0, depth],
-      ],
-      -width / 2,
-      -depth / 2,
-      mode,
-      oakMap
-    )
-  )
+  const outline: Point2[] = [
+    [0, 0],
+    [width, 0],
+    [width, depth],
+    [0, depth],
+  ]
+  group.add(buildFloor(outline, -width / 2, -depth / 2, mode, oakMap))
   if (mode === "2d") return group
+  addSkirting(group, {
+    bounds: { width, depth },
+    wallHeight: height,
+    outline,
+    openings: [],
+    walls: [
+      { id: "back", a: [0, 0], b: [width, 0], thickness: 0 },
+      { id: "left", a: [0, depth], b: [0, 0], thickness: 0 },
+    ],
+  })
   addBox(
     group,
     [width, height, 0.1],

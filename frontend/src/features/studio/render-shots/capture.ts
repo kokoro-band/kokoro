@@ -1,5 +1,5 @@
 import * as THREE from "three"
-import { loadFloorMaps } from "../floor-patterns"
+import { loadRoomMaps } from "../floor-patterns"
 import { containsPoint, roomCenter } from "../house-navigation"
 import { upgradeFurnitureModel } from "../furniture-models"
 import { buildRoomGroup, buildDimensionRoom } from "../room-geometry"
@@ -287,11 +287,12 @@ export async function captureShot(
     await whileActive(frame(), signal)
     signal.throwIfAborted()
     if (project.room) {
-      const rooms = project.room.rooms
+      const room = project.room
       const ready = new Promise<void>((resolve) => {
         const manager = new THREE.LoadingManager(resolve)
-        floorMaps = loadFloorMaps(
-          rooms,
+        floorMaps = loadRoomMaps(
+          room,
+          mode,
           renderer.capabilities.getMaxAnisotropy(),
           manager
         )

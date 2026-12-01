@@ -1,5 +1,6 @@
 import { useEffect, useRef, type RefObject } from "react"
 import * as THREE from "three"
+import { defaultWalkLens, type WalkLens } from "../editing/camera-math"
 import { createDesktopCamera } from "../editing/desktop-camera"
 import {
   walkingSurface,
@@ -93,6 +94,8 @@ type SceneRuntime = {
 }
 
 type Props = {
+  walkLens?: WalkLens
+  onWalkFovChange?: (fov: number) => void
   cameraMode?: DesktopCamera
   onWalkUnavailable?: () => void
   onDropFinish?: ApplyFinish
@@ -143,6 +146,8 @@ function setDoorHighlight(
 
 export function RoomScene({
   paused = false,
+  walkLens = defaultWalkLens,
+  onWalkFovChange,
   cameraMode = "orbit",
   onWalkUnavailable,
   cameraRef,
@@ -614,6 +619,7 @@ export function RoomScene({
               walkable,
               restoreOrbit: () => fitEditorCamera(false),
               onNoSpace: () => onWalkUnavailable?.(),
+              onWalkFovChange,
             })
           : null
       function zoomCamera(factor: number) {
@@ -1033,6 +1039,7 @@ export function RoomScene({
     [
       cameraRef,
       onWalkUnavailable,
+      onWalkFovChange,
       canDropFinish,
       mode,
       walking,
@@ -1103,12 +1110,14 @@ export function RoomScene({
 
   useEffect(
     function synchronizeCursorTool() {
+      runtimeRef.current?.desktop?.setWalkLens(walkLens)
       runtimeRef.current?.desktop?.setView(cameraMode)
       runtimeRef.current?.interaction?.setTool(tool)
     },
     [
       tool,
       cameraMode,
+      walkLens,
       mode,
       walking,
       room,

@@ -1,5 +1,5 @@
 import * as THREE from "three"
-import { hasBedroomParts, makeFurnitureFromParts } from "./furniture-parts"
+import { hasAuthoredPlanParts, makeFurnitureFromParts } from "./furniture-parts"
 import type { CatalogItem, Furniture, Point2, RoomLabel } from "./types"
 import { insideRoom, overlaps, type Box } from "./placement-issues"
 import { labelPoint } from "./room-builder"
@@ -83,7 +83,7 @@ export function planFurnitureSymbol(item: Furniture, entry?: CatalogItem) {
   if (
     entry &&
     !item.size &&
-    (item.catalogId.startsWith("air-") || hasBedroomParts(item.catalogId))
+    (item.catalogId.startsWith("air-") || hasAuthoredPlanParts(item.catalogId))
   ) {
     const model = makeFurnitureFromParts(entry.id, item.color)
     if (model) {

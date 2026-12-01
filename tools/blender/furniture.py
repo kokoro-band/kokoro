@@ -1412,6 +1412,7 @@ def washstand(item):
 
 
 bedroom_furniture = partial(furniture_from_parts, filename="bedroom-parts.json")
+entryway_furniture = partial(furniture_from_parts, filename="entryway-parts.json")
 
 builders = {
     "sofa-cloud": (lambda i: sofa(i, False), 0.86),
@@ -1453,6 +1454,9 @@ builders = {
     "bed-single-storage": (bedroom_furniture, 0.9),
     "table-reading-nightstand": (bedroom_furniture, 1.04),
     "decor-standing-mirror": (bedroom_furniture, 1.66),
+    "storage-entry-shoe-cabinet": (entryway_furniture, 0.99),
+    "chair-entry-shoe-bench": (entryway_furniture, 0.46),
+    "storage-entry-coat-rack": (entryway_furniture, 1.67),
     "air-floor-ac": (furniture_from_parts, 1.74),
     "air-cylinder-purifier": (furniture_from_parts, 0.56),
     "air-pedestal-fan": (furniture_from_parts, 1.12),

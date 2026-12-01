@@ -1,6 +1,8 @@
 import * as THREE from "three"
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
 
+import bedroom from "./bedroom-parts.json"
+import entryway from "./entryway-parts.json"
 import fixtures from "./fixture-parts.json"
 import partsById from "./retail-table-parts.json"
 
@@ -18,16 +20,36 @@ interface FurniturePart {
   y?: number[]
   z?: number[]
   color?: string
+  emissive?: string
   radial?: { axis: string; count: number; center: number[] }
+  panel?: number[][]
+  thickness?: number
+  rough?: number
   opacity?: number
   metal?: number
 }
 
 const recipes = new Map<string, FurniturePart[]>(
-  Object.entries({ ...partsById, ...fixtures })
+  Object.entries({ ...partsById, ...fixtures, ...bedroom, ...entryway })
 )
 
+export function hasAuthoredPlanParts(id: string) {
+  return Object.hasOwn(bedroom, id) || Object.hasOwn(entryway, id)
+}
+
 function partGeometry(part: FurniturePart) {
+  if (part.panel) {
+    const shape = new THREE.Shape(
+      part.panel.map(([x, y]) => new THREE.Vector2(x, y))
+    )
+    const depth = part.thickness!
+    const panel = new THREE.ExtrudeGeometry(shape, {
+      depth,
+      bevelEnabled: false,
+    })
+    panel.translate(0, 0, -depth / 2)
+    return panel.rotateX(THREE.MathUtils.degToRad(part.tilt ?? 0))
+  }
   if (part.box) {
     const [width, height, depth] = part.box
     return new THREE.BoxGeometry(width, height, depth)
@@ -120,7 +142,8 @@ export function makeFurnitureFromParts(id: string, color: string) {
       geometry,
       new THREE.MeshStandardMaterial({
         color: part.color ?? color,
-        roughness: part.metal ? 0.4 : 0.65,
+        emissive: part.emissive ?? 0,
+        roughness: part.rough ?? (part.metal ? 0.4 : 0.65),
         metalness: part.metal ?? 0,
         transparent: part.opacity !== undefined,
         opacity: part.opacity ?? 1,

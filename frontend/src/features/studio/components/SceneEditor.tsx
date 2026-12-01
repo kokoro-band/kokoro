@@ -24,6 +24,7 @@ import {
 import { ActionButton, Icon } from "@seed-design/react"
 import { Camera, DoorClosed, DoorOpen } from "lucide-react"
 import { HelpBubbleAnchor } from "seed-design/ui/help-bubble"
+import type { CatalogPlacement } from "../catalog-drag"
 import { ProgressCircle } from "seed-design/ui/progress-circle"
 import {
   MenuRoot,
@@ -108,8 +109,10 @@ export function SceneEditor({
   onMoveEnd,
   onConstrainPose,
   onPlace,
+  catalogPlacement,
 }: {
   project: Project
+  catalogPlacement?: CatalogPlacement
   focusRoom: RoomLabel | null
   minimap?: ReactNode
   isMobile?: boolean
@@ -480,6 +483,7 @@ export function SceneEditor({
             onMoveEnd={onMoveEnd}
             onConstrainPose={onConstrainPose}
             onPlace={onPlace}
+            catalogPlacement={catalogPlacement}
             doorStates={doorStates}
             highlightedDoorId={highlightedDoorId}
             onDoorChange={onDoorChange}

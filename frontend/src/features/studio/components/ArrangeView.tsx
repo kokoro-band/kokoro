@@ -406,6 +406,7 @@ export function ArrangeView({
       onCommitPreview={commitMove}
       onDuplicate={studio.duplicateSelected}
       onFlip={studio.flipSelected}
+      onKallaxColorChange={studio.changeSelectedKallaxColor}
       onArray={studio.arraySelected}
       onDelete={deleteSelected}
       onToggleLock={studio.toggleSelectedLock}

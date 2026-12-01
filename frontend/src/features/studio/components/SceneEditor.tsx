@@ -22,7 +22,7 @@ import {
   IconSofaLine,
 } from "@karrotmarket/react-monochrome-icon"
 import { ActionButton, Icon } from "@seed-design/react"
-import { Copy, RotateCw, DoorClosed, DoorOpen } from "lucide-react"
+import { Camera, Copy, DoorClosed, DoorOpen, RotateCw } from "lucide-react"
 import { HelpBubbleAnchor } from "seed-design/ui/help-bubble"
 import type { CatalogPlacement } from "../catalog-drag"
 import { ProgressCircle } from "seed-design/ui/progress-circle"
@@ -51,6 +51,13 @@ import type {
   ViewMode,
 } from "@/features/studio/types"
 import type { CursorTool } from "@/features/studio/scene-interaction"
+
+import type { ReadCamera } from "../render-shots/types"
+
+const RenderStudio = lazy(async () => {
+  const module = await import("../render-shots/RenderStudio")
+  return { default: module.RenderStudio }
+})
 
 const RoomScene = lazy(async () => {
   const module = await import("@/features/studio/RoomScene")
@@ -136,6 +143,8 @@ export function SceneEditor({
     pose: Pick<Furniture, "x" | "z" | "rotation">
   ) => boolean
 }) {
+  const captureCamera = useRef<ReadCamera | null>(null)
+  const [renderOpen, setRenderOpen] = useState(false)
   const panelRef = useRef<HTMLElement>(null)
   const selectionTools = useRef<HTMLDivElement>(null)
   const scopeRef = useRef<HTMLElement>(null)
@@ -302,6 +311,15 @@ export function SceneEditor({
           aria-label="보기 방식"
         />
         <div className="viewport-toolbar-actions">
+          <ActionButton
+            variant="ghost"
+            size="small"
+            aria-label="렌더 스튜디오 열기"
+            title="렌더 스튜디오"
+            onClick={() => setRenderOpen(true)}
+          >
+            <Camera size={18} aria-hidden />
+          </ActionButton>
           {mode !== "vr" && doors.length > 0 && (
             <MenuRoot
               size="small"
@@ -452,6 +470,8 @@ export function SceneEditor({
           }
         >
           <RoomScene
+            paused={renderOpen}
+            cameraRef={captureCamera}
             dimensions={project.dimensions}
             furniture={visibleFurniture}
             selectedId={selectedId}
@@ -601,6 +621,26 @@ export function SceneEditor({
           </SnackbarAvoidOverlap>
         )}
       </div>
+      {renderOpen && (
+        <Suspense fallback={null}>
+          <RenderStudio
+            key={project.id}
+            editorAvailable={mode === "3d"}
+            editorFurniture={visibleFurniture}
+            project={project}
+            initialRoom={
+              focusRoom
+                ? (project.room?.rooms.indexOf(focusRoom) ?? 0)
+                : (project.room?.rooms.findIndex(
+                    (room) => room.name === "거실"
+                  ) ?? 0)
+            }
+            focusRoom={focusRoom}
+            cameraRef={captureCamera}
+            onClose={() => setRenderOpen(false)}
+          />
+        </Suspense>
+      )}
     </section>
   )
 }

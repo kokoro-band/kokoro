@@ -6,10 +6,11 @@ import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import { seedDesignPlugin } from "@seed-design/vite-plugin"
 import { defineConfig, lazyPlugins } from "vite-plus"
+import { catalogModelHeights } from "./build/catalog-model-heights"
 import { parseFurnitureCatalog } from "./src/features/studio/furniture-catalog"
 
 // Fail dev/build before bundling if the shared catalog cannot be consumed.
-parseFurnitureCatalog(
+const catalog = parseFurnitureCatalog(
   JSON.parse(
     readFileSync(
       new URL("../docs/contracts/furniture-catalog.json", import.meta.url),
@@ -21,8 +22,19 @@ parseFurnitureCatalog(
 // https://vite.dev/config/
 export default defineConfig({
   base: process.env.VITE_BASE_PATH || "/",
+  define: {
+    __KOKORO_MODEL_HEIGHTS__: JSON.stringify(
+      catalogModelHeights(catalog, new URL("./public/", import.meta.url))
+    ),
+  },
   // Loading a table fallback during editing must not trigger a dev-server refresh.
-  optimizeDeps: { include: ["three/addons/utils/BufferGeometryUtils.js"] },
+  optimizeDeps: {
+    // Uploading the first photo starts a worker after the dialog has state.
+    include: [
+      "three/addons/utils/BufferGeometryUtils.js",
+      "@huggingface/transformers",
+    ],
+  },
   test: {
     exclude: ["**/node_modules/**", "**/.git/**", "e2e/**/*.spec.ts"],
     server: {

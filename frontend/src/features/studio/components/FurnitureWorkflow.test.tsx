@@ -1038,6 +1038,112 @@ describe("moving furniture between rooms", () => {
 })
 
 describe("사진으로 가구 추가", () => {
+  it("allows the three measured sides to be corrected together after placement", async () => {
+    const chair = {
+      ...sampleProject.furniture[0],
+      id: "photo",
+      catalogId: "custom-box",
+      name: "내 의자",
+      category: "의자" as const,
+      x: 2,
+      z: 2,
+      rotation: 0,
+      size: { width: 0.6, depth: 0.55, height: 0.9 },
+    }
+    const obstacle = { ...sampleProject.furniture[1], id: "next", x: 3.5, z: 2 }
+    const ui = await setup({ furniture: [chair, obstacle] })
+    await act(async () => ui.controller.current!.selectFurniture(chair.id))
+    const field = async (label: string, value: string) => {
+      await ui.type(label, value)
+      await ui.key(ui.input(label), "Enter")
+    }
+    await ui.click("치수와 외형 수정")
+    await field("가구 가로", "80")
+    await ui.click("취소")
+    expect(ui.saved().furniture).toEqual([chair, obstacle])
+    await ui.click("치수와 외형 수정")
+    await ui.type("가구 가로", "0")
+    expect(ui.button("변경 적용").disabled).toBe(true)
+    await ui.type("가구 가로", "500")
+    expect(ui.button("변경 적용").disabled).toBe(false)
+    await ui.click("변경 적용")
+    expect(ui.container.querySelector('[role="alert"]')?.textContent).toContain(
+      "방을 벗어나요"
+    )
+    expect(ui.controller.current!.canUndo).toBe(false)
+    expect(ui.saved().furniture).toEqual([chair, obstacle])
+    await field("가구 가로", "240")
+    await ui.click("변경 적용")
+    expect(ui.container.querySelector('[role="alert"]')?.textContent).toContain(
+      "다른 가구"
+    )
+    expect(ui.controller.current!.canUndo).toBe(false)
+    await field("가구 가로", "75")
+    await field("가구 깊이", "66")
+    await field("가구 높이", "250")
+    await ui.click("변경 적용")
+    expect(ui.container.querySelector('[role="alert"]')?.textContent).toContain(
+      "천장"
+    )
+    expect(ui.controller.current!.canUndo).toBe(false)
+    await field("가구 높이", "100")
+    await ui.click("변경 적용")
+    const updated = { ...chair, size: { width: 0.75, depth: 0.66, height: 1 } }
+    expect(ui.saved().furniture).toEqual([updated, obstacle])
+    await act(async () => ui.controller.current!.undo())
+    expect(ui.saved().furniture).toEqual([chair, obstacle])
+    expect(ui.controller.current!.canUndo).toBe(false)
+    await act(async () => ui.controller.current!.redo())
+    expect(ui.saved().furniture).toEqual([updated, obstacle])
+    await ui.click("위치 잠금")
+    expect(() => ui.button("치수와 외형 수정")).toThrow()
+    await act(async () => ui.controller.current!.selectFurniture(obstacle.id))
+    expect(() => ui.button("치수와 외형 수정")).toThrow()
+  })
+
+  it("changes and restores the appearance of a placed photo chair without reopening its photo", async () => {
+    const photo: Furniture = {
+      id: "photo-chair",
+      catalogId: "custom-box",
+      name: "내 의자",
+      category: "의자",
+      color: "#554422",
+      x: 2,
+      z: 2,
+      rotation: 30,
+      size: { width: 0.65, depth: 0.65, height: 0.8 },
+    }
+    const ui = await setup({ furniture: [photo] })
+    await act(async () => ui.controller.current!.selectFurniture(photo.id))
+    const beforeEstimate = ui.summary().textContent
+    const apply = async () => ui.click("변경 적용")
+    const open = async () => ui.click("치수와 외형 수정")
+
+    await open()
+    await ui.click("샌드 체어")
+    await ui.click("취소")
+    expect(ui.saved().furniture).toEqual([photo])
+    expect(ui.controller.current!.canUndo).toBe(false)
+
+    await open()
+    await ui.click("샌드 체어")
+    await apply()
+    expect(ui.saved().furniture).toEqual([
+      { ...photo, modelCatalogId: "chair-sand" },
+    ])
+    expect(ui.summary().textContent).toBe(beforeEstimate)
+    expect(ui.controller.current!.selectedId).toBe(photo.id)
+    await act(async () => ui.controller.current!.undo())
+    expect(ui.saved().furniture).toEqual([photo])
+    await act(async () => ui.controller.current!.redo())
+
+    await open()
+    expect(ui.button("샌드 체어").getAttribute("aria-pressed")).toBe("true")
+    await ui.click("자동 추천 사용")
+    await apply()
+    expect(ui.saved().furniture).toEqual([photo])
+  })
+
   async function measureFurniture(ui: Awaited<ReturnType<typeof setup>>) {
     vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:photo")
     const releasePreview = vi

@@ -391,6 +391,7 @@ export function ArrangeView({
       selected={selected}
       issue={selectedIssue?.reason}
       bounds={studio.roomBounds}
+      onEditPhotoFurniture={studio.editSelectedPhotoFurniture}
       onPlace={placeSelected}
       onPreview={(update) => studio.previewSelected(update)}
       onCommitPreview={commitMove}
@@ -665,7 +666,7 @@ export function ArrangeView({
         </SnackbarAvoidOverlap>
         <BottomSheet.Root
           open={sheet !== null && !studio.conflict?.open}
-          modal={!studio.commandReview}
+          modal={!studio.commandReview && !photoOpen}
           onOpenChange={(open) => {
             if (!open) setSheet(null)
           }}

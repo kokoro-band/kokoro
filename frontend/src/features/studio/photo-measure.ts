@@ -39,7 +39,7 @@ const minBoxSide = 0.02
 
 const fallbackMessages: Record<MeasureFailure, string> = {
   offline:
-    "측정 서버에 연결하지 못했어요. 이 PC에서 photo-measure 서버를 켠 뒤 다시 시도해 주세요.",
+    "측정 서버에 연결하지 못했어요. 종류와 치수를 입력하거나 잠시 뒤 다시 재어 주세요.",
   bad_photo: "사진 파일을 읽지 못했어요. JPG나 PNG 원본 사진을 골라 주세요.",
   bad_box: "가구 영역을 다시 그려 주세요.",
   too_large: "사진 파일이 너무 커요. 25MB 이하 사진을 골라 주세요.",
@@ -150,6 +150,7 @@ export function makeCustomFurniture(spec: {
   widthCm: number
   depthCm: number
   heightCm: number
+  modelCatalogId?: string
 }): Furniture {
   const name = spec.name.trim()
   if (!name || name.length > 200) throw new Error("가구 이름을 입력해 주세요.")
@@ -162,6 +163,7 @@ export function makeCustomFurniture(spec: {
     z: 0,
     rotation: 0,
     color: customFurnitureColor,
+    ...(spec.modelCatalogId && { modelCatalogId: spec.modelCatalogId }),
     size: {
       width: meters(spec.widthCm),
       depth: meters(spec.depthCm),

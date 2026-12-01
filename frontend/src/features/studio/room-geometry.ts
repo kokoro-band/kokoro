@@ -1121,6 +1121,8 @@ export function buildRoomGroup(
       mode === "2d" ? `${roomArea(room).toFixed(1)} m²` : undefined
     )
     if (!sprite) continue
+    if (mode === "3d" && overview)
+      sprite.userData.overviewRoomArea = roomArea(room)
     const [x, z] = labelPoint(room.polygon)
     if (mode === "vr") {
       sprite.userData.interiorRoomName = room.name

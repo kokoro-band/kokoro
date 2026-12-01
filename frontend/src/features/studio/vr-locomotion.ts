@@ -16,7 +16,7 @@ type Options = {
   scene: THREE.Scene
   camera: THREE.Camera
   spawn: THREE.Vector3
-  isWalkable: (x: number, z: number) => boolean
+  isWalkable: (x: number, z: number, heldId?: string | null) => boolean
   /** Trigger or grip pressed. Returning true holds the press instead of teleporting. */
   onSelectStart: (ray: THREE.Ray, hand: VrHand) => boolean
   onSelectEnd: (ray: THREE.Ray, hand: VrHand) => boolean
@@ -273,7 +273,9 @@ export function createVrLocomotion(options: Options) {
       state.line.visible = false
     }
   }
+  let alignEyesToSpawn = false
   function moveToSpawn() {
+    alignEyesToSpawn = true
     desktopPose = {
       position: camera.position.clone(),
       quaternion: camera.quaternion.clone(),
@@ -283,6 +285,7 @@ export function createVrLocomotion(options: Options) {
     rig.rotation.set(0, 0, 0)
   }
   function resetRig() {
+    alignEyesToSpawn = false
     resetInput()
     rig.position.set(0, 0, 0)
     rig.rotation.set(0, 0, 0)
@@ -328,6 +331,10 @@ export function createVrLocomotion(options: Options) {
     const session = renderer.xr.getSession()
     const deltaSeconds = Math.min(clock.getDelta(), 0.1)
     if (!session) return
+    if (alignEyesToSpawn && renderer.xr.getCamera().cameras.length) {
+      teleportTo(spawn)
+      alignEyesToSpawn = false
+    }
 
     const activeHand = controllers.find((state) => state.holding)
     for (const state of controllers) {

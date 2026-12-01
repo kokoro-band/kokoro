@@ -10,6 +10,7 @@ export type ReadCamera = () => {
   position: [number, number, number]
   quaternion: [number, number, number, number]
   fov: number
+  interior?: boolean
   doorAngles: Map<string, number>
 }
 export type ShotSettings = {

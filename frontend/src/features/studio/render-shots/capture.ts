@@ -281,7 +281,10 @@ export async function captureShot(
     light.shadow.camera.updateProjectionMatrix()
     light.shadow.normalBias = 0.015
     scene.add(light)
-    const interior = settings.camera === "eye" || settings.camera === "panorama"
+    const interior =
+      settings.camera === "eye" ||
+      settings.camera === "panorama" ||
+      (settings.camera === "editor" && view?.interior)
     const mode = interior ? "vr" : "3d"
     progress(10)
     await whileActive(frame(), signal)

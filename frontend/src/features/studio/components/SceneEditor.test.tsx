@@ -14,11 +14,13 @@ import type { CursorTool } from "../scene-interaction"
 vi.mock("../RoomScene", () => ({
   RoomScene: ({
     tool,
+    cameraMode,
     doorStates,
     highlightedDoorId,
     furniture,
   }: {
     tool: CursorTool
+    cameraMode?: string
     doorStates: Record<string, boolean>
     highlightedDoorId: string | null
     furniture: Furniture[]
@@ -26,6 +28,7 @@ vi.mock("../RoomScene", () => ({
     <output
       aria-label="장면 입력"
       data-tool={tool}
+      data-camera={cameraMode}
       data-furniture={JSON.stringify(furniture.map((item) => item.id))}
       data-doors={JSON.stringify(doorStates)}
       data-highlight={highlightedDoorId ?? ""}
@@ -161,6 +164,40 @@ async function setup(initialRoom: number | null = null, selected = false) {
 }
 
 describe("scene tools wired to actual keyboard controls", () => {
+  it("switches from orbit to walking and top view only in 3D and restores furniture tools", async () => {
+    const app = await setup(null, true)
+    const picker = () =>
+      app.container.querySelector<HTMLSelectElement>(
+        'select[aria-label="3D 카메라 시점"]'
+      )
+    expect(picker()?.value).toBe("orbit")
+    const change = async (mode: string) => {
+      await act(async () => {
+        picker()!.value = mode
+        picker()!.dispatchEvent(new Event("change", { bubbles: true }))
+      })
+    }
+    const selection = () =>
+      app.container.querySelector('[aria-label="선택 가구 도구"]')
+    expect(selection()).not.toBeNull()
+    await change("walk")
+    expect(selection()).toBeNull()
+    expect(app.scene()?.dataset.camera).toBe("walk")
+    expect(app.button("앞으로 걷기")).toBeDefined()
+    expect(
+      app.container.querySelector('[aria-label="걷기 영역"]')
+    ).not.toBeNull()
+    await change("top")
+    expect(selection()).not.toBeNull()
+    expect(app.scene()?.dataset.camera).toBe("top")
+    expect(app.button("앞으로 걷기")).toBeUndefined()
+    await app.click("2D")
+    expect(picker()).toBeNull()
+    await app.click("VR")
+    expect(picker()).toBeNull()
+    await app.click("3D")
+    expect(picker()?.value).toBe("orbit")
+  })
   it("shows camera controls during editing and remembers the plan dimension switch across view changes", async () => {
     const app = await setup()
     expect(app.button("확대")).toBeDefined()

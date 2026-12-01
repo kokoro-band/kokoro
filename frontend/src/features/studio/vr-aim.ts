@@ -9,7 +9,7 @@ export type VrAim = {
 export function createVrAim(
   room: THREE.Group,
   furniture: THREE.Group,
-  isWalkable: (x: number, z: number) => boolean
+  isWalkable: (x: number, z: number, heldId?: string | null) => boolean
 ) {
   const surfaces: THREE.Mesh[] = []
   room.traverse((part) => {
@@ -45,7 +45,7 @@ export function createVrAim(
       const floor =
         object.name === "room-floor" &&
         Math.abs(point.y) < 0.001 &&
-        isWalkable(point.x, point.z)
+        isWalkable(point.x, point.z, heldId)
       return { kind: floor ? "floor" : "blocked", point, distance }
     }
     return null

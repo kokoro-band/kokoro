@@ -1,5 +1,11 @@
 import { useEffect, useRef, type RefObject } from "react"
 import * as THREE from "three"
+import { createDesktopCamera } from "../editing/desktop-camera"
+import {
+  walkingSurface,
+  walkSpawn,
+  type DesktopCamera,
+} from "../editing/camera-math"
 import { followSelection } from "./selection-tools"
 import { OrbitControls } from "three/addons/controls/OrbitControls.js"
 
@@ -13,7 +19,7 @@ import {
   disposeGroup,
 } from "./scene-models"
 import type { ReadCamera } from "./render-shots/types"
-import { roomAtPoint, roomCenter } from "./house-navigation"
+import { containsPoint, roomAtPoint, roomCenter } from "./house-navigation"
 import { upgradeFurnitureModel } from "./furniture-models"
 import {
   animateDoors,
@@ -23,6 +29,7 @@ import {
   updatePlanLabels,
   createWalkableTest,
   roomSpawnPoint,
+  walkerRadius,
   type DoorState,
 } from "./room-geometry"
 import { fitPlanCamera } from "./plan-view"
@@ -43,6 +50,7 @@ import {
 
 type Bounds = { width: number; depth: number }
 export type ViewportCameraTools = {
+  step: (forward: 1 | -1) => void
   zoom: (factor: number) => void
   fit: () => void
 }
@@ -65,6 +73,7 @@ const studioColors = {
 } as const
 
 type SceneRuntime = {
+  desktop: ReturnType<typeof createDesktopCamera> | null
   measures?: ReturnType<typeof mountPlanDimensions>
   renderer: THREE.WebGLRenderer
   scene: THREE.Scene
@@ -80,6 +89,8 @@ type SceneRuntime = {
 }
 
 type Props = {
+  cameraMode?: DesktopCamera
+  onWalkUnavailable?: () => void
   onDropFinish?: ApplyFinish
   catalogPlacement?: CatalogPlacement
   showDimensions?: boolean
@@ -127,6 +138,8 @@ function setDoorHighlight(
 
 export function RoomScene({
   paused = false,
+  cameraMode = "orbit",
+  onWalkUnavailable,
   cameraRef,
   selectionToolsRef,
   furniture,
@@ -156,6 +169,7 @@ export function RoomScene({
   showDimensions = true,
   onCameraTools,
 }: Props) {
+  const walking = mode === "3d" && cameraMode === "walk"
   const pausedRef = useRef(paused)
   useEffect(
     function pauseEditorBehindRenderStudio() {
@@ -199,7 +213,8 @@ export function RoomScene({
       const host = hostRef.current
       if (!host) return
       const showFinishes = mode !== "2d"
-      const overview = mode === "3d" && !focusRoom
+      const shellMode = walking ? "vr" : mode
+      const overview = mode === "3d" && !focusRoom && !walking
       const lighting = showFinishes ? studioColors : sceneColors
 
       let renderer: THREE.WebGLRenderer
@@ -345,12 +360,12 @@ export function RoomScene({
 
       const floorMaps = loadRoomMaps(
         room ?? undefined,
-        mode,
+        shellMode,
         renderer.capabilities.getMaxAnisotropy()
       )
       let roomGroup: THREE.Group
       if (room) {
-        roomGroup = buildRoomGroup(room, mode, doorAnglesRef.current, {
+        roomGroup = buildRoomGroup(room, shellMode, doorAnglesRef.current, {
           overview,
           focusRoom,
           floorMaps,
@@ -368,7 +383,7 @@ export function RoomScene({
         }
       } else {
         roomGroup = buildDimensionRoom(
-          mode,
+          shellMode,
           {
             ...bounds,
             height: projectHeight,
@@ -376,6 +391,10 @@ export function RoomScene({
           floorMaps.get("oak")
         )
       }
+      if (walking)
+        roomGroup.children.forEach((node) => {
+          if (node instanceof THREE.Sprite) node.visible = false
+        })
       scene.add(roomGroup)
       const measures =
         camera instanceof THREE.OrthographicCamera && room
@@ -493,7 +512,7 @@ export function RoomScene({
         measures?.update()
       }
       let disposeFinishDrop: (() => void) | undefined
-      if (room && mode !== "vr" && canDropFinish) {
+      if (room && mode !== "vr" && !walking && canDropFinish) {
         const pick = createFinishPicker(room, roomGroup, furnitureGroup)
         disposeFinishDrop = bindFinishDrop(
           renderer.domElement,
@@ -506,7 +525,7 @@ export function RoomScene({
         )
       }
       const disposeCatalogDrop =
-        mode !== "vr"
+        mode !== "vr" && !walking
           ? bindCatalogDrop(
               renderer.domElement,
               scene,
@@ -515,7 +534,71 @@ export function RoomScene({
               () => catalogPlacementRef.current
             )
           : undefined
+      const spawn = focusCenter
+        ? new THREE.Vector3(centerX, 0, centerZ)
+        : room
+          ? roomSpawnPoint(room)
+          : new THREE.Vector3()
+      const floor = room
+        ? createWalkableTest(room, doors)
+        : (x: number, z: number) =>
+            Math.abs(x) <= bounds.width / 2 - walkerRadius &&
+            Math.abs(z) <= bounds.depth / 2 - walkerRadius
+      const walkable = walkingSurface(
+        floor,
+        bounds,
+        () => furnitureRef.current,
+        walkerRadius
+      )
+      const startRoom =
+        focusRoom ??
+        (room &&
+          room.rooms[
+            roomAtPoint(
+              room.rooms,
+              spawn.x + bounds.width / 2,
+              spawn.z + bounds.depth / 2
+            )
+          ])
+      function findSpawn() {
+        return walkSpawn(
+          [spawn.x, spawn.z],
+          (x, z) =>
+            (!startRoom ||
+              containsPoint(
+                startRoom.polygon,
+                x + bounds.width / 2,
+                z + bounds.depth / 2
+              )) &&
+            walkable(x, z),
+          focusWidth,
+          focusDepth
+        )
+      }
+      const desktop =
+        mode === "3d" && camera instanceof THREE.PerspectiveCamera
+          ? createDesktopCamera({
+              camera,
+              controls,
+              canvas: renderer.domElement,
+              viewport: host.parentElement ?? host,
+              center: [centerX, centerZ],
+              findSpawn,
+              scope: {
+                width: focusWidth,
+                depth: focusDepth,
+                height: room?.wallHeight ?? projectHeight,
+              },
+              walkable,
+              restoreOrbit: () => fitEditorCamera(false),
+              onNoSpace: () => onWalkUnavailable?.(),
+            })
+          : null
       function zoomCamera(factor: number) {
+        if (desktop?.isWalking() || desktop?.isTop()) {
+          desktop.zoom(factor)
+          return
+        }
         if (camera instanceof THREE.OrthographicCamera) {
           camera.zoom = THREE.MathUtils.clamp(
             camera.zoom / factor,
@@ -537,7 +620,7 @@ export function RoomScene({
         camera.position.copy(controls.target).add(offset)
       }
       const interaction =
-        mode === "vr"
+        mode === "vr" || walking
           ? null
           : bindSceneInteraction({
               element: renderer.domElement,
@@ -576,7 +659,8 @@ export function RoomScene({
               },
               zoomCamera,
               setCameraEnabled(enabled) {
-                controls.enabled = enabled
+                if (desktop) desktop.enablePan(enabled)
+                else controls.enabled = enabled
               },
               resetCameraGesture() {
                 controls.disconnect()
@@ -584,6 +668,7 @@ export function RoomScene({
               },
             })
       const runtime: SceneRuntime = {
+        desktop,
         measures,
         renderer,
         scene,
@@ -703,9 +788,16 @@ export function RoomScene({
         if (saved) showPose(saved)
       }
       if (mode === "vr" && camera instanceof THREE.PerspectiveCamera) {
+        const vrSpawn = new THREE.Vector3()
         disposeVrEntry = mountVrEntry(
           xrEntryContainer?.current ?? host,
-          renderer.xr
+          renderer.xr,
+          () => {
+            const point = findSpawn()
+            if (!point) return false
+            vrSpawn.set(point[0], 0, point[1])
+            return true
+          }
         )
         locomotion = createVrLocomotion({
           roomGroup,
@@ -713,16 +805,8 @@ export function RoomScene({
           renderer,
           scene,
           camera,
-          spawn: focusCenter
-            ? new THREE.Vector3(centerX, 0, centerZ)
-            : room
-              ? roomSpawnPoint(room)
-              : new THREE.Vector3(),
-          isWalkable: room
-            ? createWalkableTest(room, doors)
-            : (x, z) =>
-                Math.abs(x) < bounds.width / 2 &&
-                Math.abs(z) < bounds.depth / 2,
+          spawn: vrSpawn,
+          isWalkable: walkable,
           onSelectStart: grabInVr,
           onSelectEnd: placeInVr,
           onHold: holdInVr,
@@ -768,6 +852,7 @@ export function RoomScene({
           position: camera.position.toArray(),
           quaternion: camera.quaternion.toArray(),
           fov: camera.fov,
+          interior: walking,
           doorAngles: new Map(doors.map((door) => [door.id, door.angle])),
         })
       }
@@ -783,7 +868,8 @@ export function RoomScene({
         else {
           camera.aspect = aspect
           // Keep fitting on rotation until the user pans, orbits or zooms the view.
-          if (
+          if (desktop?.isTop()) desktop.fit()
+          else if (
             overview &&
             room &&
             width &&
@@ -799,31 +885,39 @@ export function RoomScene({
         measures?.update()
       })
       observer.observe(host)
+      function fitEditorCamera(fitFocus = true) {
+        controls.target.copy(initialTarget)
+        camera.position.copy(initialPosition)
+        camera.zoom = 1
+        controls.update()
+        if (
+          camera instanceof THREE.PerspectiveCamera &&
+          (overview || fitFocus)
+        ) {
+          const outline = focusRoom?.polygon ??
+            room?.outline ?? [
+              [0, 0],
+              [bounds.width, 0],
+              [bounds.width, bounds.depth],
+              [0, bounds.depth],
+            ]
+          fitPerspective(camera, outline)
+          fittedPosition = camera.position.clone()
+        }
+        camera.updateProjectionMatrix()
+        measures?.update()
+      }
       if (mode !== "vr") {
         onCameraTools?.({
+          step: (forward) => desktop?.step(forward),
           zoom(factor) {
             zoomCamera(factor)
-            controls.update()
+            if (!desktop?.isWalking()) controls.update()
             measures?.update()
           },
           fit() {
-            controls.target.copy(initialTarget)
-            camera.position.copy(initialPosition)
-            camera.zoom = 1
-            controls.update()
-            if (camera instanceof THREE.PerspectiveCamera) {
-              const outline = focusRoom?.polygon ??
-                room?.outline ?? [
-                  [0, 0],
-                  [bounds.width, 0],
-                  [bounds.width, bounds.depth],
-                  [0, bounds.depth],
-                ]
-              fitPerspective(camera, outline)
-              fittedPosition = camera.position.clone()
-            }
-            camera.updateProjectionMatrix()
-            measures?.update()
+            if (desktop?.isWalking() || desktop?.isTop()) desktop.fit()
+            else fitEditorCamera()
           },
         })
       }
@@ -835,6 +929,8 @@ export function RoomScene({
         if (renderer.xr.isPresenting) {
           locomotion?.update()
           camera.getWorldPosition(headPosition)
+        } else if (desktop?.isWalking()) {
+          desktop.update(deltaSeconds)
         } else if (controls.enabled) {
           controls.update()
         }
@@ -865,6 +961,7 @@ export function RoomScene({
         if (cameraRef) cameraRef.current = null
         observer.disconnect()
         renderer.setAnimationLoop(null)
+        desktop?.dispose()
         interaction?.dispose()
         disposeCatalogDrop?.()
         disposeFinishDrop?.()
@@ -885,14 +982,17 @@ export function RoomScene({
         }
         disposeVrEntry?.()
         renderer.dispose()
+        renderer.forceContextLoss()
         renderer.domElement.remove()
         runtimeRef.current = null
       }
     },
     [
       cameraRef,
+      onWalkUnavailable,
       canDropFinish,
       mode,
+      walking,
       room,
       projectWidth,
       projectDepth,
@@ -918,6 +1018,7 @@ export function RoomScene({
     [
       doorStates,
       mode,
+      walking,
       room,
       projectWidth,
       projectDepth,
@@ -941,6 +1042,7 @@ export function RoomScene({
     [
       highlightedDoorId,
       mode,
+      walking,
       room,
       projectWidth,
       projectDepth,
@@ -958,11 +1060,14 @@ export function RoomScene({
 
   useEffect(
     function synchronizeCursorTool() {
+      runtimeRef.current?.desktop?.setView(cameraMode)
       runtimeRef.current?.interaction?.setTool(tool)
     },
     [
       tool,
+      cameraMode,
       mode,
+      walking,
       room,
       projectWidth,
       projectDepth,
@@ -1040,6 +1145,7 @@ export function RoomScene({
       furniture,
       selectedId,
       mode,
+      walking,
       room,
       projectWidth,
       projectDepth,
@@ -1062,7 +1168,9 @@ export function RoomScene({
       aria-label={
         mode === "2d"
           ? "가구를 드래그할 수 있는 2D 평면도"
-          : "가구를 드래그할 수 있는 3D 방 편집기"
+          : walking
+            ? "눈높이로 걷는 3D 실내"
+            : "가구를 드래그할 수 있는 3D 방 편집기"
       }
     />
   )

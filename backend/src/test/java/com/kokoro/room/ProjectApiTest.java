@@ -51,7 +51,9 @@ class ProjectApiTest {
                 .andExpect(jsonPath("$.furniture[?(@.id == 'sofa-01')].rotation").value(contains(180.0)))
                 .andExpect(jsonPath("$.room.rooms[?(@.name == '화장실')].floorFinish").value(contains("stone")))
                 .andExpect(jsonPath("$.room.rooms[?(@.name == '현관')].floorFinish").value(contains("stone")))
-                .andExpect(jsonPath("$.furniture[?(@.catalogId == 'bed-linen')].x").value(contains(1.18)));
+                .andExpect(jsonPath("$.furniture[?(@.id == 'bed-01')].x").value(contains(1.49)))
+                .andExpect(jsonPath("$.furniture[?(@.id == 'bed-01')].z").value(contains(4.67)))
+                .andExpect(jsonPath("$.furniture[?(@.id == 'vanity-01')].z").value(contains(1.18)));
     }
 
     @Test
@@ -92,6 +94,8 @@ class ProjectApiTest {
     void restartingPreservesAnEditedOrOlderExample(@Autowired StarterHomeInitializer starter) throws Exception {
         jdbc.update("UPDATE furniture_items SET rotation = 0 WHERE project_id = ? AND id = ?", "living-room-01", "sofa-01");
         jdbc.update("DELETE FROM furniture_items WHERE project_id = ? AND catalog_id = ?", "living-room-01", "rug-stripe");
+        jdbc.update("UPDATE furniture_items SET x = ?, z = ? WHERE project_id = ? AND id = ?", 1.18, 4.22, "living-room-01", "bed-01");
+        jdbc.update("UPDATE furniture_items SET z = ? WHERE project_id = ? AND id = ?", 0.74, "living-room-01", "vanity-01");
         starter.ensureExample();
         mockMvc.perform(get("/api/projects/living-room-01"))
                 .andExpect(status().isOk())
@@ -99,6 +103,9 @@ class ProjectApiTest {
         mockMvc.perform(post("/api/projects/living-room-01/duplicate"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.furniture", hasSize(12)))
+                .andExpect(jsonPath("$.furniture[?(@.id == 'bed-01')].x").value(contains(1.18)))
+                .andExpect(jsonPath("$.furniture[?(@.id == 'bed-01')].z").value(contains(4.22)))
+                .andExpect(jsonPath("$.furniture[?(@.id == 'vanity-01')].z").value(contains(0.74)))
                 .andExpect(jsonPath("$.furniture[?(@.catalogId == 'rug-stripe')]").isEmpty());
         jdbc.update("UPDATE projects SET name = ?, room = NULL WHERE id = ?", "내가 저장한 예전 거실", "living-room-01");
         jdbc.update("DELETE FROM furniture_items WHERE project_id = ? AND id IN (?, ?, ?)", "living-room-01", "sofa-01", "sink-01", "toilet-01");

@@ -70,6 +70,7 @@
 }
 
 .public-plan-finder label,
+.public-plan-destination,
 .public-plan-finder button span,
 .public-plan-credit {
   display: grid;
@@ -84,7 +85,8 @@
 }
 
 .public-plan-finder input,
-.public-plan-finder select {
+.public-plan-finder select,
+.public-plan-destination select {
   min-width: 0;
   width: 100%;
   min-height: var(--seed-dimension-x10);

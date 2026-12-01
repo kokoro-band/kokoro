@@ -22,6 +22,7 @@ import {
   type PlanWarning,
 } from "@/features/studio/floor-plan"
 import {
+  buildRoomModel,
   clampArea,
   squareMetersPerPyeong,
   round,
@@ -41,6 +42,7 @@ import {
   publicPlanSource,
   type PublicFloorPlan,
 } from "../public-floor-plans"
+import type { RoomModel } from "../types"
 import { traceFloorPlan } from "../traced-floor-plan"
 import { PublicPlanFinder, PublicPlanOrientation } from "./PublicPlanFinder"
 import { MeterField } from "./MeterField"
@@ -173,16 +175,21 @@ export function PlanImport({
   initialArea,
   startInFinder = false,
   onImport,
+  onCreateProject,
   onDrawBlank,
   onClose,
 }: {
   initialArea: number
   startInFinder?: boolean
   onImport: (draft: RoomDraft, areaPyeong: number) => void
+  onCreateProject?: (name: string, room: RoomModel) => Promise<boolean>
   /** 도면을 읽지 못했을 때 도면 없이 빈 집에서 그리기 */
   onDrawBlank: () => void
   onClose: () => void
 }) {
+  const [destination, setDestination] = useState<"current" | "new">("current")
+  const [savingProject, setSavingProject] = useState(false)
+  const [saveStopped, setSaveStopped] = useState(false)
   const [orientation, setOrientation] = useState(originalOrientation)
   const [source, setSource] = useState<Source | null>(null)
   const [crop, setCrop] = useState<Crop | null>(null)
@@ -387,6 +394,8 @@ export function PlanImport({
   }
 
   async function readPreview(input: File | PublicFloorPlan) {
+    setDestination("current")
+    setSaveStopped(false)
     const work = workRef.current
     cancelImportWork(work)
     const generation = work.generation
@@ -472,6 +481,25 @@ export function PlanImport({
     )
   }
 
+  const newProject =
+    source?.publicPlan && onCreateProject && destination === "new"
+  async function applyPlan() {
+    if (!found || savingProject) return
+    const draft = orientDetectedRooms(found.draft, orientation)
+    if (!newProject) {
+      onImport(draft, clampArea(area))
+      return
+    }
+    setSavingProject(true)
+    setSaveStopped(false)
+    try {
+      const created = await onCreateProject(source.name, buildRoomModel(draft))
+      if (!created) setSaveStopped(true)
+    } finally {
+      setSavingProject(false)
+    }
+  }
+
   const traced = found?.traced
   const busy = status === "loading" || status === "analyzing"
   const statusText =
@@ -494,7 +522,7 @@ export function PlanImport({
       open
       size="large"
       onOpenChange={(open) => {
-        if (!open) {
+        if (!open && !savingProject) {
           validationRef.current?.abort()
           validationRef.current = null
           cancelImportWork(workRef.current)
@@ -523,11 +551,17 @@ export function PlanImport({
                 ? "단지명이나 주소로 LH 평면도를 찾아 방 배치 초안을 만들어요."
                 : "도면을 읽어 방 배치 초안을 만들어요. 초안은 구조에서 바로 고칠 수 있어요."}
             </ContentDialog.Description>
-            <ContentDialog.CloseButton aria-label="닫기">
+            <ContentDialog.CloseButton
+              aria-label="닫기"
+              disabled={savingProject}
+            >
               <Icon svg={<IconXmarkLine />} size="x5" />
             </ContentDialog.CloseButton>
           </ContentDialog.Header>
-          <ContentDialog.Body className="plan-import-body">
+          <ContentDialog.Body
+            className="plan-import-body"
+            inert={savingProject}
+          >
             {finderOpen && (
               <PublicPlanFinder
                 onChoose={(plan) => {
@@ -597,6 +631,29 @@ export function PlanImport({
                   <Type variant="caption">
                     전용 {source.publicPlan.areaM2}㎡
                   </Type>
+                  {onCreateProject && (
+                    <label className="public-plan-destination">
+                      <Type variant="label">도면 적용 위치</Type>
+                      <select
+                        value={destination}
+                        onChange={(event) => {
+                          setDestination(
+                            event.currentTarget.value === "new"
+                              ? "new"
+                              : "current"
+                          )
+                          setSaveStopped(false)
+                        }}
+                      >
+                        <option value="current">
+                          현재 층 (기존 가구 유지)
+                        </option>
+                        <option value="new">
+                          새 프로젝트 (가구 없이 시작)
+                        </option>
+                      </select>
+                    </label>
+                  )}
                   {traced && (
                     <Type variant="caption">
                       발코니와 대피공간을 제외한 가구 배치용 초안이에요. 방
@@ -716,6 +773,12 @@ export function PlanImport({
               >
                 {statusText}
               </Type>
+              {saveStopped && (
+                <Type variant="caption" role="alert">
+                  새 프로젝트를 저장하지 않았어요. 다시 저장하거나 닫을 수
+                  있어요.
+                </Type>
+              )}
               <div className="plan-import-actions">
                 {status === "failed" && (
                   <ActionButton
@@ -730,6 +793,7 @@ export function PlanImport({
                   <ActionButton
                     variant="neutralWeak"
                     size="medium"
+                    disabled={savingProject}
                     onClick={() =>
                       findRooms(
                         source,
@@ -745,16 +809,11 @@ export function PlanImport({
                 <ActionButton
                   variant="brandSolid"
                   size="medium"
-                  disabled={!found}
-                  onClick={() =>
-                    found &&
-                    onImport(
-                      orientDetectedRooms(found.draft, orientation),
-                      clampArea(area)
-                    )
-                  }
+                  disabled={!found || savingProject}
+                  loading={savingProject}
+                  onClick={() => void applyPlan()}
                 >
-                  이 배치로 시작
+                  {newProject ? "새 프로젝트로 저장" : "이 배치로 시작"}
                 </ActionButton>
               </div>
             </ContentDialog.Footer>

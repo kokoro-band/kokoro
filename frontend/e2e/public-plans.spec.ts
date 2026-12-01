@@ -279,3 +279,82 @@ suite(
     expect((await read(request, initial.id)).room).toEqual(project.room)
   }
 )
+
+suite(
+  "@narrow opens the chosen public plan as a separate unfurnished home",
+  async ({ page, request, projectIds }, info) => {
+    const furnished = await prepare(
+      page,
+      info.project.name === "narrow",
+      projectIds
+    )
+    const height = furnished.room!.wallHeight
+    const floors = await request.put(
+      apiURL + `/projects/${furnished.id}/floors`,
+      {
+        data: {
+          expectedRevision: furnished.revision,
+          room: furnished.room,
+          furniture: furnished.furniture,
+          floors: [
+            { id: "floor-1", name: "1층", elevation: 0, height },
+            {
+              id: "floor-2",
+              name: "2층",
+              elevation: height,
+              height,
+              room: furnished.room,
+              furniture: [],
+            },
+          ],
+        },
+      }
+    )
+    expect(floors.ok()).toBe(true)
+    const source = await read(request, furnished.id)
+    await page.reload()
+    await page.getByRole("button", { name: "구조", exact: true }).click()
+    await field(page, "이름", "보존할 구조 초안")
+    const name = "구리갈매 6단지 74A형"
+    const open = async () => {
+      const dialog = await selectPlan(page, "갈매", name)
+      await dialog
+        .getByRole("combobox", { name: "도면 적용 위치" })
+        .selectOption("new")
+      return dialog
+    }
+
+    let dialog = await open()
+    await dialog.getByRole("button", { name: "닫기" }).click()
+    await expect(
+      page.getByRole("textbox", { name: "이름", exact: true })
+    ).toHaveValue("보존할 구조 초안")
+    expectPersistedProject(await read(request, source.id), source)
+    dialog = await open()
+    page.on("dialog", (confirmation) => confirmation.accept())
+    const save = dialog.getByRole("button", { name: "새 프로젝트로 저장" })
+    const url = apiURL + "/projects"
+    await page.route(url, (route) => route.fulfill({ status: 503, body: "" }), {
+      times: 1,
+    })
+    await save.click()
+    await expect(dialog.getByRole("alert")).toBeVisible()
+    expectPersistedProject(await read(request, source.id), source)
+    const response = savedResponse(page, "/projects", "POST")
+    await save.click()
+    const created = await response
+    expect(created.ok()).toBe(true)
+    const project = await created.json()
+    projectIds.push(project.id)
+    expect(project.id).not.toBe(source.id)
+    expect(project.name).toBe(name)
+    expect(project.furniture).toEqual([])
+    expect(project.room.rooms.length).toBeGreaterThan(1)
+    expectPersistedProject(await read(request, project.id), project)
+    await page.reload()
+    await expect(
+      page.getByRole("button", { name: name + " 프로젝트 메뉴" })
+    ).toBeVisible()
+    expectPersistedProject(await read(request, source.id), source)
+  }
+)

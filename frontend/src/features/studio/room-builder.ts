@@ -953,9 +953,15 @@ function dedupe(segments: Segment[]): Segment[] {
 
 function keepOpenings(openings: Opening[], walls: Wall[]): Opening[] {
   const byId = new Map(walls.map((wall) => [wall.id, wall]))
-  return openings.filter((opening) => {
+  return openings.flatMap((opening) => {
     const wall = byId.get(opening.wallId)
-    return wall !== undefined && opening.to <= wallLength(wall)
+    if (!wall) return []
+    const length = wallLength(wall)
+    if (opening.to <= length) return [opening]
+    // Rebuilding or reflecting a wall can subtract decimal coordinates in a different order.
+    return opening.to - length <= 1e-8 && opening.from < length
+      ? [{ ...opening, to: length }]
+      : []
   })
 }
 

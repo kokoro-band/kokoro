@@ -7,6 +7,7 @@ import {
   sideLine,
   snapToGrid,
   tracedPlanPreset,
+  type Notch,
   type RoomDraft,
   type RoomRect,
   type RoomSide,
@@ -18,6 +19,7 @@ import type { Opening } from "./types"
 type Space = {
   name: string
   box: [left: number, top: number, right: number, bottom: number]
+  notch?: Notch
   floorFinish?: RoomRect["floorFinish"]
   openSides?: RoomSide[]
   openings?: [
@@ -27,7 +29,12 @@ type Space = {
     type: Opening["type"],
   ][]
 }
-export type TracedFloorPlan = { width: number; height: number; spaces: Space[] }
+export type TracedFloorPlan = {
+  width: number
+  height: number
+  note?: string
+  spaces: Space[]
+}
 export const galmae74Trace: TracedFloorPlan = {
   width: 897,
   height: 697,
@@ -100,7 +107,10 @@ export function traceFloorPlan(
 ) {
   const areaPyeong = clampArea(area)
   const pixelArea = trace.spaces.reduce(
-    (sum, { box: [x, y, right, bottom] }) => sum + (right - x) * (bottom - y),
+    (sum, { box: [x, y, right, bottom], notch }) =>
+      sum +
+      (right - x) * (bottom - y) -
+      (notch ? notch.width * notch.depth : 0),
     0
   )
   const scale = Math.sqrt(pyeongToSquareMeters(areaPyeong) / pixelArea)
@@ -109,16 +119,35 @@ export function traceFloorPlan(
   const x = (pixel: number) => snapToGrid((pixel - left) * scale)
   const z = (pixel: number) => snapToGrid((pixel - top) * scale)
   const rooms: RoomRect[] = trace.spaces.map(
-    ({ box, name, floorFinish, openSides }, i) => ({
-      id: `room-${i + 1}`,
-      name,
-      x: x(box[0]),
-      z: z(box[1]),
-      width: round(x(box[2]) - x(box[0])),
-      depth: round(z(box[3]) - z(box[1])),
-      ...(floorFinish && { floorFinish }),
-      ...(openSides && { openSides }),
-    })
+    ({ box, name, notch, floorFinish, openSides }, i) => {
+      const [left, top, right, bottom] = box
+      const room: RoomRect = {
+        id: `room-${i + 1}`,
+        name,
+        x: x(left),
+        z: z(top),
+        width: round(x(right) - x(left)),
+        depth: round(z(bottom) - z(top)),
+        ...(floorFinish && { floorFinish }),
+        ...(openSides && { openSides }),
+      }
+      if (notch) {
+        room.notch = {
+          corner: notch.corner,
+          width: round(
+            notch.corner.endsWith("w")
+              ? x(left + notch.width) - x(left)
+              : x(right) - x(right - notch.width)
+          ),
+          depth: round(
+            notch.corner.startsWith("n")
+              ? z(top + notch.depth) - z(top)
+              : z(bottom) - z(bottom - notch.depth)
+          ),
+        }
+      }
+      return room
+    }
   )
   const draft: RoomDraft = {
     rooms,

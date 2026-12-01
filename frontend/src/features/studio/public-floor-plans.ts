@@ -7,6 +7,10 @@ import {
   type RoomDraft,
 } from "./room-builder"
 import { galmae74Trace, type TracedFloorPlan } from "./traced-floor-plan"
+import { jichuk46Trace, jichuk55Trace } from "./jichuk-floor-plans"
+import { gajeong49Trace } from "./gajeong-floor-plans"
+import { gijang55Trace, gijang59Trace } from "./gijang-floor-plans"
+import { mandeok39Trace, mandeok51Trace } from "./mandeok-floor-plans"
 import type { Point2 } from "./types"
 import gijang55A from "@/assets/public-plans/gijang-55a.webp"
 import gijang59A from "@/assets/public-plans/gijang-59a.webp"
@@ -83,9 +87,22 @@ export const publicFloorPlans: PublicFloorPlan[] = [
     floors: "4층 이상",
     areaM2: 49.99,
     imageUrl: gajeong49A,
+    trace: gajeong49Trace,
   },
-  { complex: jichuk, type: "46A", areaM2: 46.98, imageUrl: jichuk46A },
-  { complex: jichuk, type: "55A", areaM2: 55.76, imageUrl: jichuk55A },
+  {
+    complex: jichuk,
+    type: "46A",
+    areaM2: 46.98,
+    imageUrl: jichuk46A,
+    trace: jichuk46Trace,
+  },
+  {
+    complex: jichuk,
+    type: "55A",
+    areaM2: 55.76,
+    imageUrl: jichuk55A,
+    trace: jichuk55Trace,
+  },
   {
     complex: galmae,
     type: "74A",
@@ -93,10 +110,34 @@ export const publicFloorPlans: PublicFloorPlan[] = [
     imageUrl: galmae74A,
     trace: galmae74Trace,
   },
-  { complex: gijang, type: "55A", areaM2: 55.99, imageUrl: gijang55A },
-  { complex: gijang, type: "59A", areaM2: 59.99, imageUrl: gijang59A },
-  { complex: mandeok, type: "39", areaM2: 39.7393, imageUrl: mandeok39 },
-  { complex: mandeok, type: "51", areaM2: 51.5837, imageUrl: mandeok51 },
+  {
+    complex: gijang,
+    type: "55A",
+    areaM2: 55.99,
+    imageUrl: gijang55A,
+    trace: gijang55Trace,
+  },
+  {
+    complex: gijang,
+    type: "59A",
+    areaM2: 59.99,
+    imageUrl: gijang59A,
+    trace: gijang59Trace,
+  },
+  {
+    complex: mandeok,
+    type: "39",
+    areaM2: 39.7393,
+    imageUrl: mandeok39,
+    trace: mandeok39Trace,
+  },
+  {
+    complex: mandeok,
+    type: "51",
+    areaM2: 51.5837,
+    imageUrl: mandeok51,
+    trace: mandeok51Trace,
+  },
 ]
 
 export function publicPlanName(plan: PublicFloorPlan) {
@@ -155,7 +196,16 @@ export function orientDetectedRooms(
             : orientation.vertical
         return flip ? oppositeSide[side] : side
       })
-      return { ...room, x, z: y, ...(openSides && { openSides }) }
+      const flippedRoom = { ...room, x, z: y, ...(openSides && { openSides }) }
+      if (room.notch) {
+        const north = room.notch.corner.startsWith("n") !== orientation.vertical
+        const west = room.notch.corner.endsWith("w") !== orientation.horizontal
+        flippedRoom.notch = {
+          ...room.notch,
+          corner: north ? (west ? "nw" : "ne") : west ? "sw" : "se",
+        }
+      }
+      return flippedRoom
     }),
   }
   if (!draft.initialOpenings?.length) return flipped

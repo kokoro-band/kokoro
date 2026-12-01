@@ -15,6 +15,7 @@ import { SummaryView } from "./SummaryView"
 import { useStudioController } from "../hooks/useStudioController"
 import { sampleProject, catalog } from "../data"
 import { buildRoomModel } from "../room-builder"
+import { projectTotal, roomForFurniture } from "../house-navigation"
 import { placementIssues } from "../placement-issues"
 import type { Furniture, Project } from "../types"
 
@@ -847,6 +848,111 @@ describe("moving furniture between rooms", () => {
     })
     expect(ui.saved().furniture).toEqual([])
     expect(ui.saved().floors![1].furniture).toEqual(upper)
+  })
+
+  function copyTarget() {
+    const item = document.querySelector<HTMLButtonElement>(
+      '[aria-label="복사할 방"] [role="menuitem"]'
+    )
+    expect(item?.textContent).toBe("침실")
+    return item!
+  }
+
+  it("copies a selected chair to another room in a single undoable edit", async () => {
+    const ui = await setup({ ...twoRooms(), furniture: [chair] })
+    await act(async () => ui.controller.current!.selectFurniture(chair.id))
+    const before = ui.saved()
+    const trigger = ui.button("다른 방에 복사")
+    trigger.focus()
+    await ui.key(trigger, "ArrowDown")
+    await ui.key(copyTarget(), "Escape")
+    expect(ui.saved()).toEqual(before)
+    expect(ui.controller.current!.canUndo).toBe(false)
+    await ui.click("다른 방에 복사")
+    await act(async () => copyTarget().click())
+    const after = ui.saved()
+    expect(after.furniture).toHaveLength(2)
+    const [original, copy] = after.furniture
+    expect(original).toEqual(chair)
+    expect(copy.id).not.toBe(chair.id)
+    expect({ ...copy, id: original.id, x: original.x, z: original.z }).toEqual(
+      original
+    )
+    expect(roomForFurniture(after.room!.rooms, copy)).toBe(1)
+    expect(projectTotal(after)).toBe(projectTotal(before) * 2)
+    expect(ui.controller.current!.selectedId).toBe(copy.id)
+    await act(async () => ui.controller.current!.undo())
+    expect(ui.saved().furniture).toEqual([chair])
+    expect(ui.controller.current!.canUndo).toBe(false)
+    await act(async () => ui.controller.current!.redo())
+    expect(ui.saved().furniture).toEqual(after.furniture)
+  })
+
+  it("copies the measured size of a locked original and keeps the mobile destination accessible", async () => {
+    const source = {
+      ...chair,
+      catalogId: "custom-box",
+      locked: true,
+      size: { width: 0.67, depth: 0.58, height: 0.9 },
+    }
+    const ui = await setup({ ...twoRooms(), furniture: [source] }, true)
+    await act(async () => ui.controller.current!.selectFurniture(source.id))
+    await ui.click("선택한 가구")
+    await ui.click("다른 방에 복사")
+    const target = copyTarget()
+    expect(target.closest(".mobile-sheet")).not.toBeNull()
+    expect(target.closest('[aria-hidden="true"]')).toBeNull()
+    await act(async () => copyTarget().click())
+    const [original, copy] = ui.saved().furniture
+    expect(original).toEqual(source)
+    expect(copy).toMatchObject({
+      catalogId: source.catalogId,
+      size: source.size,
+      rotation: source.rotation,
+      color: source.color,
+    })
+    expect(copy.id).not.toBe(source.id)
+    expect(copy.locked).toBeFalsy()
+  })
+
+  it("only offers destinations on the active floor when upstairs has the same room names", async () => {
+    const house = twoRooms()
+    const ui = await setup({
+      ...house,
+      furniture: [chair],
+      activeFloorId: "ground",
+      floors: [
+        { id: "ground", name: "1층", elevation: 0, height: 2.4 },
+        {
+          id: "up",
+          name: "2층",
+          elevation: 2.4,
+          height: 2.4,
+          room: house.room,
+          furniture: [],
+        },
+      ],
+    })
+    await act(async () => ui.controller.current!.selectFurniture(chair.id))
+    await ui.click("다른 방에 복사")
+    const targets = Array.from(
+      document.querySelectorAll('[aria-label="복사할 방"] [role="menuitem"]'),
+      (el) => el.textContent
+    )
+    expect(targets).toEqual(["1층 침실"])
+  })
+
+  it("retains the original selection, estimate and history when the target cannot fit a copy", async () => {
+    const sofa = { ...chair, catalogId: "sofa-cloud" }
+    const ui = await setup({ ...twoRooms(1, 1), furniture: [sofa] })
+    await act(async () => ui.controller.current!.selectFurniture(sofa.id))
+    const before = ui.saved()
+    await ui.click("다른 방에 복사")
+    await act(async () => copyTarget().click())
+    expect(ui.saved()).toEqual(before)
+    expect(ui.controller.current!.selectedId).toBe(sofa.id)
+    expect(ui.controller.current!.canUndo).toBe(false)
+    expect(ui.controller.current!.notice?.text).toContain("침실")
   })
 
   it("moves the selected furniture into another room keeping its identity", async () => {

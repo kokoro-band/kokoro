@@ -106,6 +106,7 @@ export function ArrangeView({
     () => ({ current: sheetElement }),
     [sheetElement]
   )
+  const copyRoomButton = useRef<HTMLButtonElement>(null)
   const dockPlaceRef = useRef<HTMLButtonElement>(null)
   const selected = studio.selected
   const issues = useMemo(
@@ -240,6 +241,18 @@ export function ArrangeView({
     ? (rooms[selectedRoom]?.name ?? "방 밖")
     : undefined
   const moveTargets = roomMoveTargets(studio.project, selectedRoom)
+  const copyTargets = moveTargets.filter(
+    (target) => target.floorId === studio.activeFloorId
+  )
+  const copyToRoom = (index: number) => {
+    const target = moveTargets[index]
+    if (!target || target.floorId !== studio.activeFloorId) return
+    if (!studio.copySelectedToRoom(target.roomIndex)) return
+    if (roomIndex !== null) onRoomChange(target.roomIndex)
+    requestAnimationFrame(() =>
+      copyRoomButton.current?.focus({ preventScroll: true })
+    )
+  }
   const moveToRoom = (index: number) => {
     const target = moveTargets[index]
     if (!target) return
@@ -388,6 +401,9 @@ export function ArrangeView({
       roomName={selectedRoomName}
       moveTargets={isMobile && !sheetElement ? [] : moveTargets}
       onMoveToRoom={moveToRoom}
+      copyTargets={isMobile && !sheetElement ? [] : copyTargets}
+      onCopyToRoom={copyToRoom}
+      copyRoomButton={copyRoomButton}
       menuContainer={isMobile ? sheetMenuContainer : undefined}
       onClose={isMobile ? undefined : () => selectFurniture(null)}
     />
@@ -579,7 +595,7 @@ export function ArrangeView({
               {!selected.locked && moveTargets.length > 0 && (
                 <FurnitureRoomMenu
                   targets={moveTargets}
-                  onMove={moveToRoom}
+                  onChoose={moveToRoom}
                   compact
                 />
               )}

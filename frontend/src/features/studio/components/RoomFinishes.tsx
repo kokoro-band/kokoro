@@ -1,10 +1,12 @@
 import { useMemo } from "react"
+import { recentFinishProjectId } from "../local-finish-import"
 import { startFinishDrag } from "../finish-drag"
 import { floorTextureUrl } from "../floor-patterns"
 import { formatPrice } from "../format"
 import {
   finishCatalog,
-  finishId,
+  selectedFinish,
+  studioCatalog,
   roomQuote,
   type Surface,
 } from "../room-finishes"
@@ -15,10 +17,12 @@ export function FinishPalette({
   model,
   index,
   onSelect,
+  onImport,
   draggable,
 }: {
   model: RoomModel
   index: number | null
+  onImport?: () => void
   draggable: boolean
   onSelect: (index: number | null, surface: Surface, id: string) => void
 }) {
@@ -36,12 +40,23 @@ export function FinishPalette({
           전체에 적용돼요.
         </p>
       )}
+      {index === null && onImport && recentFinishProjectId() && (
+        <button type="button" onClick={onImport}>
+          최근 도면의 마감 가져오기
+        </button>
+      )}
       {(["floorFinish", "wallFinish"] as const).map((surface) => (
         <fieldset key={surface}>
           <legend>{surface === "floorFinish" ? "바닥재" : "벽 마감재"}</legend>
           {Object.entries(finishCatalog[surface]).map(([id, finish]) => {
+            const fromSource = !Object.hasOwn(studioCatalog[surface], id)
+            if (
+              fromSource &&
+              !targets.some((room) => selectedFinish(room, surface) === id)
+            )
+              return null
             const selected = targets.every(
-              (room) => finishId(room, surface) === id
+              (room) => selectedFinish(room, surface) === id
             )
             return (
               <button
@@ -54,7 +69,11 @@ export function FinishPalette({
                     : undefined
                 }
                 key={id}
-                aria-label={finish.name}
+                aria-label={
+                  fromSource
+                    ? `${finish.name} ㎡당 ${formatPrice(finish.price)}`
+                    : finish.name
+                }
                 aria-pressed={selected}
                 onClick={() => onSelect(index, surface, id)}
               >
@@ -64,7 +83,7 @@ export function FinishPalette({
                   style={{
                     backgroundColor: finish.color,
                     backgroundImage:
-                      surface === "floorFinish"
+                      surface === "floorFinish" && !fromSource
                         ? `url(${floorTextureUrl(id)})`
                         : undefined,
                   }}
@@ -108,13 +127,19 @@ export function FinishEstimate({ model }: { model: RoomModel }) {
           </summary>
           <p>
             <span>
-              {q.floor.name} · 바닥 {q.floorArea.toFixed(2)}㎡
+              {selectedFinish(model.rooms[i], "floorFinish")
+                ? q.floor.name
+                : "미선택"}{" "}
+              · 바닥 {q.floorArea.toFixed(2)}㎡
             </span>
             <b>{formatPrice(q.floorCost)}</b>
           </p>
           <p>
             <span>
-              {q.wall.name} · 벽 {q.wallArea.toFixed(2)}㎡
+              {selectedFinish(model.rooms[i], "wallFinish")
+                ? q.wall.name
+                : "미선택"}{" "}
+              · 벽 {q.wallArea.toFixed(2)}㎡
             </span>
             <b>{formatPrice(q.wallCost)}</b>
           </p>

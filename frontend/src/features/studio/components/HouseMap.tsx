@@ -43,7 +43,7 @@ export function HouseMap({
             <polygon
               points={label.polygon.map(([x, z]) => `${x},${z}`).join(" ")}
               style={
-                label.floorFinish
+                label.floorFinish || label.finish?.floor
                   ? {
                       fill: finishCatalog.floorFinish[
                         finishId(label, "floorFinish")

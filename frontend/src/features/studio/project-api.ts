@@ -12,6 +12,7 @@ import { parseFurnitureCatalog } from "./furniture-catalog"
 import { findFreePlacement } from "./furniture-motion"
 import { containsPoint } from "./house-navigation"
 import { labelPoint } from "./room-builder"
+import { restoreSourceDefaults } from "./room-finishes"
 import { sampleRoom } from "./sample-room"
 import type {
   CatalogItem,
@@ -197,12 +198,19 @@ function validateServerProject(
     (projectId && project.id !== projectId)
   )
     throw new Error("다른 프로젝트의 응답이라 적용하지 않았어요.")
-  return project
+  const room = project.room && restoreSourceDefaults(project.room)
+  return room === project.room ? project : { ...project, room }
 }
 
 function validateCommandResponse(response: CommandResponse, project: Project) {
-  validateServerProject(response.project, project.id, project.revision)
-  return response
+  return {
+    ...response,
+    project: validateServerProject(
+      response.project,
+      project.id,
+      project.revision
+    ),
+  }
 }
 
 export async function saveProject(project: Project): Promise<Project> {

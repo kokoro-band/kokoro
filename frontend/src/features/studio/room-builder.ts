@@ -871,6 +871,7 @@ export function buildRoomModel(
   const labels: RoomLabel[] = rooms.map((room) => ({
     name: room.name,
     polygon: roomPolygon(room),
+    ...(room.finish && { finish: room.finish }),
     ...(room.floorFinish && { floorFinish: room.floorFinish }),
     ...(room.wallFinish && { wallFinish: room.wallFinish }),
   }))
@@ -1068,6 +1069,7 @@ export function draftFromModel(model: RoomModel): RoomDraft {
       z,
       width,
       depth,
+      ...(room.finish && { finish: room.finish }),
       ...(room.floorFinish && { floorFinish: room.floorFinish }),
       ...(room.wallFinish && { wallFinish: room.wallFinish }),
       notch: notchFromPolygon(room.polygon, x, z, width, depth),

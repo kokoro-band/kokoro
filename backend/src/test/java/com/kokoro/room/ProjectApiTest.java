@@ -48,6 +48,7 @@ class ProjectApiTest {
                 .andExpect(jsonPath("$.furniture[?(@.catalogId == 'bath-compact-toilet')]", hasSize(1)))
                 .andExpect(jsonPath("$.furniture[?(@.catalogId == 'rug-stripe')]", hasSize(1)))
                 .andExpect(jsonPath("$.furniture", hasSize(13)))
+                .andExpect(jsonPath("$.furniture[?(@.id == 'sofa-01')].rotation").value(contains(180.0)))
                 .andExpect(jsonPath("$.room.rooms[?(@.name == '화장실')].floorFinish").value(contains("stone")))
                 .andExpect(jsonPath("$.room.rooms[?(@.name == '현관')].floorFinish").value(contains("stone")))
                 .andExpect(jsonPath("$.furniture[?(@.catalogId == 'bed-linen')].x").value(contains(1.18)));
@@ -89,8 +90,12 @@ class ProjectApiTest {
     @Test
     @Transactional
     void restartingPreservesAnEditedOrOlderExample(@Autowired StarterHomeInitializer starter) throws Exception {
+        jdbc.update("UPDATE furniture_items SET rotation = 0 WHERE project_id = ? AND id = ?", "living-room-01", "sofa-01");
         jdbc.update("DELETE FROM furniture_items WHERE project_id = ? AND catalog_id = ?", "living-room-01", "rug-stripe");
         starter.ensureExample();
+        mockMvc.perform(get("/api/projects/living-room-01"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.furniture[?(@.id == 'sofa-01')].rotation").value(contains(0.0)));
         mockMvc.perform(post("/api/projects/living-room-01/duplicate"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.furniture", hasSize(12)))

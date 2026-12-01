@@ -211,7 +211,7 @@ public class JdbcProjectRepository implements ProjectRepository {
 
     private RenovationProject replaceFurniture(RenovationProject project) {
         List<FurnitureItem> furniture = jdbc.query("""
-                SELECT id, catalog_id, name, category, x, z, rotation, color, locked, variant_id, size_width, size_depth, size_height, model_catalog_id
+                SELECT id, catalog_id, name, category, x, z, rotation, color, locked, variant_id, size_width, size_depth, size_height, flip_x, flip_z, model_catalog_id
                   FROM furniture_items WHERE project_id = ? ORDER BY item_order, id
                 """, (rs, rowNum) -> {
             String catalogId = rs.getString("catalog_id");
@@ -222,6 +222,7 @@ public class JdbcProjectRepository implements ProjectRepository {
             return new FurnitureItem(rs.getString("id"), catalogId, rs.getString("name"), category,
                     rs.getDouble("x"), rs.getDouble("z"), rs.getDouble("rotation"), rs.getString("color"),
                     rs.getObject("locked", Boolean.class), rs.getString("variant_id"), size,
+                    rs.getObject("flip_x", Boolean.class), rs.getObject("flip_z", Boolean.class),
                     furnitureRegistry.supportsPhotoModel(catalogId, category, model) ? model : null);
         }, project.id());
         project.furniture().clear();
@@ -235,13 +236,13 @@ public class JdbcProjectRepository implements ProjectRepository {
             jdbc.update("""
                     INSERT INTO furniture_items (
                         project_id, id, catalog_id, name, category, x, z, rotation, color, item_order,
-                        locked, variant_id, size_width, size_depth, size_height, model_catalog_id
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        locked, variant_id, size_width, size_depth, size_height, flip_x, flip_z, model_catalog_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, project.id(), item.id(), item.catalogId(), item.name(), item.category(),
                     item.x(), item.z(), item.rotation(), item.color(), index, item.locked(), item.variantId(),
                     item.size() == null ? null : item.size().width(),
                     item.size() == null ? null : item.size().depth(),
-                    item.size() == null ? null : item.size().height(), item.modelCatalogId());
+                    item.size() == null ? null : item.size().height(), item.flipX(), item.flipZ(), item.modelCatalogId());
         }
     }
 

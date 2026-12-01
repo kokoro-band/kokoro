@@ -1,3 +1,5 @@
+import { activeFloorId } from "../floors"
+import type { FinishScope } from "../floor-finishes"
 import { FinishPalette } from "./RoomFinishes"
 import type { Surface } from "../room-finishes"
 import { useState } from "react"
@@ -21,7 +23,8 @@ import {
 import type { PlacementIssue } from "@/features/studio/placement-issues"
 
 import { FurnitureThumb } from "./FurnitureThumb"
-import { FurnitureLibrary, type CatalogSort } from "./FurnitureLibrary"
+import type { CatalogSort } from "../catalog-search"
+import { FurnitureLibrary } from "./FurnitureLibrary"
 import { RoomChoices } from "./RoomChoices"
 import { PlacementIssueList } from "./PlacementIssueList"
 
@@ -44,6 +47,8 @@ export function RoomNavigator({
   onAddFromPhoto,
   allowCatalogDrag,
   onSelectFurniture,
+  hidden,
+  onShowFurniture,
   issues,
   onSelectIssue,
 }: {
@@ -55,13 +60,20 @@ export function RoomNavigator({
   onRoomChange: (index: number | null) => void
   onTabChange: (tab: "furniture" | "placed") => void
   onImportFinishes?: () => void
-  onSetFinish?: (index: number | null, surface: Surface, id: string) => void
+  onSetFinish?: (
+    index: number | null,
+    surface: Surface,
+    id: string,
+    scope: FinishScope
+  ) => void
   onCategoryChange: (category: Category) => void
   onAddFurniture: (catalogId: string) => void
   /** 사진으로 크기를 재서 가구를 추가합니다. 없으면 버튼을 숨깁니다. */
   onAddFromPhoto?: () => void
   allowCatalogDrag: boolean
   onSelectFurniture: (id: string) => void
+  hidden?: ReadonlySet<string>
+  onShowFurniture?: (id: string) => void
   issues: PlacementIssue[]
   onSelectIssue: (id: string) => void
 }) {
@@ -72,6 +84,10 @@ export function RoomNavigator({
   const [houseTab, setHouseTab] = useState<"rooms" | typeof tab>("rooms")
   const rooms = project.room?.rooms ?? []
   const room = roomIndex === null ? null : rooms[roomIndex]
+  const overviewName =
+    project.floors && project.floors.length > 1
+      ? `${project.floors.find((floor) => floor.id === activeFloorId(project))!.name} 전체`
+      : "집 전체"
   const issueList = (
     <PlacementIssueList
       furniture={project.furniture}
@@ -88,6 +104,9 @@ export function RoomNavigator({
         (item) => roomForFurniture(rooms, item) === roomIndex
       )
     : project.furniture
+  const hiddenCount = roomFurniture.filter((item) =>
+    hidden?.has(item.id)
+  ).length
   const placeName = (item: Furniture) =>
     rooms[roomForFurniture(rooms, item)]?.name ?? "방 밖"
   const activeTab = room ? tab : houseTab
@@ -101,7 +120,7 @@ export function RoomNavigator({
       {!room && (
         <header className="panel-header">
           <Type variant="title" as="h2">
-            집 전체
+            {overviewName}
           </Type>
           <Type variant="caption">
             방 {rooms.length}개 · 가구 {project.furniture.length}개
@@ -114,7 +133,7 @@ export function RoomNavigator({
             variant="ghost"
             size="small"
             layout="iconOnly"
-            aria-label="집 전체로 돌아가기"
+            aria-label={overviewName + "로 돌아가기"}
             onClick={() => onRoomChange(null)}
           >
             <Icon svg={<IconChevronLeftLine />} size="x5" />
@@ -151,8 +170,22 @@ export function RoomNavigator({
           </TabsTrigger>
         </TabsList>
       </TabsRoot>
+      {hiddenCount > 0 && (finishesOpen || activeTab !== "placed") && (
+        <ActionButton
+          variant="ghost"
+          size="small"
+          onClick={() => {
+            setFinishesOpen(false)
+            changeTab("placed")
+          }}
+        >
+          숨긴 가구 {hiddenCount}개 보기
+        </ActionButton>
+      )}
       {finishesOpen && project.room && onSetFinish ? (
         <FinishPalette
+          key={activeFloorId(project) + ":" + (room ? roomIndex : "all")}
+          project={project}
           model={project.room}
           index={room ? roomIndex : null}
           onSelect={onSetFinish}
@@ -216,6 +249,9 @@ export function RoomNavigator({
               <ListButtonItem
                 key={item.id}
                 data-furniture-id={item.id}
+                aria-label={
+                  hidden?.has(item.id) ? item.name + " 다시 표시" : undefined
+                }
                 highlighted={selectedId === item.id}
                 aria-pressed={selectedId === item.id}
                 // 집 전체에서는 가구가 어느 방에 있는지도 알려 줍니다. 접미 글자는
@@ -236,8 +272,12 @@ export function RoomNavigator({
                   />
                 }
                 title={item.name}
-                detail={`위치 가로 ${formatMeters(item.x)} · 세로 ${formatMeters(item.z)} · ${item.rotation}°`}
-                onClick={() => onSelectFurniture(item.id)}
+                detail={`${hidden?.has(item.id) ? "숨김 · 다시 표시 · " : ""}위치 가로 ${formatMeters(item.x)} · 세로 ${formatMeters(item.z)} · ${item.rotation}°`}
+                onClick={() =>
+                  hidden?.has(item.id)
+                    ? onShowFurniture?.(item.id)
+                    : onSelectFurniture(item.id)
+                }
               />
             ))}
           </List>

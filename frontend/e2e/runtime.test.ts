@@ -37,21 +37,20 @@ describe("isolated E2E runtime", () => {
       expect(result.stderr).not.toContain("UNEXPECTED_CHILD_PROCESS")
     }
   )
-  it("allows the full desktop suite to finish and keeps a shorter deadline for mobile and focused suites", () => {
-    expect(serverTestSetup([], "/repo/frontend")).toHaveProperty(
-      "timeoutMs",
-      20 * 60_000
-    )
+  it("budgets full browser suites by project and keeps focused suites shorter", () => {
+    expect(serverTestSetup([], "/repo/frontend").timeoutMs).toBe(56 * 60_000)
     expect(
       serverTestSetup(["--project=desktop"], "/repo/frontend").timeoutMs
-    ).toBe(20 * 60_000)
+    ).toBe(32 * 60_000)
+    expect(
+      serverTestSetup(["--project=narrow"], "/repo/frontend").timeoutMs
+    ).toBe(24 * 60_000)
     for (const args of [
-      ["--project=narrow"],
       ["--suite=uploads"],
+      ["--project=narrow", "--suite=uploads"],
       ["--ollama"],
     ])
-      expect(serverTestSetup(args, "/repo/frontend")).toHaveProperty(
-        "timeoutMs",
+      expect(serverTestSetup(args, "/repo/frontend").timeoutMs).toBe(
         15 * 60_000
       )
   })
@@ -107,7 +106,7 @@ describe("isolated E2E runtime", () => {
       serverTestSetup([], "/repo/frontend", { KOKORO_E2E_BACKEND: "/other" })
     ).toEqual({
       backend: "/repo/backend",
-      timeoutMs: 20 * 60_000,
+      timeoutMs: 56 * 60_000,
       args: ["exec", "playwright", "test"],
     })
   })

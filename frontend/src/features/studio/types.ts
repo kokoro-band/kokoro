@@ -33,6 +33,8 @@ export type Furniture = {
   rotation: number
   color: string
   size?: FurnitureSize
+  flipX?: boolean
+  flipZ?: boolean
   modelCatalogId?: string
   locked?: boolean
   variantId?: string
@@ -56,6 +58,7 @@ export type CatalogItem = {
   width: number
   depth: number
   color: string
+  floorCovering?: "rectangular" | "round"
   commerce?: RetailProduct
   modelUrl?: string
 }
@@ -101,6 +104,7 @@ export type RoomFinishes = {
   finish?: { floor?: string; wall?: string }
   floorFinish?: string
   wallFinish?: string
+  ceilingFinish?: string
 }
 
 export type RoomLabel = RoomFinishes & {

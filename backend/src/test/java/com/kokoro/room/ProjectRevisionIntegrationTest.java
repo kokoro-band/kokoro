@@ -75,6 +75,30 @@ class ProjectRevisionIntegrationTest {
     }
 
     @Test
+    void mirrorsRoundTripSurviveLegacyWritesAndRespectLock() throws Exception {
+        String id = create();
+        var chair = new java.util.HashMap<>(furniture("chair").get(0));
+        chair.put("flipX", true);
+        chair.put("flipZ", true);
+        chair.put("variantId", "forest");
+        assertEquals(200, layout(id, Map.of("furniture", List.of(chair))).getResponse().getStatus());
+        assertTrue(read(id).at("/furniture/0/flipX").asBoolean());
+        var legacy = furniture("chair").get(0);
+        assertEquals(200, layout(id, Map.of("furniture", List.of(legacy))).getResponse().getStatus());
+        assertTrue(read(id).at("/furniture/0/flipZ").asBoolean());
+        assertEquals(Map.of("flip_x", true, "flip_z", true), jdbc.queryForMap(
+                "SELECT flip_x, flip_z FROM furniture_items WHERE project_id = ?", id));
+        chair.put("flipX", false);
+        chair.put("locked", true);
+        assertEquals(200, layout(id, Map.of("furniture", List.of(chair))).getResponse().getStatus());
+        assertFalse(read(id).at("/furniture/0/flipX").asBoolean());
+        assertEquals(200, layout(id, Map.of("furniture", List.of(legacy))).getResponse().getStatus());
+        chair.put("flipZ", false);
+        assertEquals(400, layout(id, Map.of("furniture", List.of(chair))).getResponse().getStatus());
+        assertTrue(read(id).at("/furniture/0/flipZ").asBoolean());
+    }
+
+    @Test
     void editsPreserveOriginalRoomFinishAndStoredUpperFloors() throws Exception {
         String id = create();
         layout(id, Map.of("furniture", furniture("original-chair")));

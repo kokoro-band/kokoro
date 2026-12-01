@@ -70,6 +70,7 @@
 }
 
 .public-plan-finder label,
+.public-plan-destination,
 .public-plan-finder button span,
 .public-plan-credit {
   display: grid;
@@ -77,7 +78,15 @@
   text-align: start;
 }
 
-.public-plan-finder input {
+.public-plan-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--seed-dimension-x2);
+}
+
+.public-plan-finder input,
+.public-plan-finder select,
+.public-plan-destination select {
   min-width: 0;
   width: 100%;
   min-height: var(--seed-dimension-x10);

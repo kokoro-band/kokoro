@@ -67,6 +67,19 @@ export function ArrangeView({
   onRoomChange: (index: number | null) => void
   onOpenStructure: () => void
 }) {
+  const viewProject = useMemo(
+    () =>
+      studio.hiddenFurniture.size
+        ? {
+            ...studio.project,
+            furniture: studio.project.furniture.filter(
+              (item) => !studio.hiddenFurniture.has(item.id)
+            ),
+          }
+        : studio.project,
+    [studio.project, studio.hiddenFurniture]
+  )
+
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>("selection")
   const [photoOpen, setPhotoOpen] = useState(false)
   const [sheet, setSheet] = useState<MobileSheet>(null)
@@ -117,6 +130,8 @@ export function ArrangeView({
     (issue) => issue.furnitureId === selected?.id
   )
   const selectIssue = (id: string) => {
+    if (studio.hiddenFurniture.has(id) && !studio.setFurnitureHidden(id, false))
+      return
     onRoomChange(null)
     selectFurniture(id)
   }
@@ -364,6 +379,12 @@ export function ArrangeView({
     studio.sendMessage(text, room?.polygon)
   }
 
+  function hideSelected() {
+    if (!selected || !studio.setFurnitureHidden(selected.id, true)) return
+    studio.setLeftTab("placed")
+    if (isMobile) setSheet("navigator")
+  }
+
   const navigator = (
     <RoomNavigator
       project={studio.project}
@@ -374,12 +395,14 @@ export function ArrangeView({
       onRoomChange={changeRoom}
       onTabChange={studio.setLeftTab}
       onCategoryChange={studio.setCategory}
-      onSetFinish={studio.setFinish}
+      onSetFinish={studio.setPaletteFinish}
       onImportFinishes={studio.importLocalFinishes}
       onAddFurniture={addFurniture}
       onAddFromPhoto={() => setPhotoOpen(true)}
       allowCatalogDrag={!isMobile && studio.mode !== "vr"}
       onSelectFurniture={selectFurniture}
+      hidden={studio.hiddenFurniture}
+      onShowFurniture={(id) => studio.setFurnitureHidden(id, false)}
       issues={issues}
       onSelectIssue={selectIssue}
     />
@@ -396,9 +419,12 @@ export function ArrangeView({
       onPreview={(update) => studio.previewSelected(update)}
       onCommitPreview={commitMove}
       onDuplicate={studio.duplicateSelected}
+      onFlip={studio.flipSelected}
+      onKallaxColorChange={studio.changeSelectedKallaxColor}
       onArray={studio.arraySelected}
       onDelete={deleteSelected}
       onToggleLock={studio.toggleSelectedLock}
+      onHide={hideSelected}
       roomName={selectedRoomName}
       moveTargets={isMobile && !sheetElement ? [] : moveTargets}
       onMoveToRoom={moveToRoom}
@@ -419,7 +445,7 @@ export function ArrangeView({
       {!isMobile && (
         <FurnitureShortcuts
           key={roomIndex ?? "house"}
-          items={studio.project.furniture}
+          items={viewProject.furniture}
           rooms={rooms}
           roomIndex={roomIndex}
           onSelect={(id) => {
@@ -474,7 +500,7 @@ export function ArrangeView({
   const scene = (
     <SceneEditor
       key={studio.project.id}
-      project={studio.project}
+      project={viewProject}
       focusRoom={room}
       placementNotice={
         isMobile && issues.length > 0 ? (
@@ -492,6 +518,8 @@ export function ArrangeView({
       selectionActions={{
         rotate: () => rotate(90),
         duplicate: studio.duplicateSelected,
+        flip: studio.flipSelected,
+        hide: hideSelected,
       }}
       mode={studio.mode}
       isMobile={isMobile}
@@ -526,7 +554,7 @@ export function ArrangeView({
       minimap={
         <HouseMap
           room={houseRoom}
-          furniture={studio.project.furniture}
+          furniture={viewProject.furniture}
           selectedRoom={roomIndex}
           onEnter={changeRoom}
           compact

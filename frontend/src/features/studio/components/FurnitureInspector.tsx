@@ -18,8 +18,10 @@ import {
 } from "@/features/studio/types"
 
 import type { FurnitureArray } from "../furniture-motion"
+import { kallaxColorOptions } from "../kallax-color-options"
 import { FurnitureSizeEditor } from "./FurnitureSizeEditor"
 import { FurnitureArrayForm } from "./FurnitureArrayForm"
+import { FurnitureMirrorButtons } from "./FurnitureMirrorButtons"
 import { FurnitureRoomMenu } from "./FurnitureRoomMenu"
 import { ProductSources } from "./ProductSources"
 import { FurnitureThumb } from "./FurnitureThumb"
@@ -33,9 +35,12 @@ export function FurnitureInspector({
   onPreview,
   onCommitPreview,
   onDuplicate,
+  onFlip,
+  onKallaxColorChange,
   onArray,
   onDelete,
   onToggleLock,
+  onHide,
   onClose,
   issue,
   roomName,
@@ -57,9 +62,12 @@ export function FurnitureInspector({
   onPreview: (update: Partial<Furniture>) => void
   onCommitPreview: () => void
   onDuplicate: () => void
+  onFlip: (axis: "flipX" | "flipZ") => void
+  onKallaxColorChange: (catalogId: string) => void
   onArray: (options: FurnitureArray) => string | null
   onDelete: () => void
   onToggleLock: () => void
+  onHide?: () => void
   onClose?: () => void
   issue?: string
   roomName?: string
@@ -73,6 +81,7 @@ export function FurnitureInspector({
   menuContainer?: RefObject<HTMLElement | null>
 }) {
   const item = catalog.find((entry) => entry.id === selected.catalogId)
+  const colors = kallaxColorOptions(selected.catalogId)
   const [arrayOpen, setArrayOpen] = useState(false)
   const arrayButton = useRef<HTMLButtonElement>(null)
   const [adjusted, setAdjusted] = useState(false)
@@ -149,6 +158,30 @@ export function FurnitureInspector({
             onApply={onEditPhotoFurniture}
           />
         )}
+      {colors.length > 0 && (
+        <section className="inspector-section" aria-label="색상 옵션">
+          <Type variant="heading" as="h3">
+            색상
+          </Type>
+          <div className="field-pair">
+            {colors.map(({ label, item: color }) => {
+              const current = color.id === selected.catalogId
+              return (
+                <ActionButton
+                  key={color.id}
+                  size="small"
+                  variant={current ? "neutralSolid" : "neutralWeak"}
+                  aria-pressed={current}
+                  disabled={selected.locked}
+                  onClick={() => onKallaxColorChange(color.id)}
+                >
+                  {label}
+                </ActionButton>
+              )
+            })}
+          </div>
+        </section>
+      )}
 
       {item?.commerce && (
         <details className="inspector-product-info">
@@ -186,6 +219,11 @@ export function FurnitureInspector({
         </section>
       )}
 
+      {onHide && (
+        <ActionButton variant="neutralWeak" size="small" onClick={onHide}>
+          편집 보기에서 숨기기
+        </ActionButton>
+      )}
       {issue && (
         <div className="placement-issue-detail">
           <Callout
@@ -273,6 +311,13 @@ export function FurnitureInspector({
           />
         </section>
       )}
+      <div
+        className="furniture-mirror-options"
+        role="group"
+        aria-label="가구 반전"
+      >
+        <FurnitureMirrorButtons item={selected} onFlip={onFlip} />
+      </div>
       <footer className="inspector-footer">
         <div className="field-pair">
           <ActionButton

@@ -231,3 +231,45 @@ describe("repairable placement issues", () => {
     ).toHaveLength(2)
   })
 })
+
+it("places furniture over a rug in either order, keeping other decor solid and rugs within walls", () => {
+  const rug: Furniture = {
+    ...chair("under", 2.9, 2.1),
+    catalogId: "rug-stripe",
+    category: "장식",
+  }
+  const seat = chair("seat", rug.x, rug.z)
+  for (const items of [
+    [rug, seat],
+    [seat, rug],
+  ])
+    expect(placementIssues(project(items, room))).toEqual([])
+  for (const [existing, next] of [
+    [rug, seat],
+    [seat, rug],
+  ])
+    expect(findFreePlacement(project([existing], room), next)).toMatchObject({
+      x: next.x,
+      z: next.z,
+    })
+  expect(
+    placementIssues(project([{ ...rug, x: 0.5 }, seat], room))[0].reason
+  ).toContain("경계")
+  expect(
+    placementIssues(project([seat, { ...rug, catalogId: "plant-olive" }], room))
+  ).toHaveLength(2)
+  expect(
+    placementIssues(project([rug, { ...rug, id: "second" }], room))
+  ).toHaveLength(2)
+})
+
+it("rotates a round rug next to the wall and uses its circular edge", () => {
+  const rug = { ...chair("round", 0.7, 1, 45), catalogId: "rug-round" }
+  expect(placementIssues(project([rug], room))).toEqual([])
+  expect(placementIssues(project([{ ...rug, x: 0.699 }], room))).toHaveLength(1)
+  expect(
+    placementIssues(
+      project([rug, { ...rug, id: "tangent", x: 1.7, z: 2 }], room)
+    )
+  ).toEqual([])
+})

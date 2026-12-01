@@ -27,7 +27,7 @@ Send the complete ordered floor list to `PUT /api/projects/{id}/floors` when add
 blender -b --factory-startup -P tools/blender/furniture.py -- --output /tmp/kokoro-models bed-linen storage-open
 ```
 
-Copy the GLBs and their `thumbnails/` directory into `frontend/public/models/`. For entries with `provenance.kind` set to `kokoro-blender`, update the shipped GLB's SHA-256 in the catalog. The original eight entries retain the source filenames and checksums from the Kenney kit. Their `provenance.publishedModelSha256` records the SHA-256 of the current shipped GLB and must be updated when that file changes. [Source and license](../../frontend/public/models/LICENSE.txt)
+Copy the GLBs and their `thumbnails/`, `plan/` and `surfaces/` directories into `frontend/public/models/`. Original cloth and wood materials reference four shared PNGs in `surfaces/`. Keep that directory beside the GLBs when opening them in another viewer. For entries with `provenance.kind` set to `kokoro-blender`, update the shipped GLB's SHA-256 in the catalog. The original eight entries retain the source filenames and checksums from the Kenney kit. Their `provenance.publishedModelSha256` records the SHA-256 of the current shipped GLB and must be updated when that file changes. [Source and license](../../frontend/public/models/LICENSE.txt)
 
 The web tests read every GLB and thumbnail and check model dimensions, floor alignment and fallback behavior. The server tests compare the shipped Kokoro models with the catalog checksums. Run both suites after changing an asset. [Web model tests](../../frontend/src/features/studio/furniture-models.test.ts) and [server registry tests](../../backend/src/test/java/com/kokoro/room/FurnitureRegistryTest.java).
 
@@ -46,9 +46,11 @@ The web tests read every GLB and thumbnail and check model dimensions, floor ali
 - **Server lock order:** Lock the project row first, then floor-plan job or proposal rows (`project -> job/proposal`).
 - **Client 409 handling:** Serialize saves and floor-plan status polls through a queue. Never auto-retry `409`; preserve the draft and let the user inspect latest, discard draft for server state, merge-reapply local changes, or defer.
 
-## Project names and copies
+## Project creation, names and copies
 
 `GET /projects` returns the current owner's projects in descending update order. To rename a project, send `name` and its `expectedRevision` to `PATCH /projects/{id}`. A successful rename increments the revision. A stale revision returns 409.
+
+`POST /projects` accepts an optional `room` in the same format as a structure save. The server validates the room before creating the project. A new project starts with an empty furniture list. Omitting the room creates a blank project.
 
 `POST /projects/{id}/duplicate` saves a separate project with the current room, its finishes and the furniture layout. The request may include a new name. The copy starts at revision zero and does not reference the original floor plan upload or generation job.
 

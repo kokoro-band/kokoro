@@ -102,6 +102,23 @@ describe("local project read boundary", () => {
     expect((await createProject("빈 프로젝트")).furniture).toEqual([])
   })
 
+  it("reopens a saved first house with its original bed and vanity positions", () => {
+    const old = structuredClone(sampleProject)
+    Object.assign(
+      old.furniture.find((item) => item.id === "bed-01")!,
+      { x: 1.18, z: 4.22 }
+    )
+    Object.assign(
+      old.furniture.find((item) => item.id === "vanity-01")!,
+      { z: 0.74 }
+    )
+    values.set(key, JSON.stringify(old))
+    expect(readSavedProjectWithRecovery().project.furniture).toEqual(
+      old.furniture
+    )
+    expect(setItem).not.toHaveBeenCalled()
+  })
+
   it("timestamps a new guest house at creation so it appears before older edits", async () => {
     const now = new Date("2030-01-20T14:11:00Z")
     vi.useFakeTimers()

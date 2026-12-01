@@ -21,10 +21,12 @@ export function makeFurnitureModel(
   if (catalogItem) {
     const box = new THREE.Box3().setFromObject(fallback)
     const center = box.getCenter(new THREE.Vector3())
-    fallback.position.set(-center.x, 0, -center.z)
+    fallback.position.x = -center.x
+    fallback.position.z = -center.z
   }
   group.add(fallback)
   group.userData.furnitureId = item.id
+  group.userData.floorCovering = catalogItem?.floorCovering
   placeFurnitureModel(group, item, bounds)
   if (item.catalogId === customFurnitureId && item.size) {
     const model = matchPhotoFurnitureModel(
@@ -51,6 +53,7 @@ export function placeFurnitureModel(
   group.position.set(item.x - bounds.width / 2, 0, item.z - bounds.depth / 2)
   // Stored positive angles use the same X/Z axes as the placement validator.
   group.rotation.y = -THREE.MathUtils.degToRad(item.rotation)
+  group.scale.set(item.flipX ? -1 : 1, 1, item.flipZ ? -1 : 1)
 }
 
 export function disposeGroup(group: THREE.Group) {

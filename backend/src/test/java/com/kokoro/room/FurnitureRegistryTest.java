@@ -16,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.HexFormat;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -42,7 +43,7 @@ class FurnitureRegistryTest {
     void exposesTheExpandedCollectionAndTheirSourceInventory() throws Exception {
         String body = mvc.perform(get("/api/furniture-catalog"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items", hasSize(36)))
+                .andExpect(jsonPath("$.items", hasSize(50)))
                 .andExpect(jsonPath("$.sourceAssetCount").value(140))
                 .andExpect(jsonPath("$.priceKind").value("mixed"))
                 .andExpect(jsonPath("$.dimensionKind").value("mixed"))
@@ -61,6 +62,11 @@ class FurnitureRegistryTest {
             assertThat(item.path("provenance").path("modelSha256").asString()).hasSize(64);
             assertThat(origin.path("priceKind").asString()).isEqualTo(item.has("commerce") ? "retail-snapshot" : "example");
             assertThat(origin.path("dimensionKind").asString()).isEqualTo(item.has("commerce") ? "manufacturer" : "example");
+        }
+        for (String id : List.of("storage-entry-shoe-cabinet", "chair-entry-shoe-bench", "storage-entry-coat-rack")) {
+            var entry = registry.require(id);
+            assertThat(entry.has("commerce")).isFalse();
+            assertThat(entry.path("provenance").path("kind").asString()).isEqualTo("kokoro-blender");
         }
         var chair = registry.require("ikea-19240788");
         assertThat(chair.at("/commerce/articleNumber").asString()).isEqualTo("192.407.88");

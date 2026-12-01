@@ -460,3 +460,64 @@ describe("the orbit view inside a selected room", () => {
     expect(door.hinge.rotation.y).toBe(angle)
   })
 })
+
+it("shows painted ceilings over the right room in interior views while keeping the plan and cutaway clear", () => {
+  const outline: RoomModel["outline"] = [
+    [0, 0],
+    [4, 0],
+    [4, 3],
+    [0, 3],
+  ]
+  const model: RoomModel = {
+    ...sampleRoom,
+    outline,
+    bounds: { width: 4, depth: 3 },
+    walls: [],
+    openings: [],
+    rooms: [
+      {
+        name: "서재",
+        polygon: [
+          [0, 0],
+          [2, 0],
+          [2, 3],
+          [0, 3],
+        ],
+        ceilingFinish: "ceiling-mist",
+      },
+      {
+        name: "거실",
+        polygon: [
+          [2, 0],
+          [4, 0],
+          [4, 3],
+          [2, 3],
+        ],
+      },
+    ],
+  }
+  const ceilingAt = (mode: ViewMode, x: number) => {
+    const group = buildRoomGroup(model, mode)
+    group.updateMatrixWorld(true)
+    const ray = new THREE.Raycaster(
+      new THREE.Vector3(x, 1.4, 0),
+      new THREE.Vector3(0, 1, 0)
+    )
+    const hit = ray
+      .intersectObjects(group.children, true)
+      .find(({ object }) => object instanceof THREE.Mesh)
+    return (
+      hit &&
+      (
+        hit.object as THREE.Mesh<
+          THREE.BufferGeometry,
+          THREE.MeshStandardMaterial
+        >
+      ).material.color.getHexString()
+    )
+  }
+  expect(ceilingAt("vr", -1)).toBe("c4d0c8")
+  expect(ceilingAt("vr", 1)).toBe("f4f2ec")
+  expect(ceilingAt("2d", -1)).toBeUndefined()
+  expect(ceilingAt("3d", -1)).toBeUndefined()
+})

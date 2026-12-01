@@ -65,6 +65,14 @@ it("draws the toilet bowl outline, sink basin and front of the refrigerator", ()
       ).material.color.getHex()
     )
   }
+  expect(surface("laundry-drum-washer", 0, 0.2)).not.toBe(
+    surface("laundry-drum-washer", 0, -0.1)
+  )
+  expect(surface("laundry-woven-basket", 0, 0)).not.toBe(
+    surface("laundry-woven-basket", 0, 0.16)
+  )
+  expect(surface("laundry-drying-rack", 0, 0.13)).toBeDefined()
+  expect(surface("laundry-drying-rack", 0.035, 0.13)).toBeUndefined()
   expect(surface("bath-slim-vanity", 0.24, 0.05)).not.toBe(
     surface("bath-slim-vanity", 0, 0.05)
   )
@@ -104,4 +112,32 @@ it("uses the least obstructed patch when a densely furnished room has no fully c
   const [x, z] = planLabelAnchor(room, [wardrobe], 1.5, 1.3)
   expect(x).toBeCloseTo(0.75)
   expect(z).toBeCloseTo(1)
+})
+
+it("selects the chair over a rug in either insertion order and only the painted rug beyond it", () => {
+  const entries = ["chair-shell", "rug-round"].map((id) =>
+    catalog.find((item) => item.id === id)!
+  )
+  const [seat, rug] = entries.map((entry) => {
+    const group = planFurnitureSymbol(
+      { ...entry, id: entry.id, catalogId: entry.id, x: 0, z: 0, rotation: 0 },
+      entry
+    )
+    group.updateMatrixWorld(true)
+    group.name = entry.id
+    return group
+  })
+  for (const groups of [
+    [seat, rug],
+    [rug, seat],
+  ]) {
+    const pick = (x: number, z: number) =>
+      new THREE.Raycaster(
+        new THREE.Vector3(x, 1, z),
+        new THREE.Vector3(0, -1, 0)
+      ).intersectObjects(groups)[0]?.object.parent?.name
+    expect(pick(0, 0)).toBe("chair-shell")
+    expect(pick(0.61, 0.1)).toBe("rug-round")
+    expect(pick(0.56, 0.56)).toBeUndefined()
+  }
 })

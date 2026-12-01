@@ -1,9 +1,10 @@
 import * as THREE from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 
+import { sharedFurnitureSurfaces } from "./furniture-surface-textures"
 import type { CatalogItem } from "./types"
 
-const loader = new GLTFLoader()
+const loader = new GLTFLoader().register(sharedFurnitureSurfaces())
 const templates = new Map<string, Promise<THREE.Group>>()
 
 function loadFurnitureModel(url: string) {

@@ -35,6 +35,30 @@ class ProjectApiTest {
     @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @Test
+    @Transactional
+    void createsAndReopensAnEmptyProjectOnAnInitialRoomOrRejectsTheWholeRequest() throws Exception {
+        var source = mapper.readTree(mockMvc.perform(get("/api/projects/living-room-01"))
+                .andReturn().getResponse().getContentAsByteArray());
+        var payload = mapper.createObjectNode().put("name", "새 도면의 집").put("roomType", "주택");
+        payload.set("dimensions", source.path("dimensions"));
+        payload.set("room", source.path("room"));
+        var response = mockMvc.perform(post("/api/projects").contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsBytes(payload)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.room.rooms", hasSize(10)))
+                .andExpect(jsonPath("$.furniture", hasSize(0))).andReturn();
+        var id = mapper.readTree(response.getResponse().getContentAsByteArray()).path("id").asString();
+        mockMvc.perform(get("/api/projects/" + id)).andExpect(jsonPath("$.room.rooms", hasSize(10)));
+        var count = jdbc.queryForObject("select count(*) from projects", Integer.class);
+        payload.set("room", mapper.createObjectNode());
+        mockMvc.perform(post("/api/projects").contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsBytes(payload)))
+                .andExpect(status().isBadRequest());
+        org.junit.jupiter.api.Assertions.assertEquals(count,
+                jdbc.queryForObject("select count(*) from projects", Integer.class));
+    }
+
+    @Test
     void exposesHealthAndSampleProject() throws Exception {
         mockMvc.perform(get("/api/health"))
                 .andExpect(status().isOk())
@@ -46,10 +70,14 @@ class ProjectApiTest {
                 .andExpect(jsonPath("$.room.rooms", hasSize(10)))
                 .andExpect(jsonPath("$.furniture[?(@.catalogId == 'kitchen-sink-unit')]", hasSize(1)))
                 .andExpect(jsonPath("$.furniture[?(@.catalogId == 'bath-compact-toilet')]", hasSize(1)))
-                .andExpect(jsonPath("$.furniture", hasSize(12)))
+                .andExpect(jsonPath("$.furniture[?(@.catalogId == 'rug-stripe')]", hasSize(1)))
+                .andExpect(jsonPath("$.furniture", hasSize(13)))
+                .andExpect(jsonPath("$.furniture[?(@.id == 'sofa-01')].rotation").value(contains(180.0)))
                 .andExpect(jsonPath("$.room.rooms[?(@.name == '화장실')].floorFinish").value(contains("stone")))
                 .andExpect(jsonPath("$.room.rooms[?(@.name == '현관')].floorFinish").value(contains("stone")))
-                .andExpect(jsonPath("$.furniture[?(@.catalogId == 'bed-linen')].x").value(contains(1.18)));
+                .andExpect(jsonPath("$.furniture[?(@.id == 'bed-01')].x").value(contains(1.49)))
+                .andExpect(jsonPath("$.furniture[?(@.id == 'bed-01')].z").value(contains(4.67)))
+                .andExpect(jsonPath("$.furniture[?(@.id == 'vanity-01')].z").value(contains(1.18)));
     }
 
     @Test
@@ -73,7 +101,7 @@ class ProjectApiTest {
         mockMvc.perform(get("/api/projects/living-room-01"))
                 .andExpect(jsonPath("$.room.rooms[?(@.name == '현관')].floorFinish").value(contains("walnut")))
                 .andExpect(jsonPath("$.room.rooms[?(@.name == '화장실')].floorFinish").value(contains("stone")))
-                .andExpect(jsonPath("$.furniture", hasSize(12)));
+                .andExpect(jsonPath("$.furniture", hasSize(13)));
     }
 
     @Test
@@ -88,6 +116,21 @@ class ProjectApiTest {
     @Test
     @Transactional
     void restartingPreservesAnEditedOrOlderExample(@Autowired StarterHomeInitializer starter) throws Exception {
+        jdbc.update("UPDATE furniture_items SET rotation = 0 WHERE project_id = ? AND id = ?", "living-room-01", "sofa-01");
+        jdbc.update("DELETE FROM furniture_items WHERE project_id = ? AND catalog_id = ?", "living-room-01", "rug-stripe");
+        jdbc.update("UPDATE furniture_items SET x = ?, z = ? WHERE project_id = ? AND id = ?", 1.18, 4.22, "living-room-01", "bed-01");
+        jdbc.update("UPDATE furniture_items SET z = ? WHERE project_id = ? AND id = ?", 0.74, "living-room-01", "vanity-01");
+        starter.ensureExample();
+        mockMvc.perform(get("/api/projects/living-room-01"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.furniture[?(@.id == 'sofa-01')].rotation").value(contains(0.0)));
+        mockMvc.perform(post("/api/projects/living-room-01/duplicate"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.furniture", hasSize(12)))
+                .andExpect(jsonPath("$.furniture[?(@.id == 'bed-01')].x").value(contains(1.18)))
+                .andExpect(jsonPath("$.furniture[?(@.id == 'bed-01')].z").value(contains(4.22)))
+                .andExpect(jsonPath("$.furniture[?(@.id == 'vanity-01')].z").value(contains(0.74)))
+                .andExpect(jsonPath("$.furniture[?(@.catalogId == 'rug-stripe')]").isEmpty());
         jdbc.update("UPDATE projects SET name = ?, room = NULL WHERE id = ?", "내가 저장한 예전 거실", "living-room-01");
         jdbc.update("DELETE FROM furniture_items WHERE project_id = ? AND id IN (?, ?, ?)", "living-room-01", "sofa-01", "sink-01", "toilet-01");
         starter.ensureExample();
@@ -234,12 +277,18 @@ class ProjectApiTest {
         try (var input = getClass().getResourceAsStream("/contracts/room-v2.json")) {
             var room = mapper.readTree(input).path("room");
             var label = (tools.jackson.databind.node.ObjectNode) room.path("rooms").get(0);
-            label.put("floorFinish", "walnut").put("wallFinish", "sage");
+            label.put("floorFinish", "walnut").put("wallFinish", "sage").put("ceilingFinish", "ceiling-mist");
             var body = mapper.createObjectNode().set("room", room);
             mockMvc.perform(put("/api/projects/{id}/room", id).contentType(MediaType.APPLICATION_JSON)
                             .content(mapper.writeValueAsString(body)))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.room.rooms[0].floorFinish").value("walnut"));
+                    .andExpect(jsonPath("$.room.rooms[0].floorFinish").value("walnut"))
+                    .andExpect(jsonPath("$.room.rooms[0].ceilingFinish").value("ceiling-mist"));
+            label.put("ceilingFinish", "walnut");
+            mockMvc.perform(put("/api/projects/{id}/room", id).contentType(MediaType.APPLICATION_JSON)
+                            .content(mapper.writeValueAsString(body)))
+                    .andExpect(status().isBadRequest());
+            label.put("ceilingFinish", "ceiling-mist");
             for (String invalid : java.util.List.of("unregistered", "walnut")) {
                 label.put("wallFinish", invalid);
                 mockMvc.perform(put("/api/projects/{id}/room", id).contentType(MediaType.APPLICATION_JSON)

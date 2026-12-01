@@ -203,6 +203,7 @@ export function StructureView({
   active,
   saving,
   onApply,
+  onCreateFromPlan,
   onDirtyChange,
   onDraftChange,
 }: {
@@ -210,6 +211,7 @@ export function StructureView({
   active: boolean
   saving: boolean
   onApply: (room: RoomModel) => void
+  onCreateFromPlan?: (name: string, room: RoomModel) => Promise<boolean>
   onDirtyChange: (dirty: boolean) => void
   onDraftChange?: (room: RoomModel | null) => void
 }) {
@@ -494,7 +496,8 @@ export function StructureView({
   }
 
   function importPlan(next: RoomDraft, areaPyeong: number) {
-    history.reset({ draft: next, openings: [] })
+    const { initialOpenings = [], ...draft } = next
+    history.reset({ draft, openings: initialOpenings })
     setAreaInput(areaPyeong)
     setSelectedId(next.rooms[0]?.id ?? null)
     setTool("select")
@@ -1265,6 +1268,7 @@ export function StructureView({
           startInFinder={importMode === "public"}
           initialArea={clampArea(areaInput)}
           onImport={importPlan}
+          onCreateProject={onCreateFromPlan}
           onDrawBlank={() => {
             setImportMode(null)
             // 처음 시작하는 중이면 이미 준비된 빈 집을 보여 주고, 아니면 평수로 새로 그립니다.

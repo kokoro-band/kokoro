@@ -183,6 +183,15 @@ function validateCommandResponse(response: CommandResponse, project: Project) {
   }
 }
 
+// Explicit false distinguishes undoing a reflection from a legacy client omitting it.
+function furnitureForWrite(items: Furniture[]) {
+  return items.map((item) => ({
+    ...item,
+    flipX: !!item.flipX,
+    flipZ: !!item.flipZ,
+  }))
+}
+
 export async function saveFloors(project: Project): Promise<Project> {
   const updated = { ...project, updatedAt: new Date().toISOString() }
   if (!isServerMode) return saveLocalProject(updated)
@@ -196,8 +205,12 @@ export async function saveFloors(project: Project): Promise<Project> {
     method: "PUT",
     data: {
       room: canonical.room ?? null,
-      furniture: canonical.furniture,
-      floors: canonical.floors ?? floorList(canonical),
+      furniture: furnitureForWrite(canonical.furniture),
+      floors: (canonical.floors ?? floorList(canonical)).map((floor) =>
+        floor.furniture
+          ? { ...floor, furniture: furnitureForWrite(floor.furniture) }
+          : floor
+      ),
       expectedRevision: revision,
     },
   })
@@ -215,7 +228,7 @@ export async function saveProject(project: Project): Promise<Project> {
       url: `${projectPath(project.id)}/layout`,
       method: "PUT",
       data: {
-        furniture: project.furniture,
+        furniture: furnitureForWrite(project.furniture),
         ...(isUpperFloorActive(project)
           ? { floorId: project.activeFloorId }
           : {}),
@@ -286,14 +299,21 @@ export async function uploadPlan(
   }
 }
 
-export async function createProject(name: string): Promise<Project> {
+export async function createProject(
+  input: string | { name: string; room: RoomModel }
+): Promise<Project> {
+  const { name, room } =
+    typeof input === "string" ? { name: input, room: undefined } : input
   const error = projectNameError(name)
   if (error) throw new Error(error)
   const project: Project = {
     ...structuredClone(sampleProject),
     id: crypto.randomUUID(),
     name,
-    room: undefined,
+    room,
+    dimensions: room
+      ? { ...room.bounds, height: room.wallHeight }
+      : sampleProject.dimensions,
     furniture: [],
     floorPlan: {
       fileName: "",
@@ -307,7 +327,12 @@ export async function createProject(name: string): Promise<Project> {
   return request<Project>({
     url: "/projects",
     method: "POST",
-    data: { name, roomType: project.roomType, dimensions: project.dimensions },
+    data: {
+      name,
+      roomType: project.roomType,
+      dimensions: project.dimensions,
+      room,
+    },
   }).then((saved) => validateServerProject(saved))
 }
 

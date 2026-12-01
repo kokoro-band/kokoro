@@ -89,7 +89,7 @@ async function setup(initialRoom: number | null = null, selected = false) {
     .room!.openings.filter((opening) => opening.type === "door")
     .slice(0, 2)
   project.room!.openings = doors
-  const actions = { rotate: vi.fn(), duplicate: vi.fn() }
+  const actions = { rotate: vi.fn(), duplicate: vi.fn(), flip: vi.fn() }
   const undo = vi.fn()
   const redo = vi.fn()
   function Harness() {

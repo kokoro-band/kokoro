@@ -131,7 +131,31 @@ export function planFurnitureSymbol(item: Furniture, entry?: CatalogItem) {
   }
   const r = Math.min(width, depth)
   const id = item.catalogId
-  if (item.category === "침대") {
+  if (id === "bath-compact-toilet") {
+    edged(0, depth * 0.125, width * 0.98, depth * 0.75, light, width / 2)
+    edged(0, depth * 0.13, width * 0.63, depth * 0.5, fill, width * 0.32)
+    edged(0, -depth * 0.36, width, depth * 0.28, light, width * 0.08)
+  } else if (id === "kitchen-sink-unit") {
+    edged(0, 0, width, depth, fill, r * 0.04)
+    edged(
+      -width * 0.114,
+      depth * 0.02,
+      width * 0.43,
+      depth * 0.58,
+      light,
+      r * 0.07
+    )
+    panel(-width * 0.114, -depth * 0.25, trim, depth * 0.22, ink, trim * 0.4)
+    for (let i = 0; i < 4; i++)
+      panel(
+        width * (0.18 + i * 0.06),
+        0,
+        trim * 0.45,
+        depth * 0.4,
+        ink,
+        trim * 0.2
+      )
+  } else if (item.category === "침대") {
     edged(0, 0, width, depth, fill, r * 0.065)
     const n = id === "bed-day" ? 1 : 2
     for (let i = 0; i < n; i++)

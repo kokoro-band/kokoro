@@ -3,6 +3,7 @@ import {
   useCallback,
   Suspense,
   useEffect,
+  useId,
   useRef,
   useState,
   type ReactNode,
@@ -21,8 +22,20 @@ import {
   IconSofaLine,
 } from "@karrotmarket/react-monochrome-icon"
 import { ActionButton, Icon } from "@seed-design/react"
-import { DoorClosed, DoorOpen } from "lucide-react"
+import {
+  Camera,
+  Copy,
+  DoorClosed,
+  DoorOpen,
+  Maximize,
+  Minus,
+  Plus,
+  RotateCw,
+  Ruler,
+} from "lucide-react"
+import type { ViewportCameraTools } from "../RoomScene"
 import { HelpBubbleAnchor } from "seed-design/ui/help-bubble"
+import type { CatalogPlacement } from "../catalog-drag"
 import { ProgressCircle } from "seed-design/ui/progress-circle"
 import {
   MenuRoot,
@@ -50,6 +63,13 @@ import type {
   ViewMode,
 } from "@/features/studio/types"
 import type { CursorTool } from "@/features/studio/scene-interaction"
+
+import type { ReadCamera } from "../render-shots/types"
+
+const RenderStudio = lazy(async () => {
+  const module = await import("../render-shots/RenderStudio")
+  return { default: module.RenderStudio }
+})
 
 const RoomScene = lazy(async () => {
   const module = await import("@/features/studio/RoomScene")
@@ -86,6 +106,7 @@ export function SceneEditor({
   minimap,
   isMobile,
   selectedId,
+  selectionActions,
   mode,
   canUndo,
   canRedo,
@@ -101,12 +122,15 @@ export function SceneEditor({
   onMoveEnd,
   onConstrainPose,
   onPlace,
+  catalogPlacement,
 }: {
   project: Project
+  catalogPlacement?: CatalogPlacement
   focusRoom: RoomLabel | null
   minimap?: ReactNode
   isMobile?: boolean
   selectedId: string | null
+  selectionActions?: { rotate: () => void; duplicate: () => void }
   mode: ViewMode
   canUndo: boolean
   canRedo: boolean
@@ -131,13 +155,21 @@ export function SceneEditor({
     pose: Pick<Furniture, "x" | "z" | "rotation">
   ) => boolean
 }) {
+  const captureCamera = useRef<ReadCamera | null>(null)
+  const [renderOpen, setRenderOpen] = useState(false)
   const panelRef = useRef<HTMLElement>(null)
+  const selectionTools = useRef<HTMLDivElement>(null)
   const scopeRef = useRef<HTMLElement>(null)
   const xrEntryRef = useRef<HTMLDivElement>(null)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [isMinimapOpen, setIsMinimapOpen] = useState(false)
+  const [cameraTools, setCameraTools] = useState<ViewportCameraTools | null>(
+    null
+  )
+  const [showDimensions, setShowDimensions] = useState(true)
   const [tool, setTool] = useState<CursorTool>("move")
   const [hintTool, setHintTool] = useState<CursorTool | null>(null)
+  const hintId = useId()
   const hintTimerRef = useRef<number | undefined>(undefined)
   const hintClosedAtRef = useRef(0)
   const [doorStates, setDoorStates] = useState<Record<string, boolean>>({})
@@ -241,6 +273,21 @@ export function SceneEditor({
   useShortcut("cursorMove", () => setTool("move"), { enabled: mode !== "vr" })
   useShortcut("cursorPan", () => setTool("pan"), { enabled: mode !== "vr" })
 
+  const modePicker = (
+    <ToolbarChoice
+      items={viewModes.map((item) =>
+        item.value === "vr"
+          ? item
+          : {
+              ...item,
+              title: `2D와 3D 바꾸기 (${shortcutText("toggleDimension")})`,
+            }
+      )}
+      value={mode}
+      onValueChange={onModeChange}
+      aria-label="보기 방식"
+    />
+  )
   return (
     <section ref={panelRef} className="viewport" aria-label="배치 화면">
       <div className="viewport-toolbar viewport-toolbar-arrange">
@@ -281,20 +328,17 @@ export function SceneEditor({
             </>
           )}
         </nav>
-        <ToolbarChoice
-          items={viewModes.map((item) =>
-            item.value === "vr"
-              ? item
-              : {
-                  ...item,
-                  title: `2D와 3D 바꾸기 (${shortcutText("toggleDimension")})`,
-                }
-          )}
-          value={mode}
-          onValueChange={onModeChange}
-          aria-label="보기 방식"
-        />
+        {(isMobile || mode === "vr") && modePicker}
         <div className="viewport-toolbar-actions">
+          <ActionButton
+            variant="ghost"
+            size="small"
+            aria-label="렌더 스튜디오 열기"
+            title="렌더 스튜디오"
+            onClick={() => setRenderOpen(true)}
+          >
+            <Camera size={18} aria-hidden />
+          </ActionButton>
           {mode !== "vr" && doors.length > 0 && (
             <MenuRoot
               size="small"
@@ -445,9 +489,14 @@ export function SceneEditor({
           }
         >
           <RoomScene
+            paused={renderOpen}
+            cameraRef={captureCamera}
             dimensions={project.dimensions}
+            showDimensions={showDimensions}
+            onCameraTools={setCameraTools}
             furniture={visibleFurniture}
             selectedId={selectedId}
+            selectionToolsRef={selectionTools}
             mode={mode}
             tool={tool}
             room={project.room}
@@ -459,12 +508,90 @@ export function SceneEditor({
             onMoveEnd={onMoveEnd}
             onConstrainPose={onConstrainPose}
             onPlace={onPlace}
+            catalogPlacement={catalogPlacement}
             doorStates={doorStates}
             highlightedDoorId={highlightedDoorId}
             onDoorChange={onDoorChange}
             xrEntryContainer={xrEntryRef}
           />
         </Suspense>
+        {!isMobile && mode !== "vr" && (
+          <div className="viewport-overlay viewport-mode-picker">
+            {modePicker}
+          </div>
+        )}
+        {mode !== "vr" && (
+          <div
+            className="viewport-overlay viewport-camera-tools"
+            role="group"
+            aria-label="화면 조정"
+          >
+            <button
+              type="button"
+              aria-label="축소"
+              title="축소"
+              disabled={!cameraTools}
+              onClick={() => cameraTools?.zoom(1.25)}
+            >
+              <Minus size={16} />
+            </button>
+            <button
+              type="button"
+              aria-label="확대"
+              title="확대"
+              disabled={!cameraTools}
+              onClick={() => cameraTools?.zoom(0.8)}
+            >
+              <Plus size={16} />
+            </button>
+            <button
+              type="button"
+              aria-label="화면에 맞추기"
+              title="화면에 맞추기"
+              disabled={!cameraTools}
+              onClick={() => cameraTools?.fit()}
+            >
+              <Maximize size={16} />
+            </button>
+            {mode === "2d" && roomModel && (
+              <button
+                type="button"
+                aria-label="벽 치수"
+                title="벽 치수"
+                aria-pressed={showDimensions}
+                onClick={() => setShowDimensions((value) => !value)}
+              >
+                <Ruler size={16} />
+              </button>
+            )}
+          </div>
+        )}
+        {selectedId && selectionActions && !isMobile && mode !== "vr" && (
+          <div
+            className="viewport-overlay selection-tools"
+            role="group"
+            aria-label="선택 가구 도구"
+            ref={selectionTools}
+            hidden
+          >
+            <button
+              type="button"
+              aria-label="선택 가구 90도 회전"
+              title="90도 회전"
+              onClick={selectionActions.rotate}
+            >
+              <RotateCw size={16} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              aria-label="선택 가구 복사"
+              title="가구 복사"
+              onClick={selectionActions.duplicate}
+            >
+              <Copy size={16} aria-hidden="true" />
+            </button>
+          </div>
+        )}
         {mode === "vr" && (
           <VrEntryCard
             room={project.room}
@@ -514,6 +641,7 @@ export function SceneEditor({
                 <ToolbarChoice
                   items={cursorTools.map((item) => ({
                     ...item,
+                    "aria-describedby": `${hintId}-${item.value}`,
                     shortcut: shortcutText(cursorShortcuts[item.value]),
                   }))}
                   value={tool}
@@ -530,7 +658,16 @@ export function SceneEditor({
                           ? " 오른쪽 버튼을 누르고 끌면 회전해요."
                           : "")
                       }
-                      contentProps={{ maxWidth: "20rem" }}
+                      positionerProps={{
+                        role: "presentation",
+                        "aria-hidden": hintTool !== item.value,
+                      }}
+                      contentProps={{
+                        id: item["aria-describedby"],
+                        role: "tooltip",
+                        "aria-hidden": hintTool !== item.value,
+                        maxWidth: "20rem",
+                      }}
                     >
                       <span
                         className="viewport-cursor-tool"
@@ -558,6 +695,26 @@ export function SceneEditor({
           </SnackbarAvoidOverlap>
         )}
       </div>
+      {renderOpen && (
+        <Suspense fallback={null}>
+          <RenderStudio
+            key={project.id}
+            editorAvailable={mode === "3d"}
+            editorFurniture={visibleFurniture}
+            project={project}
+            initialRoom={
+              focusRoom
+                ? (project.room?.rooms.indexOf(focusRoom) ?? 0)
+                : (project.room?.rooms.findIndex(
+                    (room) => room.name === "거실"
+                  ) ?? 0)
+            }
+            focusRoom={focusRoom}
+            cameraRef={captureCamera}
+            onClose={() => setRenderOpen(false)}
+          />
+        </Suspense>
+      )}
     </section>
   )
 }

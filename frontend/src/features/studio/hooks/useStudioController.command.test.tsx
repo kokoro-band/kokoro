@@ -191,7 +191,7 @@ it("does not confirm after a preview is invalidated by a furniture edit", async 
   const app = await setup()
   await app.propose()
   expect(app.get().commandReview).toBeDefined()
-  act(() => app.get().addFurniture("chair-shell"))
+  await act(() => app.get().addFurniture("chair-shell"))
   await flush()
   act(() => app.get().confirmCommandReview())
   await flush()
@@ -306,7 +306,7 @@ it("locks edits synchronously during confirmation and keeps them locked after re
   )
   await flush()
   expect(app.get().project.furniture).toEqual([])
-  act(() => app.get().addFurniture("chair-shell"))
+  await act(() => app.get().addFurniture("chair-shell"))
   expect(app.get().project.furniture).toHaveLength(1)
 })
 

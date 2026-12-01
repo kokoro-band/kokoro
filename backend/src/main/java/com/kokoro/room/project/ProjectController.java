@@ -5,6 +5,8 @@ import com.kokoro.room.project.ProjectModels.ChatCommandResponse;
 import com.kokoro.room.project.ProjectModels.ConfirmCommandRequest;
 import com.kokoro.room.project.ProjectModels.LayoutIntentRequest;
 import com.kokoro.room.project.ProjectModels.CreateProjectRequest;
+import com.kokoro.room.project.ProjectModels.DuplicateProjectRequest;
+import com.kokoro.room.project.ProjectModels.RenameProjectRequest;
 import com.kokoro.room.project.ProjectModels.RenovationProject;
 import com.kokoro.room.project.ProjectModels.FloorPlanJob;
 import com.kokoro.room.project.ProjectModels.SaveLayoutRequest;
@@ -13,6 +15,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -43,6 +46,18 @@ public class ProjectController {
     @GetMapping("/{projectId}")
     public RenovationProject find(@PathVariable String projectId) {
         return projectService.find(projectId);
+    }
+
+    @PatchMapping("/{projectId}")
+    public RenovationProject rename(@PathVariable String projectId, @Valid @RequestBody RenameProjectRequest request) {
+        return projectService.rename(projectId, request.name(), request.expectedRevision());
+    }
+
+    @PostMapping("/{projectId}/duplicate")
+    @ResponseStatus(HttpStatus.CREATED)
+    public RenovationProject duplicate(@PathVariable String projectId,
+                                      @RequestBody(required = false) DuplicateProjectRequest request) {
+        return projectService.duplicate(projectId, request == null ? null : request.name());
     }
 
     @DeleteMapping("/{projectId}")

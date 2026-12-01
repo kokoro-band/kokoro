@@ -51,6 +51,7 @@ export function AppBar({
   onRestoreSaved,
   onCreateProject,
   onOpenSample,
+  onManageProjects,
   onOpenFloorPlan,
   onExport,
   onOpenShortcuts,
@@ -73,6 +74,7 @@ export function AppBar({
   onSave: () => void
   onRestoreSaved: () => void
   onCreateProject: () => void
+  onManageProjects?: (mode: "list" | "rename" | "copy") => void
   /** Left out when there is no sample this person can open. */
   onOpenSample?: () => void
   onOpenFloorPlan: () => void
@@ -113,6 +115,22 @@ export function AppBar({
                 </ActionButton>
               </MenuTrigger>
               <MenuContent className="project-menu">
+                {onManageProjects && (
+                  <MenuGroup>
+                    <MenuItem
+                      label="내 프로젝트"
+                      onClick={() => onManageProjects("list")}
+                    />
+                    <MenuItem
+                      label="이름 변경"
+                      onClick={() => onManageProjects("rename")}
+                    />
+                    <MenuItem
+                      label="사본 만들기"
+                      onClick={() => onManageProjects("copy")}
+                    />
+                  </MenuGroup>
+                )}
                 <MenuGroup>
                   <MenuItem
                     label="새 프로젝트"

@@ -329,3 +329,29 @@ suite(
     await reloadProject(page, saved)
   }
 )
+
+suite(
+  "a furniture copy survives a server reload with an independent identity @narrow",
+  async ({ page, projectIds }, info) => {
+    const room = await createRoom(page, (id) => projectIds.push(id))
+    await openFurniture(page, info.project.name === "narrow")
+    const withSource = await projectResponse(
+      await addFurniture(page, room.id, "셸 체어")
+    )
+    const pending = savedResponse(page, `/projects/${room.id}/layout`)
+    await page.getByRole("button", { name: "가구 복사", exact: true }).click()
+    const saved = await projectResponse(await pending)
+    expect(saved.furniture).toHaveLength(2)
+    const [source, copy] = saved.furniture
+    expect(source).toEqual(withSource.furniture[0])
+    expect(copy).toMatchObject({
+      name: source.name,
+      catalogId: source.catalogId,
+      color: source.color,
+      rotation: source.rotation,
+    })
+    expect(copy.id).not.toBe(source.id)
+    expect([copy.x, copy.z]).not.toEqual([source.x, source.z])
+    await reloadProject(page, saved)
+  }
+)

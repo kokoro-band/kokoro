@@ -1,5 +1,6 @@
-import { useState, type RefObject } from "react"
+import { useRef, useState, type RefObject } from "react"
 import {
+  IconSquare2StackedLine,
   IconTrashcanLine,
   IconXmarkLine,
 } from "@karrotmarket/react-monochrome-icon"
@@ -11,7 +12,10 @@ import { catalog } from "@/features/studio/data"
 import { formatPrice } from "@/features/studio/format"
 import type { Furniture } from "@/features/studio/types"
 
+import type { FurnitureArray } from "../furniture-motion"
+import { FurnitureArrayForm } from "./FurnitureArrayForm"
 import { FurnitureRoomMenu } from "./FurnitureRoomMenu"
+import { ProductSources } from "./ProductSources"
 import { FurnitureThumb } from "./FurnitureThumb"
 import { MeterField } from "./MeterField"
 
@@ -21,6 +25,8 @@ export function FurnitureInspector({
   onPlace,
   onPreview,
   onCommitPreview,
+  onDuplicate,
+  onArray,
   onDelete,
   onClose,
   issue,
@@ -35,6 +41,8 @@ export function FurnitureInspector({
   onPlace: (update: { x?: number; z?: number }) => boolean
   onPreview: (update: Partial<Furniture>) => void
   onCommitPreview: () => void
+  onDuplicate: () => void
+  onArray: (options: FurnitureArray) => string | null
   onDelete: () => void
   onClose?: () => void
   issue?: string
@@ -46,10 +54,23 @@ export function FurnitureInspector({
   menuContainer?: RefObject<HTMLElement | null>
 }) {
   const item = catalog.find((entry) => entry.id === selected.catalogId)
+  const [arrayOpen, setArrayOpen] = useState(false)
+  const arrayButton = useRef<HTMLButtonElement>(null)
   const [adjusted, setAdjusted] = useState(false)
   const place = (update: { x?: number; z?: number }) =>
     setAdjusted(onPlace(update))
 
+  if (arrayOpen)
+    return (
+      <FurnitureArrayForm
+        name={selected.name}
+        onApply={onArray}
+        onClose={() => {
+          setArrayOpen(false)
+          requestAnimationFrame(() => arrayButton.current?.focus())
+        }}
+      />
+    )
   return (
     <div className="inspector-form">
       <header className="inspector-identity">
@@ -63,11 +84,18 @@ export function FurnitureInspector({
           <Type variant="title" as="h2" maxLines={2} title={selected.name}>
             {selected.name}
           </Type>
-          <Type variant="caption" numeric maxLines={1}>
-            {item
-              ? `${formatPrice(item.price)} · ${item.width} × ${item.depth} m`
-              : selected.category}
-          </Type>
+          {item ? (
+            <>
+              <Type variant="label" numeric>
+                {formatPrice(item.price)}
+              </Type>
+              <Type variant="caption" numeric>
+                가로 × 깊이 {item.width} × {item.depth} m
+              </Type>
+            </>
+          ) : (
+            <Type variant="caption">{selected.category}</Type>
+          )}
         </div>
         {onClose && (
           <ActionButton
@@ -81,6 +109,15 @@ export function FurnitureInspector({
           </ActionButton>
         )}
       </header>
+
+      {item?.commerce && (
+        <details className="inspector-product-info">
+          <summary>
+            <Type variant="label">상품 정보</Type>
+          </summary>
+          <ProductSources product={item.commerce} />
+        </details>
+      )}
 
       {roomName && (
         <section className="inspector-room" aria-label="가구가 있는 방">
@@ -166,6 +203,24 @@ export function FurnitureInspector({
       </section>
 
       <footer className="inspector-footer">
+        <div className="field-pair">
+          <ActionButton
+            variant="neutralWeak"
+            size="medium"
+            onClick={onDuplicate}
+          >
+            <PrefixIcon svg={<IconSquare2StackedLine />} />
+            가구 복사
+          </ActionButton>
+          <ActionButton
+            ref={arrayButton}
+            variant="neutralWeak"
+            size="medium"
+            onClick={() => setArrayOpen(true)}
+          >
+            배열 배치
+          </ActionButton>
+        </div>
         <ActionButton
           variant="ghost"
           size="medium"

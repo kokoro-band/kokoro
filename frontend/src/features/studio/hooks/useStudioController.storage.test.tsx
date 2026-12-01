@@ -94,7 +94,7 @@ describe("storage recovery through the actual controller", () => {
     expect(setItem).not.toHaveBeenCalled()
     expect(removeItem).not.toHaveBeenCalled()
     const firstId = app.get().notice!.id
-    act(() => app.get().addFurniture("chair-shell"))
+    await act(() => app.get().addFurniture("chair-shell"))
     await flush()
     expect(app.get().notice!.id).toBeGreaterThan(firstId)
   })
@@ -121,7 +121,7 @@ describe("storage recovery through the actual controller", () => {
       throw new DOMException("private details", "QuotaExceededError")
     })
     const app = await setup()
-    act(() => app.get().addFurniture("chair-shell"))
+    await act(() => app.get().addFurniture("chair-shell"))
     await flush()
     expect(app.get().project.furniture).toHaveLength(
       sampleProject.furniture.length + 1

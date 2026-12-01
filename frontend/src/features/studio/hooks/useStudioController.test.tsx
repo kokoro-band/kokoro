@@ -48,6 +48,8 @@ vi.mock("@/features/studio/project-api", async (importOriginal) => ({
   getProject: server.fake("getProject"),
   saveProject: server.fake("saveProject"),
   createProject: server.fake("createProject"),
+  renameServerProject: server.fake("rename"),
+  copyServerProject: server.fake("copy"),
   uploadPlan: server.fake("uploadPlan"),
   saveRoom: server.fake("saveRoom"),
   sendCommand: server.fake("sendCommand"),
@@ -127,7 +129,7 @@ describe("useStudioController project switching", () => {
     await flush()
     expect(await applying).toBe(false)
     expect(app.get().conflict).toBeTruthy()
-    act(() => app.get().addFurniture("chair-shell"))
+    await act(() => app.get().addFurniture("chair-shell"))
     const mine = app.get().project.furniture
     act(() => {
       void app.get().loadConflictLatest()
@@ -142,7 +144,7 @@ describe("useStudioController project switching", () => {
     await flush()
     expect(calls("saveRoom")).toHaveLength(2)
     expect((calls("saveRoom")[1].arg as Project).revision).toBe(3)
-    act(() => app.get().addFurniture("plant-olive"))
+    await act(() => app.get().addFurniture("plant-olive"))
     expect(app.get().project.furniture).toEqual(mine)
     calls("saveRoom")[1].resolve({ ...projectA, room, revision: 4 })
     await flush()
@@ -174,7 +176,7 @@ describe("useStudioController project switching", () => {
   })
   it("keeps the draft and offers explicit recovery after409 without retrying on more edits", async () => {
     const app = await setup({ ...projectA, revision: 2 })
-    act(() => app.get().addFurniture("chair-shell"))
+    await act(() => app.get().addFurniture("chair-shell"))
     await flush()
     calls("saveProject")[0].reject(new ApiError("다른 탭 변경", 409, false))
     await flush()
@@ -219,9 +221,9 @@ describe("useStudioController project switching", () => {
 
   it("adopts a newer version at dispatch and displays it without replacing newer edits", async () => {
     const app = await setup({ ...projectA, revision: 2 })
-    act(() => app.get().addFurniture("chair-shell"))
+    await act(() => app.get().addFurniture("chair-shell"))
     await flush()
-    act(() => app.get().addFurniture("plant-olive"))
+    await act(() => app.get().addFurniture("plant-olive"))
     await flush()
     const draft = app.get().project.furniture
     calls("saveProject")[0].resolve({
@@ -241,7 +243,7 @@ describe("useStudioController project switching", () => {
 
   it("does not replace the draft when latest lookup fails or when discard is cancelled", async () => {
     const app = await setup({ ...projectA, revision: 0 })
-    act(() => app.get().addFurniture("chair-shell"))
+    await act(() => app.get().addFurniture("chair-shell"))
     await flush()
     calls("saveProject")[0].reject(new ApiError("conflict", 409, false))
     await flush()
@@ -274,7 +276,7 @@ describe("useStudioController project switching", () => {
 
   it("ignores conflict lookup after switching projects", async () => {
     const app = await setup({ ...projectA, revision: 0 })
-    act(() => app.get().addFurniture("chair-shell"))
+    await act(() => app.get().addFurniture("chair-shell"))
     await flush()
     calls("saveProject")[0].reject(new ApiError("conflict", 409, false))
     await flush()
@@ -390,6 +392,47 @@ describe("useStudioController project switching", () => {
     calls("saveProject")[2].resolve(calls("saveProject")[2].arg)
     await flush()
   })
+  it("ignores a restore action from an older project's error notice", async () => {
+    const app = await setup()
+    await act(() => app.get().addFurniture("sofa-cloud"))
+    await flush()
+    calls("saveProject")[0].reject(new ApiError("거부", 400, false))
+    await flush()
+    const oldNoticeId = app.get().notice!.id
+    act(() => {
+      void app.get().createProject("B")
+    })
+    await flush()
+    calls("createProject")[0].resolve(structuredClone(projectB))
+    await flush()
+    await act(() => app.get().addFurniture("chair-shell"))
+    await flush()
+    calls("saveProject")[1].reject(new ApiError("거부", 400, false))
+    await flush()
+    const draft = app.get().project.furniture
+    act(() => app.get().restoreSavedProject(oldNoticeId))
+    expect(app.get().project.furniture).toEqual(draft)
+    act(() => app.get().restoreSavedProject(app.get().notice!.id))
+    expect(app.get().project.furniture).toEqual(projectB.furniture)
+  })
+  it("does not restore an old snapshot while a newer save is in flight", async () => {
+    const app = await setup()
+    await act(() => app.get().addFurniture("sofa-cloud"))
+    await flush()
+    calls("saveProject")[0].reject(new ApiError("거부", 400, false))
+    await flush()
+    expect(app.get().saveRejected).toBe(true)
+    await act(() => app.get().addFurniture("chair-shell"))
+    await flush()
+    const draft = app.get().project.furniture
+    expect(calls("saveProject")).toHaveLength(2)
+    act(() => app.get().restoreSavedProject())
+    expect(app.get().project.furniture).toEqual(draft)
+    calls("saveProject")[1].resolve(calls("saveProject")[1].arg)
+    await flush()
+    expect(app.get().project.furniture).toEqual(draft)
+    expect(app.get().dirty).toBe(false)
+  })
 
   it("serializes room saves after the upload status read and uses its revision", async () => {
     const app = await setup()
@@ -440,7 +483,7 @@ describe("useStudioController project switching", () => {
     const app = await setup()
     expect(app.get().project.id).toBe(projectA.id)
 
-    act(() => app.get().addFurniture("sofa-cloud"))
+    await act(() => app.get().addFurniture("sofa-cloud"))
     await flush()
     expect(calls("saveProject")).toHaveLength(1)
 
@@ -519,4 +562,79 @@ describe("useStudioController project switching", () => {
     expect(app.get().projectLoad.status).toBe("ready")
     app.unmount()
   })
+})
+
+it("keeps the newest material visible while two server saves complete and retries a failed finish", async () => {
+  const app = await setup({ ...projectA, revision: 0 })
+  act(() => {
+    void app.get().setFinish(0, "floorFinish", "walnut")
+    void app.get().setFinish(0, "wallFinish", "sage")
+  })
+  await flush()
+  const latest = app.get().project.room!
+  expect(latest.rooms[0]).toMatchObject({
+    floorFinish: "walnut",
+    wallFinish: "sage",
+  })
+  expect(calls("saveRoom")).toHaveLength(1)
+  const first = {
+    ...latest,
+    rooms: latest.rooms.map(({ wallFinish: _wall, ...room }) => room),
+  }
+  calls("saveRoom")[0].resolve({ ...projectA, room: first, revision: 1 })
+  await flush()
+  expect(app.get().project.room?.rooms[0].wallFinish).toBe("sage")
+  expect((calls("saveRoom")[1].arg as Project).revision).toBe(1)
+  calls("saveRoom")[1].reject(new Error("offline"))
+  await flush()
+  expect(app.get().dirty).toBe(true)
+  act(() => app.get().saveProject())
+  await flush()
+  expect(calls("saveRoom")).toHaveLength(3)
+  calls("saveRoom")[2].resolve({ ...projectA, room: latest, revision: 2 })
+  await flush()
+  expect(app.get().project.room?.rooms[0]).toMatchObject({
+    floorFinish: "walnut",
+    wallFinish: "sage",
+  })
+})
+
+it("renames after the latest furniture write and does not duplicate an unapplied room draft", async () => {
+  const app = await setup({ ...projectA, revision: 2 })
+  await act(() => app.get().addFurniture("chair-shell"))
+  const visible = app.get().project.furniture
+  let rename!: Promise<boolean>
+  act(() => {
+    rename = app.get().renameManagedProject("배치안")
+  })
+  await flush()
+  expect(calls("rename")).toHaveLength(0)
+  calls("saveProject")[0].resolve({
+    ...projectA,
+    revision: 3,
+    furniture: visible,
+  })
+  await flush()
+  expect(calls("rename")[0].arg).toMatchObject({
+    revision: 3,
+    furniture: visible,
+  })
+  calls("rename")[0].resolve({
+    ...projectA,
+    revision: 4,
+    name: "배치안",
+    furniture: visible,
+  })
+  await flush()
+  expect(await rename).toBe(true)
+  expect(app.get().project).toMatchObject({
+    name: "배치안",
+    revision: 4,
+    furniture: visible,
+  })
+  act(() => app.get().rememberRoomDraft(projectA.room!))
+  await act(async () => {
+    await expect(app.get().copyManagedProject("사본")).rejects.toThrow("구조")
+  })
+  expect(calls("copy")).toHaveLength(0)
 })

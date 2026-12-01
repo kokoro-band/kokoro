@@ -10,7 +10,7 @@ import {
   projectResponse,
 } from "./helpers"
 
-async function field(page: Page, name: string, value: string) {
+export async function field(page: Page, name: string, value: string) {
   const input = page.getByRole("textbox", { name, exact: true })
   await input.fill(value)
   await input.press("Enter")

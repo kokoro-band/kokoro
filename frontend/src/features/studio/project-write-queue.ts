@@ -224,7 +224,18 @@ export class ClosingWrites {
 }
 
 function sameItem(a: Furniture | undefined, b: Furniture | undefined) {
-  return a === b || JSON.stringify(a) === JSON.stringify(b)
+  if (a === b) return true
+  if (!a || !b) return false
+  return (
+    a.id === b.id &&
+    a.catalogId === b.catalogId &&
+    a.name === b.name &&
+    a.category === b.category &&
+    a.x === b.x &&
+    a.z === b.z &&
+    a.rotation === b.rotation &&
+    a.color === b.color
+  )
 }
 
 export function sameFurniture(a: Furniture[], b: Furniture[]) {

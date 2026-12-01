@@ -1,5 +1,9 @@
 The current GLBs, thumbnails and oak floor finish were created for Kokoro in Blender.
 The twelve additions for bedrooms, storage, dining and workspaces are original Kokoro designs.
+Kokoro modeled and rendered the two KALLAX placement models using IKEA's published assembled dimensions:
+  ikea-70351886.glb   https://www.ikea.com/kr/ko/p/kallax-shelving-unit-white-70351886/
+  ikea-50351892.glb   https://www.ikea.com/kr/ko/p/kallax-shelving-unit-black-brown-50351892/
+
 The historical mappings below apply only to the eight entries in the initial catalog.
 The initial catalog used models from the Kenney Furniture Kit (2.0).
 https://kenney.nl/assets/furniture-kit

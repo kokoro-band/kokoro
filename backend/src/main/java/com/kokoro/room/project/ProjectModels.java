@@ -1,6 +1,7 @@
 package com.kokoro.room.project;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
 import tools.jackson.databind.JsonNode;
@@ -84,7 +85,8 @@ public final class ProjectModels {
             @NotNull Double top
     ) {}
 
-    public record RoomLabel(String name, List<Point> polygon) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record RoomLabel(String name, List<Point> polygon, String floorFinish, String wallFinish) {}
 
     public record RoomSource(double areaPyeong, int roomCount, String preset) {}
 
@@ -140,6 +142,10 @@ public final class ProjectModels {
             @NotBlank String roomType,
             @NotNull @Valid Dimensions dimensions
     ) {}
+
+    public record RenameProjectRequest(@NotBlank String name, @PositiveOrZero Long expectedRevision) {}
+
+    public record DuplicateProjectRequest(String name) {}
 
     public record SaveLayoutRequest(@NotNull List<@Valid FurnitureItem> furniture, @PositiveOrZero Long expectedRevision) {}
 

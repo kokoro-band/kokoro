@@ -18,15 +18,20 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import tools.jackson.databind.ObjectMapper;
 
 import java.nio.file.Path;
+import java.util.List;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -80,11 +85,37 @@ class ProjectProdAccessTest {
     }
 
     @Test
+    void renameAndCopyRequireTheOwnerAndNeverExposeForeignProjects() throws Exception {
+        String id = createProject("owner");
+        for (String inaccessible : List.of(id, "missing-project")) {
+            mvc.perform(patch("/api/projects/{id}", inaccessible).with(user("someone-else"))
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"새 이름\"}")).andExpect(status().isNotFound());
+            mvc.perform(post("/api/projects/{id}/duplicate", inaccessible).with(user("someone-else")))
+                    .andExpect(status().isNotFound());
+        }
+        mvc.perform(patch("/api/projects/{id}", id).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"새 이름\"}")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/projects/{id}/duplicate", id)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/projects/{id}", id).with(user("owner"))).andExpect(jsonPath("$.revision").value(0));
+        mvc.perform(get("/api/projects").with(user("someone-else"))).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void allowedFrontendCanPreflightARename() throws Exception {
+        mvc.perform(options("/api/projects/any")
+                        .header("Origin", "http://localhost:5173")
+                        .header("Access-Control-Request-Method", "PATCH")
+                        .header("Access-Control-Request-Headers", "authorization, content-type"))
+                .andExpect(status().isOk()).andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"))
+                .andExpect(header().string("Access-Control-Allow-Methods", containsString("PATCH")));
+    }
+
+    @Test
     void furnitureCatalogRequiresALoginAndListsTheSharedItems() throws Exception {
         mvc.perform(get("/api/furniture-catalog")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/furniture-catalog").with(user("alice")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items.length()").value(24));
+                .andExpect(jsonPath("$.items[*].id", hasItem("ikea-70351886")));
     }
 
     @Test

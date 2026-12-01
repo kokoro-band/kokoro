@@ -1,3 +1,4 @@
+import { FinishEstimate } from "./RoomFinishes"
 import { IconReceiptLine } from "@karrotmarket/react-monochrome-icon"
 import { ActionButton, Icon } from "@seed-design/react"
 import { List, ListItem } from "seed-design/ui/list"
@@ -53,7 +54,10 @@ export function SummaryView({
 
   if (project.furniture.length === 0) {
     return (
-      <div className="view-empty">
+      <div className="summary">
+        {project.room && rooms.length > 0 && (
+          <FinishEstimate model={project.room} />
+        )}
         <ResultSection
           asset={
             <span className="result-asset">
@@ -97,6 +101,9 @@ export function SummaryView({
         </dl>
       </header>
 
+      {project.room && rooms.length > 0 && (
+        <FinishEstimate model={project.room} />
+      )}
       {groups.map((group) => (
         <section
           className="summary-group"
@@ -151,7 +158,7 @@ export function SummaryView({
       ))}
 
       <Type variant="caption" as="p" className="summary-note">
-        가격은 예제 카탈로그 기준이에요. 실제 판매 가격과 다를 수 있어요.
+        예상 비용에는 예제 가격과 카탈로그에 기록된 제조사 가격을 사용해요.
       </Type>
     </div>
   )

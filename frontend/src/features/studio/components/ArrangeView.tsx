@@ -36,6 +36,7 @@ import {
 } from "@/features/studio/house-navigation"
 import { shortcutText } from "@/features/studio/shortcuts"
 import { placementIssues } from "@/features/studio/placement-issues"
+import { canDropFurniture } from "../furniture-motion"
 import { nudgeDirection } from "@/features/studio/keyboard-nudge"
 import type { Furniture, Point2 } from "@/features/studio/types"
 
@@ -357,6 +358,7 @@ export function ArrangeView({
       onTabChange={studio.setLeftTab}
       onCategoryChange={studio.setCategory}
       onAddFurniture={addFurniture}
+      allowCatalogDrag={!isMobile && studio.mode !== "vr"}
       onSelectFurniture={selectFurniture}
       issues={issues}
       onSelectIssue={selectIssue}
@@ -463,6 +465,17 @@ export function ArrangeView({
       onRedo={redo}
       onFullscreenError={studio.reportFullscreenError}
       onSelect={selectSceneFurniture}
+      catalogPlacement={
+        !isMobile && studio.mode !== "vr"
+          ? {
+              canPlace: (item) => canDropFurniture(studio.project, item, room),
+              place: (item) => {
+                if (studio.dropFurniture(item, room))
+                  setInspectorTab("selection")
+              },
+            }
+          : undefined
+      }
       onEnterRoom={changeRoom}
       onShowHouse={() => changeRoom(null)}
       viewForwardRef={viewForwardRef}

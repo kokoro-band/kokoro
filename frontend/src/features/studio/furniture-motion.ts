@@ -8,7 +8,7 @@ import {
   type Box,
 } from "./placement-issues"
 import type { Furniture, Point2, Project, RoomLabel } from "./types"
-import { roomForFurniture } from "./house-navigation"
+import { roomAtPoint, roomForFurniture } from "./house-navigation"
 import { maxFurnitureCount } from "./input-limits"
 
 const EPSILON = 1e-8
@@ -356,6 +356,17 @@ export function arrayFurniture(
     copies.push(copy)
   }
   return copies
+}
+
+export function canDropFurniture(
+  project: Project,
+  item: Furniture,
+  focus?: RoomLabel | null
+) {
+  const rooms = project.room?.rooms ?? []
+  const target = focus ?? rooms[roomAtPoint(rooms, item.x, item.z)]
+  if (rooms.length > 0 && !target) return false
+  return constraints(project, target, item).valid(item)
 }
 
 function searchPlacement(

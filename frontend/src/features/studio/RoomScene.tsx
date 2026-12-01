@@ -4,6 +4,8 @@ import { followSelection } from "./selection-tools"
 import { OrbitControls } from "three/addons/controls/OrbitControls.js"
 
 import { catalog } from "./data"
+import { bindCatalogDrop } from "./scene-catalog-drop"
+import type { CatalogPlacement } from "./catalog-drag"
 import { roomAtPoint, roomCenter } from "./house-navigation"
 import { upgradeFurnitureModel } from "./furniture-models"
 import { makeFallbackModel } from "./furniture-fallback"
@@ -66,6 +68,7 @@ type SceneRuntime = {
 
 type Props = {
   selectionToolsRef?: RefObject<HTMLDivElement | null>
+  catalogPlacement?: CatalogPlacement
   furniture: Furniture[]
   selectedId: string | null
   mode: ViewMode
@@ -173,6 +176,7 @@ export function RoomScene({
   onEnterRoom,
   viewForwardRef,
   xrEntryContainer,
+  catalogPlacement,
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const runtimeRef = useRef<SceneRuntime | null>(null)
@@ -188,8 +192,10 @@ export function RoomScene({
 
   // The handler changes on every render; a ref keeps the renderer alive.
   const enterRoomRef = useRef(onEnterRoom)
+  const catalogPlacementRef = useRef(catalogPlacement)
   useEffect(function rememberEnterRoom() {
     enterRoomRef.current = onEnterRoom
+    catalogPlacementRef.current = catalogPlacement
   })
 
   useEffect(
@@ -387,7 +393,7 @@ export function RoomScene({
         return null
       }
 
-      function setPointerRay(event: PointerEvent) {
+      function setPointerRay(event: MouseEvent) {
         const bounds = renderer.domElement.getBoundingClientRect()
         pointer.set(
           ((event.clientX - bounds.left) / bounds.width) * 2 - 1,
@@ -436,7 +442,7 @@ export function RoomScene({
           onDoorChange(id, !(door.manualOpen ?? door.openTarget !== null))
       }
 
-      function pointAt(event: PointerEvent): [number, number] | null {
+      function pointAt(event: MouseEvent): [number, number] | null {
         setPointerRay(event)
         return raycaster.ray.intersectPlane(floorPlane, hitPoint)
           ? [hitPoint.x, hitPoint.z]
@@ -456,6 +462,16 @@ export function RoomScene({
         updatePlanLabels(roomGroup, room, items)
         labeledFurniture = items
       }
+      const disposeCatalogDrop =
+        mode !== "vr"
+          ? bindCatalogDrop(
+              renderer.domElement,
+              scene,
+              bounds,
+              pointAt,
+              () => catalogPlacementRef.current
+            )
+          : undefined
       const interaction =
         mode === "vr"
           ? null
@@ -748,6 +764,7 @@ export function RoomScene({
         observer.disconnect()
         renderer.setAnimationLoop(null)
         interaction?.dispose()
+        disposeCatalogDrop?.()
         locomotion?.dispose()
         controls.dispose()
         disposeGroup(roomGroup)

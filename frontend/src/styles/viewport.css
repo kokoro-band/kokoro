@@ -454,3 +454,18 @@
 .selection-tools button:is(:hover, :focus-visible) {
   background: var(--seed-color-bg-neutral-weak);
 }
+
+.catalog-drop-hint {
+  position: absolute;
+  z-index: 1;
+  top: var(--seed-dimension-x4);
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: var(--seed-radius-full);
+  padding: var(--seed-dimension-x2) var(--seed-dimension-x3);
+  background: var(--seed-color-bg-neutral-inverted);
+  color: var(--seed-color-fg-neutral-inverted);
+  font-size: var(--seed-font-size-t4);
+  white-space: nowrap;
+  pointer-events: none;
+}

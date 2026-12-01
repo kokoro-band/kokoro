@@ -20,6 +20,7 @@ import type { Point2, Project, RoomModel } from "./types"
 
 export const projectKeys = {
   all: ["projects"] as const,
+  list: ["projects", "list"] as const,
   detail: (projectId: string) =>
     [...projectKeys.all, "detail", projectId] as const,
   create: () => [...projectKeys.all, "create"] as const,

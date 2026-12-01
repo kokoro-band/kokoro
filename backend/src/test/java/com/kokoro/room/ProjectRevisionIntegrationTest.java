@@ -23,6 +23,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -76,6 +77,89 @@ class ProjectRevisionIntegrationTest {
         assertRevision(json(layout(id, Map.of("furniture", furniture("a")))), 2);
         JsonNode listed = json(mvc.perform(get("/api/projects")).andExpect(status().isOk()).andReturn());
         for (JsonNode project : listed) if (project.path("id").asText().equals(id)) assertRevision(project, 2);
+    }
+
+    @Test
+    void renameUpdatesRevisionAndRecentOrderAndRejectsInvalidChanges() throws Exception {
+        String id = create();
+        JsonNode before = read(id);
+        String other = create();
+        JsonNode renamed = json(rename(id, Map.of("name", "온 가족 거실", "expectedRevision", 0))
+                .andExpect(status().isOk()).andReturn());
+        assertEquals("온 가족 거실", renamed.path("name").asString());
+        assertRevision(renamed, 1);
+        assertTrue(java.time.Instant.parse(renamed.path("updatedAt").asString())
+                .isAfter(java.time.Instant.parse(before.path("updatedAt").asString())));
+        assertEquals(renamed, read(id));
+        mvc.perform(get("/api/projects")).andExpect(jsonPath("$[0].id").value(id))
+                .andExpect(jsonPath("$[1].id").value(other));
+        rename(id, Map.of("name", "충돌", "expectedRevision", 0)).andExpect(status().isConflict());
+        rename(id, Map.of("name", "다른 이름", "expectedRevision", -1)).andExpect(status().isBadRequest());
+        for (String invalid : List.of("   ", "가".repeat(1025))) {
+            rename(id, Map.of("name", invalid)).andExpect(status().isBadRequest());
+            duplicate(id, Map.of("name", invalid)).andExpect(status().isBadRequest());
+        }
+        assertEquals(renamed, read(id));
+        assertRevision(json(rename(id, Map.of("name", "두 번째 이름"))
+                .andExpect(status().isOk()).andReturn()), 2);
+    }
+
+    @Test
+    void copyHasIndependentLayoutAndNoFloorPlanAndPreservesStoredRoomProperties() throws Exception {
+        String id = create();
+        mvc.perform(put("/api/projects/{id}/room", id).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("room", room())))).andExpect(status().isOk());
+        assertEquals(200, layout(id, Map.of("furniture", furniture("my-chair"))).getResponse().getStatus());
+        String jobId = upload(id);
+        // A server reading an older model must preserve room finishes already in the database.
+        jdbc.update("""
+                UPDATE projects SET room = jsonb_set(room, '{rooms}',
+                  '[{"name":"거실","polygon":[[0,0],[4,0],[4,4]],"floorFinish":"walnut","wallFinish":"sage"}]')
+                WHERE id = ?
+                """, id);
+        rename(id, Map.of("name", "거실 원안")).andExpect(status().isOk());
+        JsonNode original = read(id);
+        JsonNode copy = json(duplicate(id, Map.of("name", "가구 배치안 B"))
+                .andExpect(status().isCreated()).andReturn());
+        String copyId = copy.path("id").asString();
+        assertNotEquals(id, copyId);
+        assertEquals("가구 배치안 B", copy.path("name").asString());
+        assertRevision(copy, 0);
+        for (String field : List.of("dimensions", "roomType", "room", "furniture")) {
+            assertEquals(original.get(field), copy.get(field));
+        }
+        assertEquals(copy, read(copyId));
+        assertEquals("EMPTY", copy.path("floorPlan").path("status").asString());
+        assertEquals("", copy.path("floorPlan").path("fileName").asString());
+        assertTrue(copy.path("floorPlan").path("jobId").isNull());
+        mvc.perform(get("/api/projects/{id}/floor-plan/jobs/{job}", copyId, jobId)).andExpect(status().isNotFound());
+        for (String projectId : List.of(id, copyId)) {
+            assertEquals("walnut", jdbc.queryForObject(
+                    "SELECT room #>> '{rooms,0,floorFinish}' FROM projects WHERE id = ?", String.class, projectId));
+        }
+        assertEquals(200, layout(copyId, Map.of("furniture", List.of())).getResponse().getStatus());
+        assertEquals(original, read(id));
+    }
+
+    @Test
+    void defaultCopyNameStaysWithinTheUtf16LimitWithoutSplittingAnEmoji() throws Exception {
+        String id = create();
+        String prefix = "가".repeat(1020);
+        rename(id, Map.of("name", prefix + "🏠끝끝")).andExpect(status().isOk());
+        mvc.perform(post("/api/projects/{id}/duplicate", id))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.name").value(prefix + " 사본"));
+        rename(id, Map.of("name", "안방")).andExpect(status().isOk());
+        duplicate(id, Map.of()).andExpect(status().isCreated()).andExpect(jsonPath("$.name").value("안방 사본"));
+    }
+
+    private ResultActions rename(String id, Map<String, ?> body) throws Exception {
+        return mvc.perform(patch("/api/projects/{id}", id).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(body)));
+    }
+
+    private ResultActions duplicate(String id, Map<String, ?> body) throws Exception {
+        return mvc.perform(post("/api/projects/{id}/duplicate", id).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(body)));
     }
 
     @Test
@@ -321,8 +405,8 @@ class ProjectRevisionIntegrationTest {
             }
             return rows;
         };
-        if (list) doAnswer(pauseAfterProjectRead).when(jdbc).query(anyString(), any(RowMapper.class));
-        else doAnswer(pauseAfterProjectRead).when(jdbc).query(anyString(), any(RowMapper.class), eq(id));
+        String queryKey = list ? "local-user" : id;
+        doAnswer(pauseAfterProjectRead).when(jdbc).query(anyString(), any(RowMapper.class), eq(queryKey));
         var executor = Executors.newSingleThreadExecutor();
         try {
             var reading = executor.submit(() -> json(mvc.perform(get(list ? "/api/projects" : "/api/projects/" + id))

@@ -38,7 +38,7 @@ public class JdbcProjectRepository implements ProjectRepository {
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public List<RenovationProject> findAll() {
+    public List<RenovationProject> findAllByOwner(String ownerId) {
         Map<String, RenovationProject> projects = new LinkedHashMap<>();
         jdbc.query("""
                 SELECT id, owner_id, name, room_type, width, depth, height, room,
@@ -46,8 +46,8 @@ public class JdbcProjectRepository implements ProjectRepository {
                        floor_plan_progress, floor_plan_uploaded_at, floor_plan_job_id,
                        floor_plan_object_key, floor_plan_error_code, floor_plan_error_message,
                        floor_plan_retryable, updated_at, revision
-                  FROM projects ORDER BY updated_at DESC
-                """, (rs, rowNum) -> mapProject(rs))
+                  FROM projects WHERE owner_id = ? ORDER BY updated_at DESC, id
+                """, (rs, rowNum) -> mapProject(rs), ownerId)
                 .forEach(project -> projects.put(project.id(), project));
         projects.values().forEach(project -> replaceFurniture(project));
         return new ArrayList<>(projects.values());
@@ -155,6 +155,25 @@ public class JdbcProjectRepository implements ProjectRepository {
         if (changed != 1) throw new ResponseStatusException(CONFLICT, "프로젝트가 변경되었습니다. 최신 상태를 불러와 주세요.");
         jdbc.update("DELETE FROM furniture_items WHERE project_id = ?", project.id());
         insertFurniture(project);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void rename(String id, String name, Instant updatedAt) {
+        jdbc.update("UPDATE projects SET name = ?, updated_at = ?, revision = revision + 1 WHERE id = ?",
+                name, timestamp(updatedAt), id);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void insertCopy(String sourceId, RenovationProject copy) {
+        // Copy the stored room verbatim so existing material choices survive older server models.
+        jdbc.update("""
+                INSERT INTO projects (id, owner_id, name, room_type, width, depth, height, room, updated_at)
+                SELECT ?, owner_id, ?, room_type, width, depth, height, room, ?
+                  FROM projects WHERE id = ?
+                """, copy.id(), copy.name(), timestamp(copy.updatedAt()), sourceId);
+        insertFurniture(copy);
     }
 
     @Override

@@ -78,18 +78,16 @@ it("ignores the Enter that confirms Korean IME composition (keyCode 229) and sen
   })
   Object.defineProperty(confirming, "keyCode", { value: 229 })
   await act(async () => textarea.dispatchEvent(confirming))
-  expect(confirming.defaultPrevented).toBe(true)
+  expect(confirming.defaultPrevented).toBe(false)
   expect(onSend).not.toHaveBeenCalled()
 
-  await act(async () =>
-    textarea.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key: "Enter",
-        bubbles: true,
-        cancelable: true,
-      })
-    )
-  )
+  const submitEnter = new KeyboardEvent("keydown", {
+    key: "Enter",
+    bubbles: true,
+    cancelable: true,
+  })
+  await act(async () => textarea.dispatchEvent(submitEnter))
+  expect(submitEnter.defaultPrevented).toBe(true)
   expect(onSend).toHaveBeenCalledExactlyOnceWith("소파")
 })
 

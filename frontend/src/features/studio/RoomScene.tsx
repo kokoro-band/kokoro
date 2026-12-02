@@ -556,6 +556,18 @@ export function RoomScene({
               },
               zoomCamera,
               panCamera: (dx, dy) => controls.pan(dx, dy),
+              orbitCamera:
+                mode === "3d"
+                  ? (dx, dy) => {
+                      const height = renderer.domElement.clientHeight
+                      if (!height) return
+                      // Match OrbitControls' existing right-drag sensitivity.
+                      const radiansPerPixel =
+                        (2 * Math.PI * controls.rotateSpeed) / height
+                      controls.rotateLeft(dx * radiansPerPixel)
+                      controls.rotateUp(dy * radiansPerPixel)
+                    }
+                  : undefined,
               setCameraEnabled(enabled) {
                 controls.enabled = enabled
               },

@@ -17,6 +17,7 @@ export function bindSceneInteraction({
   onPickFloor = () => {},
   zoomCamera = () => {},
   panCamera,
+  orbitCamera,
   setCameraEnabled,
   resetCameraGesture,
 }: {
@@ -36,6 +37,7 @@ export function bindSceneInteraction({
    */
   zoomCamera?: (factor: number) => void
   panCamera?: (dx: number, dy: number) => void
+  orbitCamera?: (dx: number, dy: number) => void
   setCameraEnabled: (enabled: boolean) => void
   resetCameraGesture: () => void
 }) {
@@ -58,7 +60,12 @@ export function bindSceneInteraction({
     start: Point
     cancelled: boolean
   } | null = null
-  let modifierPan: { pointer: number; x: number; y: number } | null = null
+  let modifierDrag: {
+    pointer: number
+    x: number
+    y: number
+    kind: "pan" | "orbit"
+  } | null = null
   const cameraPointers = new Set<number>()
   // Fingers on empty floor. Two of them pinch; held furniture is never pinched.
   const touches = new Map<number, Point>()
@@ -66,7 +73,7 @@ export function bindSceneInteraction({
 
   function cursor() {
     element.style.cursor =
-      gesture || modifierPan || cameraPointers.size
+      gesture || modifierDrag || cameraPointers.size
         ? "grabbing"
         : tool === "pan"
           ? "grab"
@@ -99,10 +106,10 @@ export function bindSceneInteraction({
     cursor()
   }
 
-  function finishModifierPan() {
-    if (!modifierPan) return
-    const id = modifierPan.pointer
-    modifierPan = null
+  function finishModifierDrag() {
+    if (!modifierDrag) return
+    const id = modifierDrag.pointer
+    modifierDrag = null
     release(id)
     cursor()
   }
@@ -121,15 +128,18 @@ export function bindSceneInteraction({
   }
 
   function down(event: PointerEvent) {
-    if (modifierPan) {
+    if (modifierDrag) {
       stop(event)
       return
     }
+    // Control-click can arrive as a secondary button on macOS.
+    const orbit =
+      orbitCamera && event.ctrlKey && (event.button === 0 || event.button === 2)
+    const pan =
+      panCamera && (event.metaKey || event.shiftKey) && event.button === 0
     if (
-      panCamera &&
-      (event.metaKey || event.shiftKey) &&
+      (orbit || pan) &&
       event.pointerType === "mouse" &&
-      event.button === 0 &&
       event.isPrimary &&
       !gesture &&
       !doorGesture &&
@@ -137,10 +147,12 @@ export function bindSceneInteraction({
       !touches.size
     ) {
       stop(event)
-      modifierPan = {
+      floorGesture = null
+      modifierDrag = {
         pointer: event.pointerId,
         x: event.clientX,
         y: event.clientY,
+        kind: orbit ? "orbit" : "pan",
       }
       element.setPointerCapture(event.pointerId)
       cursor()
@@ -196,15 +208,24 @@ export function bindSceneInteraction({
   }
 
   function move(event: PointerEvent) {
-    if (modifierPan) {
+    if (modifierDrag) {
       stop(event)
-      if (modifierPan.pointer === event.pointerId) {
-        panCamera?.(
-          event.clientX - modifierPan.x,
-          event.clientY - modifierPan.y
+      if (modifierDrag.pointer === event.pointerId) {
+        if (
+          modifierDrag.kind === "orbit" &&
+          (!event.ctrlKey || !event.buttons)
+        ) {
+          finishModifierDrag()
+          return
+        }
+        const updateCamera =
+          modifierDrag.kind === "orbit" ? orbitCamera : panCamera
+        updateCamera?.(
+          event.clientX - modifierDrag.x,
+          event.clientY - modifierDrag.y
         )
-        modifierPan.x = event.clientX
-        modifierPan.y = event.clientY
+        modifierDrag.x = event.clientX
+        modifierDrag.y = event.clientY
       }
       return
     }
@@ -271,9 +292,9 @@ export function bindSceneInteraction({
   }
 
   function up(event: PointerEvent) {
-    if (modifierPan) {
+    if (modifierDrag) {
       stop(event)
-      if (modifierPan.pointer === event.pointerId) finishModifierPan()
+      if (modifierDrag.pointer === event.pointerId) finishModifierDrag()
       return
     }
     if (tool === "pan") {
@@ -316,7 +337,7 @@ export function bindSceneInteraction({
   }
 
   function cancel(event: PointerEvent) {
-    if (modifierPan?.pointer === event.pointerId) finishModifierPan()
+    if (modifierDrag?.pointer === event.pointerId) finishModifierDrag()
     if (floorGesture?.pointerId === event.pointerId) floorGesture = null
     touches.delete(event.pointerId)
     if (doorGesture?.pointerId === event.pointerId) finishDoor()
@@ -336,7 +357,7 @@ export function bindSceneInteraction({
   }
 
   function finish() {
-    finishModifierPan()
+    finishModifierDrag()
     floorGesture = null
     touches.clear()
     finishDoor()
@@ -346,6 +367,19 @@ export function bindSceneInteraction({
 
   function escape(event: KeyboardEvent) {
     if (event.key === "Escape") finish()
+  }
+
+  function releaseControl(event: KeyboardEvent) {
+    if (
+      event.key === "Control" &&
+      !event.ctrlKey &&
+      modifierDrag?.kind === "orbit"
+    )
+      finishModifierDrag()
+  }
+
+  function contextMenu(event: MouseEvent) {
+    if (event.ctrlKey || modifierDrag?.kind === "orbit") stop(event)
   }
 
   function setTool(next: CursorTool) {
@@ -366,6 +400,10 @@ export function bindSceneInteraction({
   element.addEventListener("wheel", wheel, { capture: true, passive: false })
   window?.addEventListener("blur", finish)
   window?.addEventListener("keydown", escape)
+  if (orbitCamera) {
+    element.addEventListener("contextmenu", contextMenu, true)
+    window?.addEventListener("keyup", releaseControl)
+  }
   return {
     setTool,
     dispose() {
@@ -377,6 +415,10 @@ export function bindSceneInteraction({
       element.removeEventListener("wheel", wheel, true)
       window?.removeEventListener("blur", finish)
       window?.removeEventListener("keydown", escape)
+      if (orbitCamera) {
+        element.removeEventListener("contextmenu", contextMenu, true)
+        window?.removeEventListener("keyup", releaseControl)
+      }
       finish()
       element.style.cursor = ""
     },

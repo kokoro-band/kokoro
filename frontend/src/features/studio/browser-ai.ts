@@ -11,6 +11,7 @@ type WorkerResult = {
   id: number
   type: "loading" | "generating" | "result" | "error"
   text?: string
+  reason?: string
 }
 
 let worker: Worker | null = null
@@ -45,7 +46,7 @@ function getWorker() {
     type: "module",
   })
   worker.onmessage = (event: MessageEvent<WorkerResult>) => {
-    const { id, type, text } = event.data
+    const { id, type, text, reason } = event.data
     const request = pending.get(id)
     if (!request) return
     if (type === "loading")
@@ -59,15 +60,25 @@ function getWorker() {
       else
         request.reject(
           new Error(
-            "브라우저 AI를 실행하지 못했어요. 다시 시도하거나 규칙 기반 데모를 선택해 주세요."
+            "브라우저 AI를 실행하지 못했어요. 다시 시도하거나 규칙 기반 데모를 선택해 주세요.",
+            { cause: reason }
           )
         )
     }
   }
-  worker.onerror = () =>
+  worker.onerror = (event) =>
     resetWorker(
       new Error(
-        "브라우저 AI 작업이 중단됐어요. 규칙 기반 데모를 선택할 수 있어요."
+        "브라우저 AI 작업이 중단됐어요. 규칙 기반 데모를 선택할 수 있어요.",
+        { cause: event.error ?? event.message }
+      )
+    )
+  // A reply that cannot be deserialized would otherwise leave the request waiting for the timeout.
+  worker.onmessageerror = (event) =>
+    resetWorker(
+      new Error(
+        "브라우저 AI 응답을 읽지 못했어요. 규칙 기반 데모를 선택할 수 있어요.",
+        { cause: event }
       )
     )
   return worker

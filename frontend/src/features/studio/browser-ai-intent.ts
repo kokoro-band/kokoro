@@ -29,9 +29,10 @@ export function parseBrowserIntent(raw: string): BrowserIntent {
         .replace(/^<think>[\s\S]*?<\/think>\s*/, "")
         .replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, "$1")
     )
-  } catch {
+  } catch (cause) {
     throw new Error(
-      "AI가 요청을 읽을 수 있는 형식으로 답하지 않았어요. 다시 요청해 주세요."
+      "AI가 요청을 읽을 수 있는 형식으로 답하지 않았어요. 다시 요청해 주세요.",
+      { cause }
     )
   }
   if (!value || typeof value !== "object" || Array.isArray(value))

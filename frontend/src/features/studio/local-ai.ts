@@ -1,4 +1,5 @@
 import intentSchemaSource from "../../../../docs/contracts/local-layout-intent.schema.json?raw"
+import { combineSignals } from "@/lib/http-client"
 
 import type { CatalogItem } from "./types"
 import type { LocalLayoutIntent, LocalLayoutIntentItem } from "./local-ai-types"
@@ -6,6 +7,9 @@ import type { LocalLayoutIntent, LocalLayoutIntentItem } from "./local-ai-types"
 const localAiUrl = "http://127.0.0.1:11434"
 export const localAiModel = "qwen3:4b"
 const LOCAL_AI_TIMEOUT_MS = 60_000
+
+/** Local Network Access: declare the loopback target so HTTPS pages can reach Ollama on 127.0.0.1. */
+type LocalRequestInit = RequestInit & { targetAddressSpace: "loopback" }
 
 export type {
   LocalLayoutIntent,
@@ -222,11 +226,13 @@ function systemPrompt(catalog: CatalogItem[]) {
 async function originBlocked(fetchImpl: typeof fetch, signal: AbortSignal) {
   // A successful probe maps chat fetch failures to an origin block.
   try {
-    await fetchImpl(`${localAiUrl}/api/tags`, {
+    const init: LocalRequestInit = {
       mode: "no-cors",
       credentials: "omit",
       signal,
-    })
+      targetAddressSpace: "loopback",
+    }
+    await fetchImpl(`${localAiUrl}/api/tags`, init)
     return true
   } catch {
     return false
@@ -248,22 +254,21 @@ export async function requestLocalLayoutIntent(
   const text = command.trim()
   if (!text) throw new Error("배치 요청을 입력해 주세요.")
 
-  const deadline = new AbortController()
-  const timer = setTimeout(
-    () => deadline.abort(new DOMException("Timed out", "TimeoutError")),
-    LOCAL_AI_TIMEOUT_MS
-  )
-  const signal = callerSignal
-    ? AbortSignal.any([callerSignal, deadline.signal])
-    : deadline.signal
+  const deadline = AbortSignal.timeout(LOCAL_AI_TIMEOUT_MS)
+  const combined = callerSignal ? combineSignals(callerSignal, deadline) : null
   try {
-    return await chat(text, catalog, fetchImpl, signal)
+    return await chat(
+      text,
+      catalog,
+      fetchImpl,
+      combined ? combined.signal : deadline
+    )
   } catch (cause) {
     if (callerSignal?.aborted) throw callerSignal.reason
-    if (deadline.signal.aborted) throw new LocalAiError("timeout", cause)
+    if (deadline.aborted) throw new LocalAiError("timeout", cause)
     throw cause
   } finally {
-    clearTimeout(timer)
+    combined?.cleanup()
   }
 }
 
@@ -275,11 +280,12 @@ async function chat(
 ): Promise<LocalLayoutIntent> {
   let response: Response
   try {
-    response = await fetchImpl(`${localAiUrl}/api/chat`, {
+    const init: LocalRequestInit = {
       method: "POST",
       credentials: "omit",
       headers: { "Content-Type": "application/json" },
       signal,
+      targetAddressSpace: "loopback",
       body: JSON.stringify({
         model: localAiModel,
         stream: false,
@@ -291,7 +297,8 @@ async function chat(
           { role: "user", content: text },
         ],
       }),
-    })
+    }
+    response = await fetchImpl(`${localAiUrl}/api/chat`, init)
   } catch (cause) {
     if (signal.aborted) throw cause
     const blocked = await originBlocked(fetchImpl, signal)

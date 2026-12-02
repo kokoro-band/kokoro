@@ -43,6 +43,20 @@ type Options = {
   after?: Promise<unknown>
   saveLayout: (saved: Project, furniture: Furniture[]) => Promise<Project>
   onChange?: () => void
+  onSaved?: (project: Project) => void
+}
+
+function withResolvers<T>() {
+  if (typeof Promise.withResolvers === "function") {
+    return Promise.withResolvers<T>()
+  }
+  let resolve!: (value: T | PromiseLike<T>) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
 }
 
 /**
@@ -129,12 +143,7 @@ export class ProjectWriteQueue {
   }
 
   private createTask(kind: string, run: Task["run"]): Task {
-    let resolve!: Task["resolve"]
-    let reject!: Task["reject"]
-    const promise = new Promise<unknown>((res, rej) => {
-      resolve = res
-      reject = rej
-    })
+    const { promise, resolve, reject } = withResolvers<unknown>()
     // Avoid an unhandled rejection when callers intentionally ignore a task.
     promise.catch(noop)
     return { kind, run, resolve, reject, promise }
@@ -175,8 +184,10 @@ export class ProjectWriteQueue {
             409,
             false
           )
+        const changed = project !== this.savedProject
         this.savedProject = project
         this.running = null
+        if (changed) this.options.onSaved?.(project)
         task.resolve(result)
       } catch (error) {
         this.running = null

@@ -68,7 +68,7 @@ export function doorMenuLabels(room: RoomModel) {
       Math.max(...group.map((door) => door.z)) -
       Math.min(...group.map((door) => door.z))
     const horizontal = xSpread >= zSpread
-    const ordered = [...group].sort((a, b) =>
+    const ordered = group.toSorted((a, b) =>
       horizontal ? a.x - b.x || a.z - b.z : a.z - b.z || a.x - b.x
     )
     ordered.forEach((door, index) => {

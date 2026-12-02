@@ -1,0 +1,219 @@
+.assistant-card,
+.request-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seed-dimension-x3);
+  min-width: 0;
+  padding: var(--seed-dimension-x4);
+  background: var(--seed-color-bg-layer-default);
+  border: 1px solid var(--line);
+  border-radius: var(--seed-radius-r3);
+}
+
+.assistant-card h2,
+.assistant-card h3,
+.assistant-card p,
+.request-card h2,
+.request-card p {
+  margin: 0;
+}
+
+.assistant-actions,
+.request-form-actions,
+.request-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--seed-dimension-x2);
+}
+
+.request-form-actions {
+  justify-content: flex-end;
+}
+
+.assistant-tabs {
+  display: flex;
+  flex-direction: column;
+}
+
+.assistant-panel {
+  padding-top: var(--seed-dimension-x4);
+}
+
+.assistant-general {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 28rem);
+  align-items: start;
+  gap: var(--seed-dimension-x4);
+}
+
+.assistant-brief,
+.assistant-result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seed-dimension-x5);
+  min-width: 0;
+  padding: var(--seed-dimension-x5);
+  background: var(--seed-color-bg-layer-default);
+  border: 1px solid var(--line);
+  border-radius: var(--seed-radius-r3);
+}
+
+.assistant-result {
+  position: sticky;
+  top: var(--seed-dimension-x6);
+  gap: var(--seed-dimension-x5);
+}
+
+.assistant-brief h2,
+.assistant-brief p,
+.assistant-result h2,
+.assistant-result h3,
+.assistant-result h4,
+.assistant-result p {
+  margin: 0;
+}
+
+.assistant-brief-head,
+.assistant-result-head,
+.assistant-budget,
+.assistant-starts,
+.assistant-why {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seed-dimension-x2);
+}
+
+.assistant-budget,
+.assistant-starts,
+.assistant-why {
+  padding-top: var(--seed-dimension-x5);
+  border-top: 1px solid var(--line);
+}
+
+.assistant-area {
+  max-width: 14rem;
+}
+
+.choice-chips {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seed-dimension-x2);
+  min-width: 0;
+}
+
+.choice-chips-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--seed-dimension-x2);
+}
+
+.assistant-reasons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seed-dimension-x1_5);
+  margin: 0;
+  padding-left: var(--seed-dimension-x5);
+  word-break: keep-all;
+}
+
+.assistant-figures,
+.assistant-engines,
+.request-summary {
+  display: grid;
+  gap: var(--seed-dimension-x3);
+  margin: 0;
+}
+
+.assistant-figures {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--seed-dimension-x2);
+}
+
+.assistant-figures dd,
+.assistant-engines dd,
+.request-summary dd {
+  margin: 0;
+}
+
+.assistant-palette {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--seed-dimension-x2);
+  margin: var(--seed-dimension-x2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.assistant-palette li {
+  display: flex;
+  align-items: center;
+  gap: var(--seed-dimension-x2);
+  min-width: 0;
+}
+
+.assistant-palette li > span:last-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.assistant-swatch {
+  flex: none;
+  width: var(--seed-dimension-x8);
+  height: var(--seed-dimension-x8);
+  border: 1px solid var(--line);
+  border-radius: var(--seed-radius-r2);
+}
+
+.assistant-expert {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 22rem);
+  grid-template-rows: auto 1fr;
+  align-items: start;
+  gap: var(--seed-dimension-x4);
+}
+
+.assistant-expert > :first-child {
+  grid-row: 1 / span 2;
+}
+
+.assistant-expert > .assistant-card {
+  padding: var(--seed-dimension-x5);
+}
+
+.assistant-handoff {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seed-dimension-x4);
+}
+
+.assistant-examples {
+  display: flex;
+  gap: var(--seed-dimension-x2);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.assistant-engines > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seed-dimension-x1);
+  padding: var(--seed-dimension-x3);
+  background: var(--seed-color-bg-layer-fill);
+  border-radius: var(--seed-radius-r2);
+}
+
+@media (max-width: 1100px) {
+  .assistant-general,
+  .assistant-expert {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .assistant-expert > :first-child {
+    grid-row: auto;
+  }
+
+  .assistant-result {
+    position: static;
+  }
+}

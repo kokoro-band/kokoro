@@ -23,6 +23,8 @@ afterEach(() => {
 async function open(project: Project = sampleProject) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
   localStorage.setItem(key, JSON.stringify(project))
+  // The app opens on the home page; the shop lives in the project editor.
+  window.location.hash = `#/project/${project.id}`
   const el = document.createElement("div")
   document.body.append(el)
   const root = createRoot(el)
@@ -50,7 +52,12 @@ async function open(project: Project = sampleProject) {
   }
   await click("가구 상품")
   const shop = el.querySelector<HTMLElement>('section[aria-label="가구 상품"]')!
-  const saved = () => JSON.parse(localStorage.getItem(key)!) as Project
+  // The legacy copy stays until the first save writes the project's own key.
+  const saved = () =>
+    JSON.parse(
+      localStorage.getItem(`kokoro-project-v2:${project.id}`) ??
+        localStorage.getItem(key)!
+    ) as Project
   const choose = async (value: string) => {
     const room = shop.querySelector<HTMLSelectElement>(
       '[aria-label="배치할 방"]'

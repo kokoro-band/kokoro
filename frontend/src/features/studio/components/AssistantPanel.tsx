@@ -198,7 +198,7 @@ export function AssistantPanel({
           value={input}
           invalid={Boolean(input && error)}
           errorMessage={input ? error : undefined}
-          description={`${input.length} / ${maxChatLength}자. 이모지는 여러 자로 계산될 수 있어요.`}
+          description={`${input.length} / ${maxChatLength}자`}
           onValueChange={({ value }) => onInputChange(value)}
         >
           <TextFieldTextarea

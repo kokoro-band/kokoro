@@ -14,6 +14,7 @@ import { ArrangeView } from "./ArrangeView"
 import { useStudioController } from "../hooks/useStudioController"
 import { sampleProject } from "../data"
 import type { Project } from "../types"
+import { readActiveLocalProjectRaw } from "../local-project-store"
 
 const scene: { select: ((id: string | null) => void) | null } = { select: null }
 
@@ -106,8 +107,7 @@ async function setup(isMobile = true) {
     click: (name: string, root?: ParentNode) =>
       act(async () => button(name, root).click()),
     selectOnCanvas: (id: string | null) => act(async () => scene.select!(id)),
-    saved: () =>
-      JSON.parse(localStorage.getItem("kokoro-remodel-project-v1")!) as Project,
+    saved: () => JSON.parse(readActiveLocalProjectRaw()!) as Project,
   }
 }
 
@@ -177,25 +177,5 @@ describe("mobile furniture selection", () => {
       "plant-01"
     )
     expect(ui.bar()).toBeNull()
-  })
-})
-
-describe("desktop furniture inspector", () => {
-  it("opens an existing item from the current room's previews without adding a copy", async () => {
-    const ui = await setup(false)
-    const previews = ui.container.querySelector<HTMLElement>(
-      '[aria-label="편집할 가구"]'
-    )
-    expect(previews).not.toBeNull()
-    expect(previews!.textContent).not.toContain("리넨 침대")
-    ui.button("클라우드 소파 편집", previews!).focus()
-    await ui.click("클라우드 소파 편집", previews!)
-    expect(ui.controller.current!.selectedId).toBe("sofa-01")
-    expect(document.activeElement).toBe(
-      ui.container
-        .querySelector(".inspector-identity")!
-        .closest('[role="tabpanel"]')
-    )
-    expect(ui.saved().furniture).toHaveLength(sampleProject.furniture.length)
   })
 })

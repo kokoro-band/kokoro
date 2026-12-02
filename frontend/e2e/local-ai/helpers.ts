@@ -141,8 +141,13 @@ export async function gpuSupport(
   }, mode)
 }
 
+/** The seeded legacy copy until the first save writes the project's own key. */
 export async function stored(page: Page) {
-  return page.evaluate((key) => localStorage.getItem(key), storageKey)
+  return page.evaluate(
+    ({ legacy, current }) =>
+      localStorage.getItem(current) ?? localStorage.getItem(legacy),
+    { legacy: storageKey, current: `kokoro-project-v2:${initialProject.id}` }
+  )
 }
 export async function storedProject(page: Page): Promise<Project> {
   const raw = await stored(page)
@@ -154,8 +159,8 @@ export const confirmation = (page: Page) =>
 export const input = (page: Page) =>
   page.getByRole("textbox", { name: "가구 배치 요청", exact: true })
 
-export async function openAssistant(page: Page, narrow: boolean) {
-  await page.goto("/")
+export async function openAssistant(page: Page) {
+  await page.goto(`/#/project/${initialProject.id}`)
   await expect(
     page.getByRole("button", {
       name: `${initialProject.name} 프로젝트 메뉴`,
@@ -163,9 +168,9 @@ export async function openAssistant(page: Page, narrow: boolean) {
     })
   ).toBeVisible()
   await page.getByRole("button", { name: "배치", exact: true }).click()
-  await page
-    .getByRole(narrow ? "button" : "tab", { name: "AI 배치", exact: true })
-    .click()
+  const assistant = page.getByRole("button", { name: "AI 배치", exact: true })
+  if ((await assistant.getAttribute("aria-pressed")) !== "true")
+    await assistant.click()
   await page
     .getByRole("button", { name: "이 기기에서 AI 실행", exact: true })
     .click()

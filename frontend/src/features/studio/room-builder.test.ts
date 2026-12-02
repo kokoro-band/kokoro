@@ -771,3 +771,19 @@ describe("fitToArea", () => {
     expect(fitToArea(start, 25).draft.source?.areaPyeong).toBe(25)
   })
 })
+
+describe("structure on a low floor", () => {
+  it("starts a blank draft at the floor's height and fits new openings under it", () => {
+    const draft = createDraft(20, "거실", 2)
+    expect(draft.wallHeight).toBe(2)
+    const model = buildRoomModel(draft)
+    const wall = model.walls[0]
+    const length = Math.hypot(wall.b[0] - wall.a[0], wall.b[1] - wall.a[1])
+    const withDoor = addOpening(model, wall.id, "door", length / 2)
+    expect(withDoor.openings[0].top).toBeLessThanOrEqual(2)
+    const withWindow = addOpening(withDoor, model.walls[1].id, "window", 1)
+    const window = withWindow.openings.at(-1)!
+    expect(window.top).toBeLessThanOrEqual(2)
+    expect(window.bottom).toBeLessThan(window.top)
+  })
+})

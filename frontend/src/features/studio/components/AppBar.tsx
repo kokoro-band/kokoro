@@ -1,11 +1,15 @@
+import type { ReactNode } from "react"
 import {
   IconArrowClockwiseCircularLine,
   IconArrowCounterclockwiseCircularLine,
   IconArrowDownHorizlineLine,
+  IconArrowLeftLine,
+  IconCameraLine,
   IconChevronDownLine,
   IconDocumentLine,
   IconHouseLine,
   IconPersonLine,
+  IconPicture2StackedLine,
   IconPlusLine,
   IconQuestionmarkCircleLine,
 } from "@karrotmarket/react-monochrome-icon"
@@ -25,10 +29,16 @@ import {
 
 import { Type } from "@/components/kokoro/Type"
 import { shortcutText } from "@/features/studio/shortcuts"
+import { canLeaveTo, navigate } from "@/lib/hash-route"
 
 export type StudioView = "structure" | "arrange" | "shop" | "summary"
 
-const saveLabels = { saving: "저장 중", dirty: "저장 안 됨", saved: "저장됨" }
+const saveLabels = {
+  saving: "저장 중",
+  dirty: "저장 안 됨",
+  structure: "구조 저장 전",
+  saved: "저장됨",
+}
 
 const studioViews: { id: StudioView; label: string }[] = [
   { id: "structure", label: "구조" },
@@ -59,6 +69,10 @@ export function AppBar({
   onExport,
   onOpenShortcuts,
   onLogout,
+  onOpenRender,
+  onOpenGallery,
+  floorControl,
+  structurePending = false,
 }: {
   projectName: string
   view: StudioView
@@ -85,12 +99,23 @@ export function AppBar({
   onOpenShortcuts: () => void
   /** Only passed when the studio sits behind a login. */
   onLogout?: () => void
+  onOpenRender?: () => void
+  onOpenGallery?: () => void
+  floorControl?: ReactNode
+  structurePending?: boolean
 }) {
-  const saveState = saving || saveBusy ? "saving" : dirty ? "dirty" : "saved"
+  const saveState =
+    saving || saveBusy
+      ? "saving"
+      : dirty
+        ? "dirty"
+        : structurePending
+          ? "structure"
+          : "saved"
   return (
     <header className="app-bar">
       <div className="app-bar-start">
-        <a className="app-bar-brand" href="#workspace" aria-label="코코로">
+        <a className="app-bar-brand" href="#/" aria-label="코코로 홈">
           <img
             src={`${import.meta.env.BASE_URL}assets/brand/kokoro-logo.png`}
             alt=""
@@ -137,6 +162,21 @@ export function AppBar({
                 )}
                 <MenuGroup>
                   <MenuItem
+                    label="모든 프로젝트"
+                    prefixIcon={<IconArrowLeftLine />}
+                    onClick={() => {
+                      const projects = {
+                        name: "projects",
+                        scope: "all",
+                        folderId: null,
+                      } as const
+                      if (canLeaveTo(projects))
+                        navigate(projects, { approved: true })
+                    }}
+                  />
+                </MenuGroup>
+                <MenuGroup>
+                  <MenuItem
                     label="새 프로젝트"
                     prefixIcon={<IconPlusLine />}
                     onClick={onCreateProject}
@@ -170,8 +210,18 @@ export function AppBar({
                     />
                   </MenuGroup>
                 )}
+                {onOpenGallery && (
+                  <MenuGroup>
+                    <MenuItem
+                      label="갤러리"
+                      prefixIcon={<IconPicture2StackedLine />}
+                      onClick={onOpenGallery}
+                    />
+                  </MenuGroup>
+                )}
               </MenuContent>
             </MenuRoot>
+            {floorControl}
           </>
         )}
       </div>
@@ -205,12 +255,25 @@ export function AppBar({
       )}
 
       <div className="app-bar-end">
+        {showViews && onOpenRender && (
+          <ActionButton
+            variant="ghost"
+            size="small"
+            className="render-shot-button"
+            aria-label="렌더샷"
+            title="렌더샷"
+            onClick={onOpenRender}
+          >
+            <Icon svg={<IconCameraLine />} size="x4" />
+            <span className="app-bar-label">렌더샷</span>
+          </ActionButton>
+        )}
         {showViews && !saveFailed && (
           <Type
             variant="caption"
             role="status"
             className={saveState === "saved" ? "sr-only" : "save-status"}
-            data-state={saveState}
+            data-state={saveState === "structure" ? "dirty" : saveState}
           >
             {saveLabels[saveState]}
           </Type>

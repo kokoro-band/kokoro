@@ -34,7 +34,7 @@ async function read(request: APIRequestContext, id: string) {
 
 function conflict(page: Page) {
   return page.getByRole("dialog", {
-    name: "서버 내용이 바뀌었어요",
+    name: "저장된 내용이 바뀌었어요",
     exact: true,
   })
 }
@@ -43,7 +43,7 @@ async function preview(page: Page, revision: number) {
   await conflict(page)
     .getByRole("button", { name: "최신 내용 확인", exact: true })
     .click()
-  await expect(conflict(page)).toContainText(`확인한 서버 버전 ${revision}`)
+  await expect(conflict(page)).toContainText(`확인한 최신 버전 ${revision}`)
 }
 
 suite(
@@ -91,7 +91,7 @@ suite(
         .getByRole("button", { name: "저장 충돌 해결", exact: true })
         .click()
       const discard = conflict(page).getByRole("button", {
-        name: "내 초안 버리고 서버 내용 사용",
+        name: "내 초안 버리고 최신 내용 사용",
         exact: true,
       })
       const cancelling = page

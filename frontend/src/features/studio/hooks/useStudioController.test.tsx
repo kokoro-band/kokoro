@@ -2,6 +2,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
+import {
+  transformFurniture,
+  transformRoom,
+} from "@/features/home/plan-transform"
 import { ApiError } from "@/lib/http-client"
 
 import { sampleProject } from "../data"
@@ -25,16 +29,18 @@ await vi.hoisted(async () => {
 const server = vi.hoisted(() => {
   type Call = {
     arg: unknown
+    args: unknown[]
     resolve: (value: unknown) => void
     reject: (error: unknown) => void
   }
   const calls: Record<string, Call[]> = {}
   const fake =
     (name: string) =>
-    (arg: unknown): Promise<never> =>
+    (arg: unknown, ...args: unknown[]): Promise<never> =>
       new Promise((resolve, reject) => {
         ;(calls[name] ??= []).push({
           arg,
+          args,
           resolve: resolve as Call["resolve"],
           reject,
         })
@@ -114,6 +120,39 @@ async function setup(initialProject: Project = projectA) {
 beforeEach(() => {
   localStorage.clear()
   for (const name of Object.keys(server.calls)) delete server.calls[name]
+})
+
+it("retries a plan save without transforming furniture twice", async () => {
+  const original = { ...projectA, revision: 4 }
+  const app = await setup(original)
+  const orientation = { mirrorX: false, mirrorZ: false, quarterTurns: 1 }
+  const room = transformRoom(original.room!, orientation)
+  const poses = [{ bounds: original.room!.bounds, orientation }]
+  const furniture = transformFurniture(
+    original.furniture,
+    original.room!,
+    orientation
+  )
+
+  act(() => {
+    app.get().rememberRoomDraft(room, poses)
+    void app.get().applyRoom(room, "structure", poses)
+  })
+  await flush()
+  expect(calls("saveRoom")[0].args).toEqual([room, furniture])
+  expect(app.get().project.furniture).toEqual(original.furniture)
+  calls("saveRoom")[0].reject(new ApiError("offline", null, false))
+  await flush()
+  expect(app.get().project.furniture).toEqual(original.furniture)
+
+  act(() => {
+    void app.get().applyRoom(room, "structure", poses)
+  })
+  await flush()
+  expect(calls("saveRoom")[1].args).toEqual([room, furniture])
+  calls("saveRoom")[1].resolve({ ...original, room, furniture, revision: 5 })
+  await flush()
+  expect(app.get().project).toMatchObject({ room, furniture })
 })
 
 describe("useStudioController project switching", () => {

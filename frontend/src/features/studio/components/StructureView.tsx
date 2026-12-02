@@ -1,8 +1,17 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react"
 import {
   IconArrowUturnLeftLine,
   IconArrowUturnRightLine,
   IconChevronDownLine,
+  IconCrosshairLine,
+  IconRectangleSplitedLineVerticalLine,
   IconEraserHorizlineLine,
   IconGridLine,
   IconHandPointUpLine,
@@ -34,15 +43,34 @@ import { TextField, TextFieldInput } from "seed-design/ui/text-field"
 import { SnackbarAvoidOverlap } from "seed-design/ui/snackbar"
 import { ToolbarChoice } from "@/components/kokoro/ToolbarChoice"
 import { Type } from "@/components/kokoro/Type"
+import {
+  type PlanOrientation,
+  type PlanPoseTransform,
+} from "@/features/home/plan-transform"
+import {
+  AutoDimensions,
+  MeasurementList,
+  PlanAnnotations,
+  PlanRulers,
+} from "@/features/measure/PlanAnnotations"
+import { QuantityList } from "@/features/measure/QuantityList"
+import { roomQuantities } from "@/features/measure/plan-geometry"
+import {
+  usePlanAnnotations,
+  usePlanAnnotationSession,
+  type PlanAnnotationSession,
+} from "@/features/measure/usePlanAnnotations"
+import { useLengthUnit } from "@/features/settings/preferences"
+import { formatDimensions, formatLength } from "@/features/studio/format"
 import { useEditorHistory } from "@/features/studio/hooks/useEditorHistory"
 import { useShortcut } from "@/features/studio/hooks/useShortcut"
 import {
   addOpening,
   addRoom,
-  buildRoomModel,
   clampArea,
   createDraft,
   draftAreaPyeong,
+  round,
   draftFromModel,
   fitToArea,
   hasOverlap,
@@ -65,7 +93,7 @@ import {
   type RoomRect,
 } from "@/features/studio/room-builder"
 import { shortcutText, type ShortcutId } from "@/features/studio/shortcuts"
-import type { Opening, RoomModel, Wall } from "@/features/studio/types"
+import type { Opening, Point2, RoomModel, Wall } from "@/features/studio/types"
 
 import { MeterField } from "./MeterField"
 import { PlanImport } from "./PlanImport"
@@ -79,19 +107,21 @@ import {
   minOpeningWidth,
   openingLimits,
   resizeStructure,
+  structureModel,
+  transformStructure,
+  wallLength,
   type OpeningHandle,
   type ResizeHandle,
+  type StructureState,
 } from "../structure-editing"
 
-type Tool = "select" | "split" | "erase" | "opening"
+type Tool = "select" | "split" | "erase" | "opening" | "measure" | "guide"
 
 type OpeningType = Opening["type"]
 
 type Axis = "vertical" | "horizontal"
 
-type EditorState = { draft: RoomDraft; openings: Opening[] }
-
-const padding = 0.6
+const padding = 0.9
 const minFrame = 4
 const defaultAreaPyeong = 20
 
@@ -100,7 +130,7 @@ const tools: {
   label: string
   hint: string
   icon: ReactNode
-  shortcut: ShortcutId
+  shortcut?: ShortcutId
 }[] = [
   {
     id: "select",
@@ -130,6 +160,19 @@ const tools: {
     label: "문·창",
     hint: "벽을 누르면 문이나 창이 생겨요. 문과 창은 끌어서 옮기고 양 끝으로 폭을 조절해요.",
   },
+  {
+    id: "measure",
+    shortcut: "toolMeasure",
+    icon: <IconCrosshairLine />,
+    label: "측정",
+    hint: "두 점을 눌러 길이를 재요. Shift를 누르면 가로나 세로로 고정돼요.",
+  },
+  {
+    id: "guide",
+    icon: <IconRectangleSplitedLineVerticalLine />,
+    label: "가이드선",
+    hint: "방향을 고르고 도면을 누르거나, 눈금자에서 가이드선을 끌어오세요.",
+  },
 ]
 
 const corners: { id: Corner; label: string }[] = [
@@ -141,10 +184,6 @@ const corners: { id: Corner; label: string }[] = [
 
 function round1(value: number) {
   return Math.round(value * 10) / 10
-}
-
-function wallLength(wall: Wall) {
-  return Math.hypot(wall.b[0] - wall.a[0], wall.b[1] - wall.a[1])
 }
 
 function openingShape(wall: Wall, opening: Opening) {
@@ -198,30 +237,68 @@ function notchFromPoint(room: RoomRect, corner: Corner, x: number, z: number) {
   return { corner, width, depth }
 }
 
+export function StructureWorkspace({
+  draftKey,
+  ...props
+}: Omit<ComponentProps<typeof StructureView>, "annotationSession"> & {
+  draftKey: string
+}) {
+  const annotationSession = usePlanAnnotationSession()
+  return (
+    <StructureView
+      key={draftKey}
+      annotationSession={annotationSession}
+      {...props}
+    />
+  )
+}
+
 export function StructureView({
   room,
+  wallHeight,
   active,
   saving,
   onApply,
   onDirtyChange,
   onDraftChange,
+  annotationSession,
 }: {
+  annotationSession?: PlanAnnotationSession
   room?: RoomModel
+  /** Height a blank structure starts at: the selected floor's height. */
+  wallHeight?: number
   active: boolean
   saving: boolean
-  onApply: (room: RoomModel) => void
+  onApply: (room: RoomModel, poses?: readonly PlanPoseTransform[]) => void
   onDirtyChange: (dirty: boolean) => void
-  onDraftChange?: (room: RoomModel | null) => void
+  onDraftChange?: (
+    room: RoomModel | null,
+    poses?: readonly PlanPoseTransform[]
+  ) => void
 }) {
-  const [initial] = useState<EditorState>(() => ({
-    draft: room ? draftFromModel(room) : createDraft(defaultAreaPyeong),
+  const unit = useLengthUnit()
+  const length = (value: number) => formatLength(value, unit)
+  const [initial] = useState<StructureState>(() => ({
+    draft: room
+      ? draftFromModel(room)
+      : createDraft(defaultAreaPyeong, undefined, wallHeight),
     openings: room?.openings ?? [],
+    geometry: room?.rooms.length ? room : undefined,
   }))
-  const history = useEditorHistory<EditorState>(() => initial)
-  const gesture = useStructureDrag(active && !saving, history.present, (next) =>
-    history.set(() => next)
+  const history = useEditorHistory<StructureState>(() => initial)
+  const gesture = useStructureDrag(
+    active && !saving,
+    history.present,
+    (next) => history.set(() => next),
+    true
   )
-  const { draft, openings } = gesture.preview?.state ?? history.present
+  const state = gesture.preview?.state ?? history.present
+  const { draft } = state
+  const { poses } = history.present
+  const [selectedWallId, setSelectedWallId] = useState<string | null>(null)
+  const localAnnotations = usePlanAnnotationSession()
+  const session = annotationSession ?? localAnnotations
+  const { showDimensions, setShowDimensions } = session
   const [selectedOpeningId, setSelectedOpeningId] = useState<string | null>(
     null
   )
@@ -246,25 +323,52 @@ export function StructureView({
   )
   const surfaceRef = useRef<SVGSVGElement>(null)
 
+  const committed = history.present
+  const committedModel = useMemo(() => structureModel(committed), [committed])
   const model = useMemo(
-    () => buildRoomModel(draft, openings),
-    [draft, openings]
+    () => (state === committed ? committedModel : structureModel(state)),
+    [state, committed, committedModel]
   )
   const initialSignature = useMemo(
-    () => JSON.stringify(buildRoomModel(initial.draft, initial.openings)),
+    () => JSON.stringify(structureModel(initial)),
     [initial]
   )
-  const dirty = !room || JSON.stringify(model) !== initialSignature
+  const dirty =
+    !room ||
+    Boolean(poses?.length) ||
+    JSON.stringify(committedModel) !== initialSignature
+  const roomToSave = useMemo(
+    () => ({
+      ...committedModel,
+      rooms: committedModel.rooms.map(({ name, polygon }, index) => {
+        const source = committed.draft.rooms[index]?.finishSourceIndex
+        const label = source === undefined ? undefined : room?.rooms[source]
+        return {
+          name,
+          polygon,
+          ...(label?.floorFinish && { floorFinish: label.floorFinish }),
+          ...(label?.wallFinish && { wallFinish: label.wallFinish }),
+        }
+      }),
+    }),
+    [committed.draft.rooms, committedModel, room]
+  )
   const selected = draft.rooms.find((item) => item.id === selectedId)
   const selectedOpening = model.openings.find(
     (item) => item.id === selectedOpeningId
   )
+  const selectedWall = model.walls.find(
+    (wall) => wall.id === (selectedOpening?.wallId ?? selectedWallId)
+  )
+  const roomIndex = draft.rooms.findIndex((item) => item.id === selectedId)
+  const roomStats = roomIndex >= 0 ? roomQuantities(model, roomIndex) : null
   const limits = selectedOpening
     ? openingLimits(model, selectedOpening.id)
     : null
   const origin = draftOrigin(draft)
   const connected = isConnected(draft)
   const overlapping = hasOverlap(draft)
+  const validStructure = Boolean(state.geometry) || (connected && !overlapping)
   const currentArea = draftAreaPyeong(draft)
   const targetArea = clampArea(areaInput)
   const offTarget = Math.abs(currentArea - targetArea) >= 0.3
@@ -278,56 +382,41 @@ export function StructureView({
     `${origin[0] - padding} ${origin[1] - padding} ${view.width + padding * 2} ${view.depth + padding * 2}`
   const planScale = usePlanScale(surfaceRef, viewBox)
 
+  const [left, top, width, height] = viewBox.split(" ").map(Number)
+  const frame = { left, top, width, height }
+  const editing = active && !choosingStart && !gesture.dragging && !saving
+  const annotations = usePlanAnnotations({
+    enabled: editing,
+    session,
+    pointForEvent: (event) => {
+      const point = pointerToPlan(event)
+      return point && [point.x, point.z]
+    },
+    walls: model.walls,
+    origin,
+    scale: planScale,
+    unit,
+  })
+  const canApply = validStructure && dirty && !saving && !gesture.dragging
+
   useEffect(
     function reportStructureDirty() {
       onDirtyChange(dirty && !choosingStart)
-      onDraftChange?.(dirty && !choosingStart ? model : null)
+      onDraftChange?.(dirty && !choosingStart ? roomToSave : null, poses)
     },
-    [dirty, choosingStart, model, onDirtyChange, onDraftChange]
+    [dirty, choosingStart, roomToSave, poses, onDirtyChange, onDraftChange]
   )
 
-  // 구조 화면이 가려져 있거나 시작 방법을 고르는 동안에는 편집 단축키를 쉬게 합니다.
-  const editing = active && !choosingStart && !gesture.dragging && !saving
-  const canApply =
-    connected && !overlapping && dirty && !saving && !gesture.dragging
-  useShortcut("undo", history.undo, { enabled: editing })
-  useShortcut("redo", history.redo, { enabled: editing })
-  useShortcut(
-    "save",
-    () => {
-      if (canApply) onApply(model)
-    },
-    { enabled: active }
-  )
-  useShortcut("toolSelect", () => setTool("select"), { enabled: editing })
-  useShortcut("toolSplit", () => setTool("split"), { enabled: editing })
-  useShortcut("toolErase", () => setTool("erase"), { enabled: editing })
-  useShortcut("toolOpening", () => setTool("opening"), { enabled: editing })
-  useShortcut(
-    "toolOption",
-    () => {
-      if (tool === "split")
-        setAxis((current) =>
-          current === "vertical" ? "horizontal" : "vertical"
-        )
-      else setOpeningType((current) => (current === "door" ? "window" : "door"))
-    },
-    { enabled: editing && (tool === "split" || tool === "opening") }
-  )
-  useShortcut("addRoom", addNextRoom, { enabled: editing })
-  useShortcut("deleteRoom", deleteSelectedRoom, {
-    enabled: editing && Boolean(selected) && draft.rooms.length > 1,
-  })
-  useShortcut(
-    "structureEscape",
-    () => {
-      if (gesture.dragging) gesture.cancel()
-      else if (selectedOpeningId) setSelectedOpeningId(null)
-      else if (tool !== "select") setTool("select")
-      else setSelectedId(null)
-    },
-    { enabled: active && !choosingStart }
-  )
+  function apply() {
+    if (canApply) onApply(roomToSave, poses)
+  }
+
+  function selectTool(next: Tool) {
+    annotations.cancelPoint()
+    annotations.cancelDrag()
+    setPreview(null)
+    setTool(next)
+  }
 
   function addNextRoom() {
     editDraft((current) => addRoom(current, nextRoomName(current)))
@@ -342,18 +431,96 @@ export function StructureView({
   function editDraft(updater: (current: RoomDraft) => RoomDraft, tag?: string) {
     history.set((current) => {
       const draft = updater(current.draft)
-      return draft === current.draft ? current : { ...current, draft }
+      return draft === current.draft
+        ? current
+        : { ...current, draft, geometry: tag ? current.geometry : undefined }
     }, tag)
   }
 
+  useShortcut("undo", history.undo, { enabled: editing })
+  useShortcut("redo", history.redo, { enabled: editing })
+  useShortcut("save", apply, { enabled: active })
+  useShortcut("toolSelect", () => selectTool("select"), { enabled: editing })
+  useShortcut("toolSplit", () => selectTool("split"), { enabled: editing })
+  useShortcut("toolErase", () => selectTool("erase"), { enabled: editing })
+  useShortcut("toolOpening", () => selectTool("opening"), { enabled: editing })
+  useShortcut("toolMeasure", () => selectTool("measure"), { enabled: editing })
+  useShortcut(
+    "toolOption",
+    () => {
+      if (tool === "split")
+        setAxis((current) =>
+          current === "vertical" ? "horizontal" : "vertical"
+        )
+      else setOpeningType((current) => (current === "door" ? "window" : "door"))
+    },
+    { enabled: editing && (tool === "split" || tool === "opening") }
+  )
+  useShortcut("addRoom", addNextRoom, { enabled: editing })
+  useShortcut(
+    "deleteRoom",
+    () => {
+      if (annotations.selected !== null)
+        annotations.removeMeasurement(annotations.selected)
+      else deleteSelectedRoom()
+    },
+    {
+      enabled:
+        editing &&
+        (annotations.selected !== null ||
+          (tool !== "measure" && Boolean(selected) && draft.rooms.length > 1)),
+    }
+  )
+  useShortcut(
+    "structureEscape",
+    () => {
+      if (annotations.cancelDrag()) return
+      if (gesture.dragging) gesture.cancel()
+      else if (annotations.pending) annotations.cancelPoint()
+      else if (annotations.selected !== null)
+        annotations.selectMeasurement(null)
+      else if (selectedOpeningId) setSelectedOpeningId(null)
+      else if (selectedWallId) setSelectedWallId(null)
+      else if (tool !== "select") selectTool("select")
+      else setSelectedId(null)
+    },
+    { enabled: active && !choosingStart }
+  )
+
   function editOpenings(updater: (current: RoomModel) => RoomModel) {
     history.set((current) => {
-      const model = buildRoomModel(current.draft, current.openings)
+      const model = structureModel(current)
       const next = updater(model)
       return next.openings === model.openings
         ? current
         : { ...current, openings: next.openings }
     })
+  }
+
+  function reorient(orientation: PlanOrientation) {
+    if (!editing || !validStructure) return
+    history.set((current) => transformStructure(current, orientation))
+  }
+
+  function selectWall(id: string) {
+    annotations.selectMeasurement(null)
+    setSelectedWallId(id)
+    setSelectedId(null)
+    setSelectedOpeningId(null)
+  }
+
+  function selectRoom(id: string) {
+    annotations.selectMeasurement(null)
+    setSelectedId(id)
+    setSelectedOpeningId(null)
+    setSelectedWallId(null)
+  }
+
+  function selectOpening(id: string) {
+    annotations.selectMeasurement(null)
+    setSelectedOpeningId(id)
+    setSelectedId(null)
+    setSelectedWallId(null)
   }
 
   function pointerToPlan(event: React.PointerEvent) {
@@ -389,15 +556,18 @@ export function StructureView({
       return
     }
     if (tool !== "select") return
-    setSelectedId(id)
-    setSelectedOpeningId(null)
+    selectRoom(id)
     gesture.begin(event, surfaceRef.current, (start, dx, dz) => {
       const target = start.draft.rooms.find((item) => item.id === id)!
+      const draft = moveRoom(start.draft, id, target.x + dx, target.z + dz, {
+        guides: annotations.guides,
+        keepOrigin: true,
+      })
       return {
-        state: {
-          ...start,
-          draft: moveRoom(start.draft, id, target.x + dx, target.z + dz),
-        },
+        state:
+          draft === start.draft
+            ? start
+            : { ...start, draft, geometry: undefined },
       }
     })
   }
@@ -407,6 +577,7 @@ export function StructureView({
       gesture.move(event)
       return
     }
+    annotations.move(event, tool === "measure")
     const plan = pointerToPlan(event)
     if (!plan) return
 
@@ -424,6 +595,7 @@ export function StructureView({
       return {
         state: {
           ...start,
+          geometry: undefined,
           draft: setNotch(
             start.draft,
             id,
@@ -442,7 +614,9 @@ export function StructureView({
   function startResize(event: React.PointerEvent, handle: ResizeHandle) {
     if (!selected) return
     gesture.begin(event, surfaceRef.current, (start, dx, dz) =>
-      resizeStructure(start, selected.id, handle, dx, dz)
+      resizeStructure(start, selected.id, handle, dx, dz, {
+        guides: annotations.guides,
+      })
     )
   }
 
@@ -453,7 +627,8 @@ export function StructureView({
       selected.id,
       "se",
       width - selected.width,
-      depth - selected.depth
+      depth - selected.depth,
+      { exact: true }
     )
     gesture.setError(result.error ?? "")
     if (result.state !== history.present) history.set(() => result.state)
@@ -466,13 +641,12 @@ export function StructureView({
     handle: OpeningHandle
   ) {
     if (!editing || (tool !== "select" && tool !== "opening")) return
-    setSelectedOpeningId(opening.id)
-    setSelectedId(null)
+    selectOpening(opening.id)
     gesture.begin(event, surfaceRef.current, (start, dx, dz) => ({
       state: {
         ...start,
         openings: adjustOpening(
-          buildRoomModel(start.draft, start.openings),
+          structureModel(start),
           opening.id,
           handle,
           alongWall(wall, [wall.a[0] + dx, wall.a[1] + dz])
@@ -493,8 +667,13 @@ export function StructureView({
     requestAnimationFrame(() => setImportMode(mode))
   }
 
-  function importPlan(next: RoomDraft, areaPyeong: number) {
+  function importPlan(found: RoomDraft, areaPyeong: number) {
+    if (saving) return
+    const next = wallHeight === undefined ? found : { ...found, wallHeight }
     history.reset({ draft: next, openings: [] })
+    annotations.reset()
+    setSelectedWallId(null)
+    setSelectedOpeningId(null)
     setAreaInput(areaPyeong)
     setSelectedId(next.rooms[0]?.id ?? null)
     setTool("select")
@@ -504,20 +683,27 @@ export function StructureView({
 
   function fitArea() {
     history.set((current) => {
-      const walls = buildRoomModel(current.draft, current.openings).walls
+      const walls = structureModel(current).walls
       const result = fitToArea(
         current.draft,
         targetArea,
         current.openings,
         walls
       )
-      return { draft: result.draft, openings: result.openings }
+      return {
+        draft: result.draft,
+        openings: result.openings,
+        poses: current.poses,
+      }
     })
   }
 
   function restart() {
-    const next = createDraft(clampArea(areaInput))
+    const next = createDraft(clampArea(areaInput), undefined, wallHeight)
     history.reset({ draft: next, openings: [] })
+    annotations.reset()
+    setSelectedWallId(null)
+    setSelectedOpeningId(null)
     setSelectedId(next.rooms[0].id)
     setTool("select")
     setChoosingStart(false)
@@ -525,6 +711,8 @@ export function StructureView({
 
   function revert() {
     history.reset(initial)
+    setSelectedWallId(null)
+    setSelectedOpeningId(null)
     setSelectedId(initial.draft.rooms[0]?.id ?? null)
   }
 
@@ -575,17 +763,48 @@ export function StructureView({
       <section className="viewport" aria-label="집 구조 편집">
         <div className="viewport-toolbar" inert={gesture.dragging || saving}>
           <div className="viewport-toolbar-group">
-            <ToolbarChoice
-              items={tools.map((item) => ({
-                value: item.id,
-                label: item.label,
-                icon: item.icon,
-                title: `${item.label} (${shortcutText(item.shortcut)})`,
-              }))}
-              value={tool}
-              onValueChange={setTool}
+            <div
+              className="plan-tool-buttons"
+              role="group"
               aria-label="편집 도구"
-            />
+            >
+              {tools.map(({ id, label, icon, shortcut }) => (
+                <ActionButton
+                  key={id}
+                  variant="ghost"
+                  size="small"
+                  aria-pressed={tool === id}
+                  title={
+                    shortcut ? `${label} (${shortcutText(shortcut)})` : label
+                  }
+                  onClick={() => selectTool(id)}
+                >
+                  <PrefixIcon svg={icon} />
+                  <span className="plan-tool-label">{label}</span>
+                </ActionButton>
+              ))}
+            </div>
+            {tool === "guide" && (
+              <ToolbarChoice
+                items={[
+                  { value: "x", label: "세로 가이드선" },
+                  { value: "z", label: "가로 가이드선" },
+                ]}
+                value={annotations.guideAxis}
+                onValueChange={annotations.setGuideAxis}
+                aria-label="가이드선 방향"
+              />
+            )}
+            {tool === "guide" && (
+              <ActionButton
+                variant="ghost"
+                size="small"
+                disabled={!annotations.hasGuides}
+                onClick={annotations.clearGuides}
+              >
+                모두 지우기
+              </ActionButton>
+            )}
             {tool === "split" && (
               <>
                 <span className="toolbar-divider" aria-hidden="true" />
@@ -626,7 +845,7 @@ export function StructureView({
             </ActionButton>
             <MenuRoot size="small" placement="bottom-end">
               <MenuTrigger asChild>
-                <ActionButton variant="ghost" size="small">
+                <ActionButton variant="ghost" size="small" disabled={saving}>
                   새로 시작
                   <Icon svg={<IconChevronDownLine />} size="x4" />
                 </ActionButton>
@@ -686,10 +905,23 @@ export function StructureView({
             className="plan-surface"
             data-tool={tool}
             viewBox={viewBox}
+            onPointerDown={(event) => {
+              if (tool === "measure" || tool === "guide")
+                annotations.mark(tool, event)
+            }}
             onPointerMove={dragRoom}
-            onPointerUp={gesture.end}
-            onPointerCancel={gesture.cancelPointer}
-            onLostPointerCapture={gesture.cancelPointer}
+            onPointerUp={(event) => {
+              gesture.end(event)
+              annotations.end(event)
+            }}
+            onPointerCancel={(event) => {
+              gesture.cancelPointer(event)
+              annotations.cancelDrag(event)
+            }}
+            onLostPointerCapture={(event) => {
+              gesture.cancelPointer(event)
+              annotations.cancelDrag(event)
+            }}
             onPointerLeave={() => setPreview(null)}
             aria-label="방 배치 편집기"
           >
@@ -705,15 +937,20 @@ export function StructureView({
             </defs>
             <rect
               className="plan-grid"
-              x={-padding}
-              y={-padding}
-              width={view.width + padding * 2}
-              height={view.depth + padding * 2}
+              x={left}
+              y={top}
+              width={width}
+              height={height}
               fill="url(#plan-grid)"
             />
 
-            {draft.rooms.map((item) => {
-              const polygon = roomPolygon(item)
+            {draft.rooms.map((item, index) => {
+              const polygon = state.geometry
+                ? model.rooms[index].polygon.map(([x, z]): Point2 => [
+                    x + origin[0],
+                    z + origin[1],
+                  ])
+                : roomPolygon(item)
               const [labelX, labelZ] = labelPoint(polygon)
               return (
                 <g key={item.id}>
@@ -732,8 +969,7 @@ export function StructureView({
                         tool === "select"
                       ) {
                         event.preventDefault()
-                        setSelectedId(item.id)
-                        setSelectedOpeningId(null)
+                        selectRoom(item.id)
                       }
                     }}
                     points={polygon
@@ -792,10 +1028,24 @@ export function StructureView({
             )}
 
             <g transform={`translate(${origin[0]} ${origin[1]})`}>
-              {model.walls.map((wall) => (
+              {model.walls.map((wall, index) => (
                 <line
                   key={wall.id}
                   className="plan-wall"
+                  role="button"
+                  tabIndex={tool === "select" ? 0 : -1}
+                  aria-label={`벽 ${index + 1} 선택 · ${length(wallLength(wall))}`}
+                  aria-pressed={selectedWallId === wall.id}
+                  onKeyDown={(event) => {
+                    if (
+                      (event.key === "Enter" || event.key === " ") &&
+                      editing &&
+                      tool === "select"
+                    ) {
+                      event.preventDefault()
+                      selectWall(wall.id)
+                    }
+                  }}
                   x1={wall.a[0]}
                   y1={wall.a[1]}
                   x2={wall.b[0]}
@@ -805,6 +1055,7 @@ export function StructureView({
                     if (!editing || !event.isPrimary || event.button !== 0)
                       return
                     if (tool === "erase") eraseWall(wall)
+                    else if (tool === "select") selectWall(wall.id)
                     else placeOpening(wall, event)
                   }}
                 />
@@ -831,8 +1082,7 @@ export function StructureView({
                         (tool === "select" || tool === "opening")
                       ) {
                         event.preventDefault()
-                        setSelectedOpeningId(opening.id)
-                        setSelectedId(null)
+                        selectOpening(opening.id)
                       }
                     }}
                     onPointerDown={(event) =>
@@ -953,7 +1203,58 @@ export function StructureView({
                   strokeWidth={3 / planScale}
                 />
               ))}
+            <PlanRulers
+              frame={frame}
+              annotations={annotations}
+              scale={planScale}
+            />
+            {showDimensions && (
+              <AutoDimensions
+                model={model}
+                rooms={draft.rooms}
+                origin={origin}
+                unit={unit}
+                scale={planScale}
+              />
+            )}
+            <PlanAnnotations
+              frame={frame}
+              annotations={annotations}
+              measuring={editing && tool === "measure"}
+              unit={unit}
+              scale={planScale}
+            />
           </svg>
+
+          <div aria-live="polite" aria-atomic="true" className="sr-only">
+            {annotations.announcement}
+          </div>
+
+          <div
+            className="viewport-overlay plan-view-options"
+            role="group"
+            aria-label="도면에 보이기"
+            inert={!editing}
+          >
+            <ActionButton
+              variant="ghost"
+              size="xsmall"
+              aria-pressed={showDimensions}
+              onClick={() => setShowDimensions(!showDimensions)}
+            >
+              치수 표시
+            </ActionButton>
+            <ActionButton
+              variant="ghost"
+              size="xsmall"
+              aria-pressed={annotations.guidesVisible}
+              onClick={() =>
+                annotations.setGuidesVisible(!annotations.guidesVisible)
+              }
+            >
+              가이드선 표시
+            </ActionButton>
+          </div>
 
           {active ? (
             <SnackbarAvoidOverlap>
@@ -979,10 +1280,12 @@ export function StructureView({
                   description="도면 이미지가 있으면 방을 찾아 초안을 만들어 드려요. 없어도 빈 집에서 방을 나누며 그릴 수 있어요."
                   primaryActionProps={{
                     children: "도면 이미지로 시작",
+                    disabled: saving,
                     onClick: () => setImportMode("file"),
                   }}
                   secondaryActionProps={{
                     children: "빈 집에서 그리기",
+                    disabled: saving,
                     onClick: () => setChoosingStart(false),
                   }}
                 />
@@ -998,6 +1301,21 @@ export function StructureView({
         inert={gesture.dragging || saving}
       >
         <div className="panel-body">
+          <MeasurementList annotations={annotations} unit={unit} />
+          {selectedWall && !selectedOpening && (
+            <section className="inspector-section" aria-label="선택한 벽">
+              <Type variant="heading" as="h2">
+                선택한 벽
+              </Type>
+              <QuantityList
+                values={[
+                  ["벽 길이", length(wallLength(selectedWall))],
+                  ["벽 두께", length(selectedWall.thickness)],
+                  ["벽 높이", length(model.wallHeight)],
+                ]}
+              />
+            </section>
+          )}
           {selectedOpening && limits && (
             <section
               className="inspector-section"
@@ -1025,6 +1343,7 @@ export function StructureView({
                 key={`position-${selectedOpening.id}`}
                 label="벽 시작점에서 거리"
                 precision={2}
+                inputPrecision={3}
                 value={selectedOpening.from}
                 min={limits.min}
                 max={limits.max - (selectedOpening.to - selectedOpening.from)}
@@ -1036,6 +1355,7 @@ export function StructureView({
                 key={`width-${selectedOpening.id}`}
                 label="폭"
                 precision={2}
+                inputPrecision={3}
                 value={selectedOpening.to - selectedOpening.from}
                 min={minOpeningWidth}
                 max={limits.max - selectedOpening.from}
@@ -1046,6 +1366,21 @@ export function StructureView({
                   )
                 }
               />
+              {selectedWall && (
+                <QuantityList
+                  values={[
+                    ["벽 길이", length(wallLength(selectedWall))],
+                    ["벽 두께", length(selectedWall.thickness)],
+                    ["벽 높이", length(model.wallHeight)],
+                    [
+                      "높이",
+                      length(selectedOpening.top - selectedOpening.bottom),
+                    ],
+                    ["아랫면 높이", length(selectedOpening.bottom)],
+                    ["윗면 높이", length(selectedOpening.top)],
+                  ]}
+                />
+              )}
               <Type variant="caption" as="p">
                 같은 벽 안에서 이동할 수 있어요. 다른 문이나 창문을 넘을 수는
                 없어요.
@@ -1092,6 +1427,7 @@ export function StructureView({
                   <MeterField
                     key={`w-${selected.id}`}
                     label="가로"
+                    inputPrecision={3}
                     value={selected.width}
                     min={minRoomSize}
                     max={maxRoomSize}
@@ -1100,12 +1436,28 @@ export function StructureView({
                   <MeterField
                     key={`d-${selected.id}`}
                     label="세로"
+                    inputPrecision={3}
                     value={selected.depth}
                     min={minRoomSize}
                     max={maxRoomSize}
                     onCommit={(depth) => resizeSelected(selected.width, depth)}
                   />
                 </div>
+                {roomStats && (
+                  <QuantityList
+                    values={[
+                      [
+                        "바닥 면적",
+                        `${round(roomStats.floor)} ㎡ · ${round(roomStats.pyeong, 1)}평`,
+                      ],
+                      ["둘레", length(roomStats.perimeter)],
+                      ["벽 높이", length(model.wallHeight)],
+                      ["벽 면적", `${round(roomStats.walls)} ㎡`],
+                      ["문", `${roomStats.counts.door}개`],
+                      ["창문", `${roomStats.counts.window}개`],
+                    ]}
+                  />
+                )}
                 <div className="field-stack">
                   <Type variant="label" as="span">
                     모양
@@ -1171,8 +1523,11 @@ export function StructureView({
                   크기
                 </Type>
                 <Type variant="label" as="dd" numeric>
-                  {model.bounds.width.toFixed(1)} ×{" "}
-                  {model.bounds.depth.toFixed(1)} m
+                  {formatDimensions(
+                    model.bounds.width,
+                    model.bounds.depth,
+                    unit
+                  )}
                 </Type>
               </div>
               <div>
@@ -1217,9 +1572,51 @@ export function StructureView({
             >
               모든 방을 {targetArea}평에 맞추기
             </ActionButton>
+            <div
+              className="plan-orientation"
+              role="group"
+              aria-labelledby="plan-orientation-title"
+            >
+              <Type variant="label" as="span" id="plan-orientation-title">
+                평면 방향
+              </Type>
+              <div className="plan-orientation-buttons">
+                <ActionButton
+                  variant="neutralWeak"
+                  size="small"
+                  disabled={!validStructure || !editing}
+                  title="시계 방향으로 90° 회전"
+                  onClick={() =>
+                    reorient({
+                      mirrorX: false,
+                      mirrorZ: false,
+                      quarterTurns: 1,
+                    })
+                  }
+                >
+                  평면 회전
+                </ActionButton>
+                <ActionButton
+                  variant="neutralWeak"
+                  size="small"
+                  disabled={!validStructure || !editing}
+                  onClick={() => reorient({ mirrorX: true, mirrorZ: false })}
+                >
+                  좌우 반전
+                </ActionButton>
+                <ActionButton
+                  variant="neutralWeak"
+                  size="small"
+                  disabled={!validStructure || !editing}
+                  onClick={() => reorient({ mirrorX: false, mirrorZ: true })}
+                >
+                  상하 반전
+                </ActionButton>
+              </div>
+            </div>
           </section>
 
-          {(!connected || overlapping) && (
+          {!validStructure && (
             <div className="inspector-section">
               {!connected && (
                 <Callout
@@ -1253,7 +1650,7 @@ export function StructureView({
             disabled={!canApply}
             loading={saving}
             title={`${room ? "구조 저장" : "이 구조로 시작"} (${shortcutText("save")})`}
-            onClick={() => onApply(model)}
+            onClick={apply}
           >
             {room ? "구조 저장" : "이 구조로 시작"}
           </ActionButton>

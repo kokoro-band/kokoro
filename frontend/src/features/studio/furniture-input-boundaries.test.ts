@@ -5,7 +5,8 @@ import { sampleProject } from "./data"
 import { parseStoredProject } from "./project-validation"
 import type { Project } from "./types"
 
-vi.mock("@/lib/http-client", () => ({
+vi.mock("@/lib/http-client", async (original) => ({
+  ...(await original<object>()),
   request: vi.fn(),
   UPLOAD_TIMEOUT_MS: 60_000,
 }))

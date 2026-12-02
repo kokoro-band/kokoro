@@ -21,7 +21,7 @@ export function PanOnboarding({ mode }: { mode: "2d" | "3d" }) {
       // The current editor can still dismiss the tip without device storage.
     }
     button
-      .closest(".viewport-cursor-dock")
+      .closest(".viewport-tool-rail")
       ?.querySelector<HTMLButtonElement>('[role="radio"][aria-checked="true"]')
       ?.focus({ preventScroll: true })
   }

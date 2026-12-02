@@ -1,11 +1,20 @@
+import { formatLength, type LengthUnit } from "@/features/settings/units"
+
 const money = new Intl.NumberFormat("ko-KR")
 
 export function formatPrice(value: number) {
   return `₩${money.format(value)}`
 }
 
-export function formatMeters(value: number) {
-  return `${value.toFixed(1)} m`
+export { formatLength }
+
+export function formatDimensions(
+  width: number,
+  depth: number,
+  unit: LengthUnit
+) {
+  const first = formatLength(width, unit)
+  return `${unit === "ft-in" ? first : first.replace(` ${unit}`, "")} × ${formatLength(depth, unit)}`
 }
 
 /** 받침이 없거나 ㄹ 받침이면 "로", 다른 받침이면 "으로"를 붙입니다. */

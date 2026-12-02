@@ -1,0 +1,328 @@
+.render-modal {
+  width: min(56rem, calc(100vw - var(--seed-dimension-x6)));
+  max-width: 100%;
+  max-height: calc(100dvh - var(--seed-dimension-x6));
+}
+
+.render-studio.render-modal {
+  width: min(88rem, calc(100vw - var(--seed-dimension-x6)));
+  height: min(52rem, calc(100dvh - var(--seed-dimension-x6)));
+  max-width: none;
+  max-height: none;
+}
+
+.render-modal-body {
+  overflow: auto;
+}
+
+.render-studio .render-modal-body {
+  flex: 1;
+  min-height: 0;
+  padding-block-end: var(--seed-dimension-x4);
+}
+
+.render-studio-layout {
+  display: grid;
+  grid-template-areas:
+    "lighting preview camera"
+    "lighting actions camera";
+  grid-template-columns: minmax(13rem, 1fr) minmax(0, 2.4fr) minmax(13rem, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100%;
+  min-height: 0;
+  gap: var(--seed-dimension-x4);
+}
+
+.render-preview-stack,
+.render-fields,
+.render-gallery {
+  display: grid;
+  min-width: 0;
+  gap: var(--seed-dimension-x4);
+}
+
+.render-fields fieldset {
+  min-width: 0;
+}
+
+.render-preview-stack {
+  grid-area: preview;
+  align-content: start;
+  align-self: center;
+}
+
+.render-lighting-panel {
+  grid-area: lighting;
+}
+
+.render-camera-panel {
+  grid-area: camera;
+}
+
+.render-lighting-panel,
+.render-camera-panel {
+  align-content: start;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--seed-dimension-x1) var(--seed-dimension-x3);
+  scrollbar-gutter: stable;
+  border-inline-start: 1px solid var(--seed-color-stroke-neutral-muted);
+}
+
+.render-lighting-panel {
+  border-inline-start: 0;
+  border-inline-end: 1px solid var(--seed-color-stroke-neutral-muted);
+}
+
+.render-studio-actions {
+  grid-area: actions;
+  display: grid;
+  justify-items: center;
+  gap: var(--seed-dimension-x2);
+}
+
+.render-section {
+  display: grid;
+  gap: var(--seed-dimension-x2);
+}
+
+.render-fields legend {
+  margin-bottom: var(--seed-dimension-x2);
+}
+
+.render-camera-height {
+  display: grid;
+  gap: var(--seed-dimension-x2);
+}
+
+.render-camera-plan {
+  display: grid;
+  gap: var(--seed-dimension-x2);
+}
+
+.render-camera-map {
+  display: block;
+  width: 100%;
+  aspect-ratio: 28 / 17;
+  border-radius: var(--seed-radius-r2);
+  background: var(--seed-color-bg-layer-basement);
+  color: var(--seed-color-fg-neutral);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.render-camera-map:focus-visible {
+  outline: 2px solid var(--seed-color-fg-informative);
+  outline-offset: 2px;
+}
+
+.render-camera-map[aria-disabled="true"] {
+  cursor: default;
+}
+
+.render-map-outline {
+  fill: var(--seed-color-bg-layer-default);
+  stroke: var(--seed-color-fg-neutral);
+  stroke-width: 2;
+}
+
+.render-map-room {
+  fill: var(--seed-color-bg-layer-default);
+  stroke: var(--seed-color-fg-neutral-muted);
+  stroke-width: 1;
+}
+
+.render-camera-cone {
+  fill: var(--seed-color-fg-informative);
+  fill-opacity: 0.24;
+  stroke: var(--seed-color-fg-informative);
+  stroke-width: 1;
+}
+
+.render-camera-dot {
+  fill: var(--seed-color-fg-informative);
+  stroke: var(--seed-color-bg-layer-default);
+  stroke-width: 2;
+  cursor: grab;
+}
+
+.render-camera-map:active,
+.render-camera-map:active .render-camera-dot {
+  cursor: grabbing;
+}
+
+.render-saved-views {
+  display: grid;
+  gap: var(--seed-dimension-x2);
+}
+
+.render-saved-views > li {
+  display: grid;
+  gap: var(--seed-dimension-x1);
+  border-block-start: 1px solid var(--seed-color-stroke-neutral-muted);
+  padding-block-start: var(--seed-dimension-x2);
+}
+
+.render-view-name {
+  overflow-wrap: anywhere;
+}
+
+.render-options,
+.render-gallery-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--seed-dimension-x2);
+}
+
+.render-segments {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--seed-dimension-x1_5);
+}
+
+.render-segments-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-flow: row;
+}
+
+.render-segments > button {
+  min-width: 0;
+  padding-inline: var(--seed-dimension-x1);
+}
+
+.render-disclosure {
+  justify-self: start;
+  margin-inline-start: calc(-1 * var(--seed-dimension-x2));
+}
+
+.render-move-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--seed-dimension-x1_5);
+}
+
+.render-preview,
+.render-gallery-thumbnail,
+.template-render-preview {
+  display: grid;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--seed-radius-r2);
+  background: var(--seed-color-bg-layer-basement);
+}
+
+.render-preview img,
+.render-gallery-thumbnail img,
+.template-render-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.render-preview img {
+  object-fit: contain;
+}
+
+.render-result {
+  display: block;
+  width: 100%;
+  max-height: 50dvh;
+  object-fit: contain;
+  border-radius: var(--seed-radius-r2);
+  background: var(--seed-color-bg-layer-basement);
+}
+
+.render-gallery-filters > * {
+  flex: 0 1 12rem;
+}
+
+.render-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+  gap: var(--seed-dimension-x3);
+}
+
+.render-gallery-card {
+  display: grid;
+  grid-auto-rows: max-content;
+  width: 100%;
+  height: auto;
+  justify-content: stretch;
+  justify-items: start;
+  padding: var(--seed-dimension-x2);
+  text-align: start;
+}
+
+.render-gallery-card-label,
+.render-gallery-meta {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.render-panorama {
+  width: 100%;
+  height: min(50dvh, 28rem);
+  overflow: hidden;
+  border-radius: var(--seed-radius-r2);
+  background: var(--seed-color-bg-layer-basement);
+  cursor: grab;
+  touch-action: none;
+}
+
+.render-panorama:active {
+  cursor: grabbing;
+}
+
+.render-panorama canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@media (max-width: 900px) {
+  .render-studio-layout {
+    grid-template-areas:
+      "preview"
+      "panels"
+      "actions";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  .render-panel-tabs {
+    grid-area: panels;
+    min-height: 0;
+  }
+
+  .render-panel-tabs [role="tablist"] {
+    flex-shrink: 0;
+  }
+
+  .render-panel-tabs [role="tabpanel"] {
+    flex: 1 1 0;
+    overflow-y: auto;
+    min-height: 0;
+    overscroll-behavior: contain;
+  }
+
+  .render-lighting-panel,
+  .render-camera-panel {
+    overflow: visible;
+    border: 0;
+    padding-block: var(--seed-dimension-x3);
+  }
+
+  .render-preview,
+  .render-result {
+    max-height: 30dvh;
+  }
+
+  .render-camera-map {
+    max-width: 25rem;
+  }
+}

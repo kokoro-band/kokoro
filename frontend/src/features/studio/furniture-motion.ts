@@ -1,4 +1,5 @@
-import { floorCoveringOf } from "./data"
+import { snapToWall } from "../catalog/wall-snap"
+import { catalog, floorCoveringOf } from "./data"
 import {
   doorClearances,
   footprint,
@@ -317,7 +318,20 @@ export function findFreePlacement(
   item: Furniture,
   focus?: RoomLabel | null
 ): Furniture | null {
-  return searchPlacement(constraints(project, focus, item), item)
+  const scene = constraints(project, focus, item)
+  if (
+    catalog.find((entry) => entry.id === item.catalogId)?.placement === "wall"
+  )
+    return snapToWall(project, item, focus, (spot) => scene.valid(spot))
+  return searchPlacement(scene, item)
+}
+
+export function isFreePlacement(
+  project: Project,
+  item: Furniture,
+  focus?: RoomLabel | null
+) {
+  return constraints(project, focus, item).valid(item)
 }
 
 export function canDropFurniture(
@@ -450,6 +464,7 @@ export function constrainFurniturePose(
   focus?: RoomLabel | null,
   magnetic = true
 ): Furniture {
+  if (current.locked) return current
   const target = { ...current, ...update }
   if (![target.x, target.z, target.rotation].every(Number.isFinite))
     return current

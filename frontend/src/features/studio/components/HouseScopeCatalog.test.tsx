@@ -17,6 +17,7 @@ import { catalog, sampleProject } from "../data"
 import { roomArea, roomForFurniture } from "../house-navigation"
 import { placementIssues } from "../placement-issues"
 import type { Project } from "../types"
+import { readActiveLocalProjectRaw } from "../local-project-store"
 
 // Only the WebGL scene boundary is replaced. UI, controller and storage are real.
 vi.mock("./SceneEditor", () => ({ SceneEditor: () => <div>3D 경계</div> }))
@@ -96,8 +97,7 @@ async function setup() {
     placed: () => [
       ...navigator().querySelectorAll<HTMLButtonElement>("[data-furniture-id]"),
     ],
-    saved: () =>
-      JSON.parse(localStorage.getItem("kokoro-remodel-project-v1")!) as Project,
+    saved: () => JSON.parse(readActiveLocalProjectRaw()!) as Project,
   }
 }
 
@@ -126,7 +126,10 @@ describe("catalogue and furniture list in the whole-house view", () => {
   })
   it("still starts on the room list and enters a room from it", async () => {
     const ui = await setup()
-    expect(ui.navigator().textContent).toContain("꾸밀 방을 고르세요")
+    expect(
+      ui.navigator().querySelector('[role="tab"][aria-selected="true"]')
+        ?.textContent
+    ).toBe(`방 ${sampleProject.room!.rooms.length}`)
     const living = [
       ...ui
         .navigator()
@@ -159,14 +162,22 @@ describe("catalogue and furniture list in the whole-house view", () => {
   it("lists every placed item with its room and selects it from the list", async () => {
     const ui = await setup()
     await ui.click(`배치한 가구 ${sampleProject.furniture.length}`)
-    expect(ui.placed().map((item) => item.dataset.furnitureId)).toEqual(
-      sampleProject.furniture.map((item) => item.id)
-    )
+    // The list groups furniture by room, so compare membership, not order.
+    expect(
+      ui
+        .placed()
+        .map((item) => item.dataset.furnitureId)
+        .toSorted()
+    ).toEqual(sampleProject.furniture.map((item) => item.id).toSorted())
     const rooms = sampleProject.room!.rooms
-    for (const [index, item] of ui.placed().entries()) {
-      const roomName =
-        rooms[roomForFurniture(rooms, sampleProject.furniture[index])].name
-      expect(item.closest("li")!.textContent).toContain(roomName)
+    for (const item of ui.placed()) {
+      const furniture = sampleProject.furniture.find(
+        ({ id }) => id === item.dataset.furnitureId
+      )!
+      const roomName = rooms[roomForFurniture(rooms, furniture)].name
+      expect(item.closest(".layers-rooms > li")!.textContent).toContain(
+        roomName
+      )
       expect(item.getAttribute("aria-description")).toBe(roomName)
     }
     const chair = ui

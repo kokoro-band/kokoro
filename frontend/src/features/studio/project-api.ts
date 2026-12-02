@@ -1,5 +1,5 @@
 import { authRequired, currentSession } from "@/lib/auth-session"
-import { request, UPLOAD_TIMEOUT_MS } from "@/lib/http-client"
+import { ApiError, request, UPLOAD_TIMEOUT_MS } from "@/lib/http-client"
 
 import { catalog, furnitureSize, sampleProject } from "./data"
 import {
@@ -8,7 +8,14 @@ import {
   projectNameError,
 } from "./input-limits"
 import { withObjectParticle } from "./format"
+import {
+  canonicalProject,
+  floorList,
+  isUpperFloorActive,
+  projectOnFloor,
+} from "./floors"
 import { parseFurnitureCatalog } from "./furniture-catalog"
+import { WriteCancelledError } from "./project-write-queue"
 import { findFreePlacement } from "./furniture-motion"
 import { containsPoint } from "./house-navigation"
 import { labelPoint } from "./room-builder"
@@ -25,12 +32,23 @@ import type {
 import type { LocalLayoutIntent } from "./local-ai"
 import { commandLayoutKey, CommandReviewExpiredError } from "./command-review"
 import {
+  forgetLocalProjects,
+  currentWriteGuard,
+  wasLocalProjectRemoved,
+  withProjectLock,
+  legacyProjectKey,
+  readActiveLocalProjectId,
+  readLocalProject,
+  rememberActiveLocalProject,
+  writeLocalProject,
+} from "./local-project-store"
+import {
   assertFurnitureWrite,
   maxStoredProjectLength,
   parseStoredProject,
+  assertRoomFinishes,
 } from "./project-validation"
 
-const storageKey = "kokoro-remodel-project-v1"
 const activeProjectStorageKey = "kokoro-active-server-project-v1"
 export const isServerMode = import.meta.env.VITE_API_MODE === "server"
 const projectIdPattern = /^[A-Za-z0-9_-]{1,64}$/
@@ -42,38 +60,81 @@ function projectPath(projectId: string) {
   return `/projects/${projectId}`
 }
 
-export function readSavedProjectWithRecovery(): {
+export function readSavedProject(projectId?: string): Project {
+  return readSavedProjectWithRecovery(projectId).project
+}
+
+export function readSavedProjectWithRecovery(projectId?: string): {
   project: Project
   recovery: "corrupt" | "unavailable" | null
 } {
-  let raw: string | null
-  try {
-    raw = localStorage.getItem(storageKey)
-  } catch {
-    return { project: structuredClone(sampleProject), recovery: "unavailable" }
+  const fallback = () => {
+    forgetLocalProjects(sampleProject.id)
+    return structuredClone(sampleProject)
   }
-  if (raw === null)
-    return { project: structuredClone(sampleProject), recovery: null }
-  try {
-    if (raw.length > maxStoredProjectLength)
-      throw new Error("Project too large")
-    return { project: parseStoredProject(JSON.parse(raw)), recovery: null }
-  } catch {
-    // Never erase or overwrite the original just because loading it failed.
-    return { project: structuredClone(sampleProject), recovery: "corrupt" }
+  let id = projectId ?? null
+  if (id === null) {
+    try {
+      // Probe storage first so a denied read is not mistaken for first use.
+      const legacyRaw = localStorage.getItem(legacyProjectKey)
+      id = readActiveLocalProjectId()
+      if (id === null)
+        return {
+          project: fallback(),
+          recovery: legacyRaw === null ? null : "corrupt",
+        }
+    } catch {
+      return { project: fallback(), recovery: "unavailable" }
+    }
   }
+  const result = readLocalProject(id)
+  if (result.project) return { project: result.project, recovery: null }
+  if (result.recovery === "missing")
+    return { project: fallback(), recovery: null }
+  return { project: fallback(), recovery: result.recovery }
 }
 
-function persistProject(project: Project): Project {
+/** The revision check and the write happen under the project's cross-tab lock. */
+function persistProject(project: Project) {
+  const isOpen = currentWriteGuard()
+  return withProjectLock(project.id, async () => {
+    // The editor may have closed while this save waited for the lock.
+    if (!isOpen()) throw new WriteCancelledError()
+    return writeChecked(project)
+  })
+}
+
+function writeChecked(project: Project) {
+  if (wasLocalProjectRemoved(project.id))
+    throw new Error(
+      "다른 곳에서 삭제한 프로젝트라 저장하지 않았어요. 편집 내용은 화면에 남아 있어요."
+    )
   assertFurnitureWrite(project.furniture)
-  const validated = parseStoredProject(project)
+  // Like the server, a save must start from the stored revision, so a tab
+  // that missed another tab's save stops with a conflict.
+  const current = readLocalProject(project.id).project
+  if (current && (current.revision ?? 0) !== (project.revision ?? 0))
+    throw new ApiError(
+      "다른 탭에서 프로젝트가 바뀌었어요. 최신 내용을 확인해 주세요.",
+      409,
+      false
+    )
+  // The editor never renames; keep a name changed from the project list.
+  const stored = canonicalProject({
+    ...project,
+    name: current?.name ?? project.name,
+    revision: (current?.revision ?? 0) + 1,
+  })
+  for (const floor of stored.floors ?? [])
+    if (floor.furniture) assertFurnitureWrite(floor.furniture)
+  const validated = parseStoredProject(stored)
   const raw = JSON.stringify(validated)
   if (raw.length > maxStoredProjectLength)
     throw new Error(
       "프로젝트가 너무 커서 기기에 저장하지 못했어요. 항목 수를 줄여 주세요."
     )
   try {
-    localStorage.setItem(storageKey, raw)
+    writeLocalProject(validated)
   } catch (cause) {
     const quota = cause instanceof Error && cause.name === "QuotaExceededError"
     throw new Error(
@@ -83,7 +144,42 @@ function persistProject(project: Project): Project {
       { cause }
     )
   }
-  return validated
+  rememberActiveLocalProject(validated.id)
+  return projectOnFloor(validated, project.activeFloorId)
+}
+
+function putFloors(project: Project) {
+  const stored = canonicalProject(project)
+  for (const floor of stored.floors ?? [])
+    if (floor.furniture) assertFurnitureWrite(floor.furniture)
+  return request<Project>({
+    url: `${projectPath(project.id)}/floors`,
+    method: "PUT",
+    data: {
+      room: stored.room ?? null,
+      furniture: stored.furniture,
+      floors: stored.floors ?? floorList(stored),
+      expectedRevision: requireProjectRevision(project),
+    },
+  }).then((saved) => onFloor(saved, project))
+}
+
+export async function saveFloors(project: Project): Promise<Project> {
+  assertFurnitureWrite(project.furniture)
+  if (project.room) assertRoomFinishes(project.room)
+  const updated = { ...project, updatedAt: new Date().toISOString() }
+  return isServerMode ? putFloors(updated) : persistProject(updated)
+}
+
+function onFloor(saved: Project, sent: Project) {
+  return projectOnFloor(
+    validateServerProject(saved, sent.id, sent.revision),
+    sent.activeFloorId
+  )
+}
+
+function floorField(project: Project) {
+  return isUpperFloorActive(project) ? { floorId: project.activeFloorId } : {}
 }
 
 /** Signed-in builds remember one project per account, so another account never inherits it. */
@@ -197,18 +293,35 @@ function validateServerProject(
     (projectId && project.id !== projectId)
   )
     throw new Error("다른 프로젝트의 응답이라 적용하지 않았어요.")
-  return project
+  return withRoomLabels(project)
+}
+
+// The server accepts a room without labels; the editor always reads a list.
+function withRoomLabels(project: Project) {
+  const labeled = (room: RoomModel) =>
+    Array.isArray(room.rooms) ? room : { ...room, rooms: [] }
+  return {
+    ...project,
+    ...(project.room ? { room: labeled(project.room) } : {}),
+    ...(project.floors
+      ? {
+          floors: project.floors.map((floor) =>
+            floor.room ? { ...floor, room: labeled(floor.room) } : floor
+          ),
+        }
+      : {}),
+  }
 }
 
 function validateCommandResponse(response: CommandResponse, project: Project) {
-  validateServerProject(response.project, project.id, project.revision)
-  return response
+  return { ...response, project: onFloor(response.project, project) }
 }
 
 export async function saveProject(project: Project): Promise<Project> {
   assertFurnitureWrite(project.furniture)
   const updated = { ...project, updatedAt: new Date().toISOString() }
   if (isServerMode) {
+    if (isUpperFloorActive(project)) return putFloors(project)
     return request<Project>({
       url: `${projectPath(project.id)}/layout`,
       method: "PUT",
@@ -216,26 +329,35 @@ export async function saveProject(project: Project): Promise<Project> {
         furniture: project.furniture,
         expectedRevision: requireProjectRevision(project),
       },
-    }).then((saved) =>
-      validateServerProject(saved, project.id, project.revision)
-    )
+    }).then((saved) => onFloor(saved, project))
   }
   return persistProject(updated)
 }
 
 export async function saveRoom(
   project: Project,
-  room: RoomModel
-): Promise<Project> {
-  const updated = { ...project, room, updatedAt: new Date().toISOString() }
+  room: RoomModel,
+  furniture?: Furniture[]
+) {
+  assertRoomFinishes(room)
+  if (furniture) assertFurnitureWrite(furniture)
+  const updated = {
+    ...project,
+    room,
+    furniture: furniture ?? project.furniture,
+    updatedAt: new Date().toISOString(),
+  }
   if (isServerMode) {
+    if (isUpperFloorActive(project)) return putFloors(updated)
     return request<Project>({
       url: `${projectPath(project.id)}/room`,
       method: "PUT",
-      data: { room, expectedRevision: requireProjectRevision(project) },
-    }).then((saved) =>
-      validateServerProject(saved, project.id, project.revision)
-    )
+      data: {
+        room,
+        ...(furniture ? { furniture } : {}),
+        expectedRevision: requireProjectRevision(project),
+      },
+    }).then((saved) => onFloor(saved, project))
   }
   return persistProject(updated)
 }
@@ -252,9 +374,7 @@ export async function uploadPlan(
       method: "POST",
       data: body,
       timeout: UPLOAD_TIMEOUT_MS,
-    }).then((saved) =>
-      validateServerProject(saved, project.id, project.revision)
-    )
+    }).then((saved) => onFloor(saved, project))
   }
   return {
     ...project,
@@ -294,8 +414,14 @@ export async function createProject(name: string): Promise<Project> {
   }).then((saved) => validateServerProject(saved))
 }
 
-export function makeFurniture(catalogId: string, x = 0, z = 0): Furniture {
+export function makeFurniture(
+  catalogId: string,
+  x = 0,
+  z = 0,
+  variantId?: string
+) {
   const item = catalog.find((entry) => entry.id === catalogId) ?? catalog[0]
+  const variant = item.variants?.find((entry) => entry.id === variantId)
   return {
     id: crypto.randomUUID(),
     catalogId: item.id,
@@ -304,7 +430,8 @@ export function makeFurniture(catalogId: string, x = 0, z = 0): Furniture {
     x,
     z,
     rotation: 0,
-    color: item.color,
+    color: variant?.color ?? item.color,
+    ...(variant ? { variantId: variant.id } : {}),
   }
 }
 
@@ -324,6 +451,7 @@ export async function sendCommand(
         message,
         expectedRevision: requireProjectRevision(project),
         ...(furnitureId ? { furnitureId } : {}),
+        ...floorField(project),
       },
     }).then((response) => validateCommandResponse(response, project))
   }
@@ -368,6 +496,8 @@ export async function sendCommand(
     { word: "소파", id: "sofa-cloud", spot: at(0.27, 0.68) },
     { word: "테이블", id: "table-oak", spot: at(0.55, 0.5) },
     { word: "의자", id: "chair-shell", spot: at(0.72, 0.32) },
+    { word: "침대", id: "bed-linen", spot: at(0.28, 0.35) },
+    { word: "책상", id: "table-writing", spot: at(0.7, 0.3) },
     { word: "화분", id: "plant-olive", spot: at(0.84, 0.75) },
     { word: "램프", id: "lamp-arc", spot: at(0.16, 0.35) },
   ]
@@ -379,7 +509,6 @@ export async function sendCommand(
     normalized.includes("빼줘")
   const aliases: Record<string, string[]> = {
     화분: ["화분", "식물"],
-    테이블: ["테이블", "책상"],
   }
   const wordsFor = (word: string) => aliases[word] ?? [word]
   // "소파 옆에 화분"의 소파는 기준 가구라서 새로 놓거나 바꾸지 않습니다.
@@ -535,11 +664,19 @@ export async function sendCommand(
   }
   const clearing =
     normalized.includes("비워") || normalized.includes("전부삭제")
+  const lockedNames = new Set<string>()
   if (clearing) {
-    furniture = furniture.filter((item) => !inFocus(item))
-    actions.push(
-      focus?.length ? "이 방의 가구를 모두 비웠어요" : "가구를 모두 비웠어요"
-    )
+    for (const item of furniture.filter(inFocus))
+      if (item.locked) lockedNames.add(item.name)
+    furniture = furniture.filter((item) => item.locked || !inFocus(item))
+    if (furniture.length < project.furniture.length || !lockedNames.size)
+      actions.push(
+        lockedNames.size
+          ? "잠금이 풀린 가구를 비웠어요"
+          : focus?.length
+            ? "이 방의 가구를 모두 비웠어요"
+            : "가구를 모두 비웠어요"
+      )
   } else {
     for (const target of targets) {
       const matches = matchesTarget(target.word)
@@ -554,6 +691,10 @@ export async function sendCommand(
       )
       if ((moving || rotating || removing) && !existing) {
         if (focus?.length) missing.push(target.word)
+        continue
+      }
+      if (existing?.locked && (moving || rotating || removing)) {
+        lockedNames.add(existing.name)
         continue
       }
       if (removing) {
@@ -602,8 +743,12 @@ export async function sendCommand(
         actions.push(`${withObjectParticle(target.word)} 놓았어요`)
       }
     }
-    if (normalized.includes("미니멀") && actions.length === 0) {
-      furniture = furniture.filter((item) => !inFocus(item))
+    if (
+      normalized.includes("미니멀") &&
+      actions.length === 0 &&
+      !lockedNames.size
+    ) {
+      furniture = furniture.filter((item) => item.locked || !inFocus(item))
       const preset = [
         makeFurniture("sofa-cloud", ...at(0.28, 0.68)),
         makeFurniture("table-oak", ...at(0.55, 0.5)),
@@ -620,6 +765,7 @@ export async function sendCommand(
   }
   assertFurnitureCount(furniture.length)
   const blockedNote = [
+    ...[...lockedNames].map((name) => `${name} 가구가 잠겨 있어요`),
     ...(blocked.length
       ? [
           `이 공간에는 ${blocked.map(withObjectParticle).join(", ")} 놓을 자리가 없어요`,
@@ -659,7 +805,7 @@ export async function sendCommand(
         rotation: item.rotation,
       })),
   ]
-  if (clearing && !focus?.length)
+  if (clearing && !focus?.length && !lockedNames.size)
     commands.splice(0, commands.length, { type: "CLEAR" })
   const result: CommandResponse = {
     ...emptyCommandResponse(project),
@@ -671,7 +817,7 @@ export async function sendCommand(
           ? `이 방에서 ${missing.map(withObjectParticle).join(", ")} 찾지 못했어요. 다른 방의 가구는 그 방에서 바꿔 주세요.`
           : removing
             ? "삭제할 가구를 찾지 못했어요. 현재 가구 이름을 확인해 주세요."
-            : "소파, 테이블, 의자, 화분, 램프를 놓을 수 있어요. ‘창가에 의자를 옮겨줘’처럼 말해 보세요.",
+            : "소파, 테이블, 의자, 화분, 램프, 침대, 책상을 놓을 수 있어요. ‘창가에 의자를 옮겨줘’처럼 말해 보세요.",
     project: { ...project, furniture },
     commands,
     appliedActions: actions,
@@ -772,6 +918,7 @@ export async function sendLayoutIntent(
       intent,
       ...(selections ? { selections } : {}),
       expectedRevision: requireProjectRevision(project),
+      ...floorField(project),
     },
   })
   validateCommandResponse(response, project)

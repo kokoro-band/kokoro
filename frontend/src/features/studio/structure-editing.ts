@@ -1,5 +1,13 @@
 import {
+  transformRoom,
+  type PlanOrientation,
+  type PlanPoseTransform,
+} from "@/features/home/plan-transform"
+import { guideAdjustment, type Guide } from "@/features/measure/snapping"
+import {
   buildRoomModel,
+  draftFromModel,
+  snapDistance,
   minRoomSize,
   roomPolygon,
   round,
@@ -11,13 +19,57 @@ import type { Opening, Point2, RoomModel, Wall } from "./types"
 
 export type ResizeHandle = "n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "nw"
 export type OpeningHandle = "move" | "from" | "to"
-export type StructureState = { draft: RoomDraft; openings: Opening[] }
+export type StructureState = {
+  draft: RoomDraft
+  openings: Opening[]
+  geometry?: RoomModel
+  poses?: readonly PlanPoseTransform[]
+}
+
+export function structureModel({ draft, openings, geometry }: StructureState) {
+  if (!geometry) return buildRoomModel(draft, openings)
+  return {
+    ...geometry,
+    openings,
+    rooms: geometry.rooms.map((room, index) => ({
+      ...room,
+      name: draft.rooms[index]?.name ?? room.name,
+    })),
+  }
+}
+
+export function transformStructure(
+  state: StructureState,
+  orientation: PlanOrientation
+) {
+  const model = structureModel(state)
+  const geometry = transformRoom(model, orientation)
+  const [x, z] = draftOrigin(state.draft)
+  const draft = draftFromModel(geometry)
+  return {
+    draft: {
+      ...draft,
+      rooms: draft.rooms.map((room, index) => ({
+        ...room,
+        id: state.draft.rooms[index].id,
+        finishSourceIndex: state.draft.rooms[index].finishSourceIndex,
+        x: round(room.x + x, 3),
+        z: round(room.z + z, 3),
+      })),
+    },
+    openings: geometry.openings,
+    geometry,
+    poses: [...(state.poses ?? []), { bounds: model.bounds, orientation }],
+  }
+}
+
+type ResizeOptions = { guides?: readonly Guide[]; exact?: boolean }
 export const minOpeningWidth = 0.3
 export const maxRoomSize = 40
 
 const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value))
-const wallLength = (wall: Wall) =>
+export const wallLength = (wall: Wall) =>
   Math.hypot(wall.b[0] - wall.a[0], wall.b[1] - wall.a[1])
 export function alongWall(wall: Wall, point: Point2) {
   return (
@@ -34,36 +86,46 @@ export function draftOrigin(draft: RoomDraft): Point2 {
 }
 
 /** Keep the opposite edge in world coordinates. Normalize only when the gesture commits. */
-function resizeRect(
+export function resizeRect(
   room: RoomRect,
   handle: ResizeHandle,
   dx: number,
-  dz: number
+  dz: number,
+  { guides = [], exact = false }: ResizeOptions = {}
 ): RoomRect {
   if (!Number.isFinite(dx) || !Number.isFinite(dz)) return room
+  function size(
+    axis: Guide["axis"],
+    start: number,
+    span: number,
+    delta: number,
+    leading: boolean
+  ) {
+    const edge = start + (leading ? 0 : span) + delta
+    const adjust = guideAdjustment(guides, axis, [edge], snapDistance)
+    const next = span + (leading ? -1 : 1) * (delta + (adjust ?? 0))
+    return clamp(
+      exact || adjust !== undefined ? round(next, 3) : snapToGrid(next),
+      minRoomSize,
+      maxRoomSize
+    )
+  }
+
   const width =
-    handle.includes("e") || handle.includes("w")
-      ? clamp(
-          snapToGrid(room.width + (handle.includes("w") ? -dx : dx)),
-          minRoomSize,
-          maxRoomSize
-        )
+    dx && (handle.includes("e") || handle.includes("w"))
+      ? size("x", room.x, room.width, dx, handle.includes("w"))
       : room.width
   const depth =
-    handle.includes("n") || handle.includes("s")
-      ? clamp(
-          snapToGrid(room.depth + (handle.includes("n") ? -dz : dz)),
-          minRoomSize,
-          maxRoomSize
-        )
+    dz && (handle.includes("n") || handle.includes("s"))
+      ? size("z", room.z, room.depth, dz, handle.includes("n"))
       : room.depth
   if (width === room.width && depth === room.depth) return room
   return {
     ...room,
     width,
     depth,
-    x: handle.includes("w") ? round(room.x + room.width - width) : room.x,
-    z: handle.includes("n") ? round(room.z + room.depth - depth) : room.z,
+    x: handle.includes("w") ? round(room.x + room.width - width, 3) : room.x,
+    z: handle.includes("n") ? round(room.z + room.depth - depth, 3) : room.z,
     notch: room.notch && {
       ...room.notch,
       width: Math.min(room.notch.width, round(width - 0.5)),
@@ -115,8 +177,8 @@ export function adjustOpening(
   } else {
     to = clamp(to + delta, from + minOpeningWidth, limits.max)
   }
-  from = round(from)
-  to = round(to)
+  from = round(from, 3)
+  to = round(to, 3)
   if (from === opening.from && to === opening.to) return model.openings
   return model.openings.map((item) =>
     item.id === id ? { ...item, from, to } : item
@@ -144,17 +206,18 @@ export function resizeStructure(
   id: string,
   handle: ResizeHandle,
   dx: number,
-  dz: number
+  dz: number,
+  options?: ResizeOptions
 ): { state: StructureState; error?: string } {
   const target = state.draft.rooms.find((room) => room.id === id)
   if (!target) return { state }
-  const resized = resizeRect(target, handle, dx, dz)
+  const resized = resizeRect(target, handle, dx, dz, options)
   if (resized === target) return { state }
   const draft = {
     ...state.draft,
     rooms: state.draft.rooms.map((room) => (room.id === id ? resized : room)),
   }
-  const before = buildRoomModel(state.draft, state.openings)
+  const before = structureModel(state)
   const after = buildRoomModel(draft)
   const oldOrigin = draftOrigin(state.draft)
   const newOrigin = draftOrigin(draft)
@@ -203,12 +266,18 @@ export function resizeStructure(
     )
     if (candidates.length !== 1) return failure
     const wall = candidates[0]
-    const width = round(opening.to - opening.from)
+    const width = round(opening.to - opening.from, 3)
     if (wallLength(wall) < width) return failure
     const from = round(
-      clamp(alongWall(wall, center) - width / 2, 0, wallLength(wall) - width)
+      clamp(alongWall(wall, center) - width / 2, 0, wallLength(wall) - width),
+      3
     )
-    const next = { ...opening, wallId: wall.id, from, to: round(from + width) }
+    const next = {
+      ...opening,
+      wallId: wall.id,
+      from,
+      to: round(from + width, 3),
+    }
     if (
       openings.some(
         (item) =>
@@ -220,5 +289,5 @@ export function resizeStructure(
       return failure
     openings.push(next)
   }
-  return { state: { draft, openings } }
+  return { state: { draft, openings, poses: state.poses } }
 }

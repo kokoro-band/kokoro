@@ -3,9 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { request, UPLOAD_TIMEOUT_MS } from "@/lib/http-client"
 
 import { sampleProject } from "./data"
+import { finishRoom } from "./finish-fixture.test-data"
 import { sampleRoom } from "./sample-room"
 
-vi.mock("@/lib/http-client", () => ({
+vi.mock("@/lib/http-client", async (original) => ({
+  ...(await original<object>()),
   request: vi.fn(),
   UPLOAD_TIMEOUT_MS: 60_000,
 }))
@@ -38,10 +40,10 @@ describe("project API paths", () => {
       } = await import("./project-api")
       const empty = await createProject("빈 프로젝트")
       expect(empty.furniture).toEqual([])
-      await saveRoom(empty, sampleRoom)
+      const first = await saveRoom(empty, sampleRoom)
       expect(readSavedProjectWithRecovery().project.furniture).toEqual([])
       const draft = {
-        ...empty,
+        ...first,
         furniture: [{ ...sampleProject.furniture[0], x: 30, z: 30 }],
       }
       const saved = await saveRoom(draft, sampleRoom)
@@ -57,6 +59,52 @@ describe("project API paths", () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+
+  it("sends room finishes and the expected revision and rejects unknown IDs before saving", async () => {
+    const { saveRoom } = await import("./project-api")
+    const project = { ...sampleProject, revision: 3 }
+    vi.mocked(request).mockResolvedValue({
+      ...project,
+      room: finishRoom,
+      revision: 4,
+    })
+    await expect(saveRoom(project, finishRoom)).resolves.toMatchObject({
+      room: finishRoom,
+      revision: 4,
+    })
+    expect(request).toHaveBeenCalledWith({
+      url: `/projects/${project.id}/room`,
+      method: "PUT",
+      data: { room: finishRoom, expectedRevision: 3 },
+    })
+
+    const invalid = structuredClone(finishRoom)
+    invalid.rooms[0].wallFinish = "missing-id"
+    await expect(saveRoom(project, invalid)).rejects.toThrow()
+    expect(request).toHaveBeenCalledTimes(1)
+  })
+
+  it("saves the transformed room and furniture in the same revision", async () => {
+    const { saveRoom } = await import("./project-api")
+    const project = { ...sampleProject, revision: 3 }
+    const furniture = project.furniture.map((item) => ({
+      ...item,
+      rotation: 90,
+    }))
+    vi.mocked(request).mockResolvedValue({
+      ...project,
+      room: sampleRoom,
+      furniture,
+      revision: 4,
+    })
+    const saved = await saveRoom(project, sampleRoom, furniture)
+    expect(saved.furniture).toEqual(furniture)
+    expect(request).toHaveBeenCalledExactlyOnceWith({
+      url: `/projects/${project.id}/room`,
+      method: "PUT",
+      data: { room: sampleRoom, furniture, expectedRevision: 3 },
+    })
   })
 
   it("rejects IDs that can change the request path", async () => {

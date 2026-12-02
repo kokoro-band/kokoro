@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test"
 
 import {
   shortcutCombos,
+  shortcutSections,
   shortcuts,
   shortcutText,
   type ShortcutId,
@@ -39,5 +40,43 @@ describe("shortcuts", () => {
         }
       }
     }
+  })
+
+  it("names every key in the guide instead of showing raw key codes", () => {
+    for (const apple of [true, false])
+      for (const id of Object.keys(shortcuts) as ShortcutId[])
+        for (const key of shortcutCombos(id, apple).flat())
+          expect(key, `${id} ${key}`).not.toMatch(/^[A-Z]{4,}$/)
+    expect(shortcutCombos("zoomOut", false)).toEqual([["−"]])
+  })
+
+  it("splits the long arrange list into short sections", () => {
+    const sections = shortcutSections("arrange")
+    expect(sections.length).toBeGreaterThan(1)
+    for (const section of sections) {
+      expect(section.label).toBeTruthy()
+      expect(section.ids.length).toBeLessThanOrEqual(12)
+    }
+    const listed = sections.flatMap((section) => section.ids).sort()
+    const arrange = (Object.keys(shortcuts) as ShortcutId[])
+      .filter((id) => shortcuts[id].group === "arrange")
+      .sort()
+    expect(listed).toEqual(arrange)
+    expect(shortcutSections("app")).toEqual([
+      {
+        label: null,
+        ids: (Object.keys(shortcuts) as ShortcutId[]).filter(
+          (id) => shortcuts[id].group === "app"
+        ),
+      },
+    ])
+  })
+
+  it("folds the room and furniture panel with backslash", () => {
+    expect(shortcuts.toggleNavigator).toMatchObject({
+      keys: ["backslash"],
+      group: "arrange",
+    })
+    expect(shortcutText("toggleNavigator", false)).toBe("\\")
   })
 })

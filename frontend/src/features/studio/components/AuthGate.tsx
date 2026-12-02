@@ -20,6 +20,7 @@ import {
 import { Type } from "@/components/kokoro/Type"
 import { createQueryClient } from "@/lib/query-client"
 import { normalizeApiError } from "@/lib/http-client"
+import { replaceRouteBeforeRender } from "@/lib/hash-route"
 
 type DemoHint = { username: string; password: string }
 
@@ -45,13 +46,43 @@ export function AuthGate({
   if (!required) return <>{children}</>
   if (session)
     return (
-      <AccountWorkspace key={session.username}>{children}</AccountWorkspace>
+      <AccountWorkspace key={session.username} username={session.username}>
+        {children}
+      </AccountWorkspace>
     )
   return <LoginScreen hint={hint} />
 }
 
-function AccountWorkspace({ children }: { children: ReactNode }) {
-  const [client] = useState(createQueryClient)
+const lastAccountKey = "kokoro-last-account-v1"
+
+/** A project link belongs to whoever opened it, so another account starts at home. */
+function leaveOtherAccountProject(username: string) {
+  let previous: string | null = null
+  try {
+    previous = localStorage.getItem(lastAccountKey)
+    localStorage.setItem(lastAccountKey, username)
+  } catch {
+    // Without device storage every sign-in keeps the current page.
+  }
+  if (
+    previous !== null &&
+    previous !== username &&
+    window.location.hash.startsWith("#/project/")
+  )
+    replaceRouteBeforeRender({ name: "home" })
+}
+
+function AccountWorkspace({
+  username,
+  children,
+}: {
+  username: string
+  children: ReactNode
+}) {
+  const [client] = useState(() => {
+    leaveOtherAccountProject(username)
+    return createQueryClient()
+  })
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>
 }
 

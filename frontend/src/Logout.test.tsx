@@ -79,6 +79,7 @@ async function setup() {
 
 describe("signing out", () => {
   it("offers a logout item in the project menu and returns to the login form", async () => {
+    window.location.hash = `#/project/${sampleProject.id}`
     const ui = await setup()
     await ui.click(`${sampleProject.name} 프로젝트 메뉴`)
 

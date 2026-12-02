@@ -12,6 +12,7 @@ import {
 } from "./project-validation"
 import { roomForFurniture } from "./house-navigation"
 import { placementIssues } from "./placement-issues"
+import { forgetLocalProjects } from "./local-project-store"
 import { buildRoomModel, createDraft } from "./room-builder"
 
 const key = "kokoro-remodel-project-v1"
@@ -20,6 +21,7 @@ const setItem = vi.fn((key: string, value: string) => values.set(key, value))
 const removeItem = vi.fn((key: string) => values.delete(key))
 beforeEach(() => {
   values.clear()
+  forgetLocalProjects()
   vi.clearAllMocks()
   vi.stubGlobal("localStorage", {
     getItem: (key: string) => values.get(key) ?? null,
@@ -261,9 +263,10 @@ describe("local project read boundary", () => {
     expect(() => parseStoredProject(saved)).toThrow()
   })
   it("round-trips actual generated room structures through local persistence", async () => {
+    let current = project()
     for (const area of [3, 20, 100]) {
       const room = buildRoomModel(createDraft(area))
-      await saveRoom(project(), room)
+      current = await saveRoom(current, room)
       expect(readSavedProjectWithRecovery().project.room).toEqual(room)
     }
   })

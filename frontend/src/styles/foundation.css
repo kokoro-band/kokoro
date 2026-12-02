@@ -8,6 +8,9 @@
   color-scheme: light;
   --layout-app-bar: var(--seed-dimension-x14);
   --layout-toolbar: var(--seed-dimension-x12);
+  --layout-floating-bar: calc(
+    var(--seed-dimension-x9) + var(--seed-dimension-x2)
+  );
   --layout-navigator: 18rem;
   --layout-inspector: 20rem;
   --layout-content: 56rem;
@@ -15,6 +18,34 @@
   --z-overlay: 1;
   --z-overlay-raised: 2;
   --z-modal: 3;
+}
+
+/*
+ * SEED는 html에 data-seed-color-mode를 붙여 이 값을 다시 정하므로 같은 선택자로
+ * 덮어씁니다.
+ */
+:root,
+:root[data-seed-color-mode] {
+  /*
+   * 글자 대비 보정(WCAG AA 4.5:1). SEED 기본값은 흰 바탕에서 보조 글자 3.4:1,
+   * 오렌지 버튼 위 흰 글자 2.9:1, 빨간 글자 3.8:1이라 이웃한 SEED 팔레트 단계를
+   * 섞어 조금 짙게 씁니다. 색 자체는 SEED 팔레트 안에 머뭅니다.
+   */
+  --seed-color-fg-neutral-subtle: color-mix(
+    in srgb,
+    var(--seed-color-palette-gray-700) 40%,
+    var(--seed-color-palette-gray-800)
+  );
+  --seed-color-fg-placeholder: var(--seed-color-fg-neutral-subtle);
+  --seed-color-bg-brand-solid: color-mix(
+    in srgb,
+    var(--seed-color-palette-carrot-700),
+    var(--seed-color-palette-carrot-800)
+  );
+  --seed-color-bg-brand-solid-pressed: var(--seed-color-palette-carrot-800);
+  --seed-color-fg-brand: var(--seed-color-bg-brand-solid);
+  --seed-color-fg-critical: var(--seed-color-palette-red-800);
+  --seed-color-fg-warning: var(--seed-color-palette-yellow-800);
 }
 
 *,
@@ -60,6 +91,10 @@ body .seed-bottom-sheet__content {
   overflow-wrap: break-word;
 }
 
+body .seed-content-dialog__body:last-child {
+  padding-bottom: var(--seed-dimension-x6);
+}
+
 /*
  * 좁은 화면에서 SEED 대화상자는 화면의 90%만 쓰고 안쪽 여백도 24px이라 쓸 자리가
  * 줄어듭니다. 바깥 여백은 8px, 안쪽 여백은 16px로 줄입니다.
@@ -100,7 +135,6 @@ select {
 }
 
 .command-review-body,
-.replace-project-body,
 .command-review-candidates {
   display: flex;
   flex-direction: column;
@@ -187,7 +221,8 @@ select {
 
 .panel-intro {
   margin: 0;
-  padding: 0 var(--seed-dimension-x4) var(--seed-dimension-x2);
+  padding: var(--seed-dimension-x3) var(--seed-dimension-x4)
+    var(--seed-dimension-x1);
 }
 
 .panel-footer {
@@ -396,9 +431,125 @@ select {
   }
 }
 
+.choice-key {
+  margin-left: var(--seed-dimension-x1);
+  padding: 0 var(--seed-dimension-x1);
+  font: inherit;
+  color: var(--seed-color-fg-neutral-subtle);
+  border: 1px solid var(--line);
+  border-radius: var(--seed-radius-r1);
+}
+
 .toolbar-choice {
   display: flex;
   flex: none;
   align-items: center;
   gap: var(--seed-dimension-x0_5);
+}
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--seed-dimension-x3);
+}
+
+.page-header-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seed-dimension-x2);
+  min-width: 0;
+}
+
+.page-header-text h1 {
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+.page-header-text p {
+  margin: 0;
+  max-width: 40rem;
+}
+
+.page-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--seed-dimension-x2);
+}
+
+.dialog-form {
+  display: contents;
+}
+
+.dialog-error {
+  margin-block-start: var(--seed-dimension-x3);
+}
+
+.dialog-error:first-child {
+  margin-block-start: 0;
+}
+
+.search-field {
+  min-width: 0;
+}
+
+.select-field {
+  min-width: 0;
+}
+
+.select-field-trigger {
+  min-width: 10rem;
+}
+
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--seed-dimension-x1_5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.search-key {
+  padding: 0 var(--seed-dimension-x2);
+  font: inherit;
+  color: var(--seed-color-fg-neutral-subtle);
+  border: 1px solid var(--line);
+  border-radius: var(--seed-radius-r1);
+}
+
+.home-main .seed-tabs__list {
+  background: transparent;
+}
+
+.home-main .seed-tabs__list--triggerLayout_hug {
+  padding-inline: 0;
+}
+
+/* Chip Tabs 목록의 양옆 여백은 스크롤 안개 자리예요. 그 여백만큼 밖으로 빼서 첫 칩이 본문과 같은 선에서 시작하게 합니다. */
+.space-tabs {
+  margin-inline: calc(-1 * var(--seed-dimension-x4));
+}
+
+.empty-state {
+  padding-block: var(--seed-dimension-x12);
+  background: var(--seed-color-bg-layer-default);
+  border: 1px solid var(--line);
+  border-radius: var(--seed-radius-r3);
+}
+
+@media (hover: none) {
+  .choice-key,
+  .search-key {
+    display: none;
+  }
+}
+
+/* SEED 슬라이더 손잡이는 20px이라 손가락과 마우스로 잡는 영역만 28px로 넓힙니다. */
+.seed-slider__thumb::before {
+  position: absolute;
+  inset: calc(-1 * var(--seed-dimension-x1));
+  content: "";
 }

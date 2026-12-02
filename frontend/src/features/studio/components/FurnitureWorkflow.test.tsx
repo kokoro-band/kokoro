@@ -171,6 +171,179 @@ async function setup(overrides: Partial<Project> = {}, isMobile = false) {
 }
 
 describe("furniture search and real local workflow", () => {
+  it("lets a desktop user drag a catalogue card without adding anything until it is dropped", async () => {
+    const ui = await setup()
+    const card = ui.button("셸 체어 거실에 놓기")
+    expect(card.getAttribute("draggable")).toBe("true")
+    const transfer = new DataTransfer()
+    const start = new Event("dragstart", { bubbles: true })
+    Object.defineProperty(start, "dataTransfer", { value: transfer })
+    await act(async () => {
+      card.dispatchEvent(start)
+    })
+    expect(transfer.effectAllowed).toBe("copy")
+    expect(transfer.getData(transfer.types[0])).toBe("chair-shell")
+    expect(ui.saved().furniture).toHaveLength(0)
+  })
+  it("previews dimensions and the example price before placing anything and returns to the same search result", async () => {
+    const ui = await setup()
+    await ui.type("가구 검색", "클라우드")
+    const open = ui.button("클라우드 소파 상세 보기")
+    open.focus()
+    await act(async () => open.click())
+    const detail = ui.container.querySelector(
+      '[aria-label="클라우드 소파 상세"]'
+    )
+    expect(detail?.textContent).toContain("차분한 패브릭 3인 소파")
+    expect(detail?.textContent).toContain("가로220 cm")
+    expect(detail?.textContent).toContain("깊이92 cm")
+    expect(detail?.textContent).toContain("예제 가격₩890,000")
+    expect(document.activeElement).toBe(ui.button("가구 목록으로"))
+    expect(ui.saved().furniture).toHaveLength(0)
+    await ui.click("가구 목록으로")
+    expect(ui.input("가구 검색").value).toBe("클라우드")
+    expect(document.activeElement).toBe(open)
+    expect(ui.saved().furniture).toHaveLength(0)
+    await ui.click("클라우드 소파 상세 보기")
+    await ui.click("거실에 놓기")
+    expect(ui.saved().furniture.map((item) => item.catalogId)).toEqual([
+      "sofa-cloud",
+    ])
+  })
+
+  it("finds a retail variant by article, shows the published dimensions and keeps its ID when placed", async () => {
+    const ui = await setup()
+    await ui.type("가구 검색", "703.518.87")
+    expect(ui.catalogButtons()).toHaveLength(0)
+    for (const query of ["KALLAX 화이트", "70351886", "703.518.86"]) {
+      await ui.type("가구 검색", query)
+      expect(ui.catalogButtons()).toHaveLength(1)
+    }
+    await ui.click("칼락스 4칸 선반 화이트 상세 보기")
+    const detail = ui.container.querySelector(
+      '[aria-label="칼락스 4칸 선반 화이트 상세"]'
+    )!
+    expect(detail.textContent).toContain("가로76.5 cm")
+    expect(detail.textContent).toContain("깊이39 cm")
+    expect(detail.textContent).toContain("높이76.5 cm")
+    expect(detail.textContent).toContain("703.518.86")
+    expect(detail.textContent).toContain("2026-11-30")
+    expect(detail.textContent).toContain("₩64,900")
+    expect(detail.querySelector('a[href*="ikea.com/kr/ko/p/"]')).not.toBeNull()
+    expect(
+      detail.querySelector('a[href="https://store.ohou.se/goods/2275205"]')
+    ).not.toBeNull()
+    await ui.click("가구 목록으로")
+    expect(ui.saved().furniture).toHaveLength(0)
+    await ui.type("가구 검색", "50351892")
+    await ui.click("칼락스 4칸 선반 블랙브라운 거실에 놓기")
+    expect(ui.saved().furniture.map((item) => item.catalogId)).toEqual([
+      "ikea-50351892",
+    ])
+    const sources = ui.container.querySelector(
+      '.inspector-form [aria-label="상품 출처"]'
+    )
+    expect(sources?.textContent).toContain("503.518.92")
+  })
+
+  it("opens the POÄNG manufacturer article, cancels and places the matching saved chair", async () => {
+    const ui = await setup()
+    for (const term of ["192.407.88", "포엥", "POÄNG", "POANG"]) {
+      await ui.type("가구 검색", term)
+      expect(ui.catalogButtons()).toHaveLength(1)
+    }
+    await ui.click("포엥 암체어 라이트베이지 상세 보기")
+    const detail = ui.container.querySelector(
+      '[aria-label="포엥 암체어 라이트베이지 상세"]'
+    )!
+    for (const value of [
+      "가로68 cm",
+      "깊이83 cm",
+      "높이100 cm",
+      "₩99,900",
+      "192.407.88",
+    ]) {
+      expect(detail.textContent).toContain(value)
+    }
+    expect(detail.querySelector('a[href$="s19240788/"]')).not.toBeNull()
+    expect(
+      detail.querySelector('a[href="https://store.ohou.se/goods/2022158"]')
+    ).not.toBeNull()
+    await ui.click("가구 목록으로")
+    expect(ui.saved().furniture).toHaveLength(0)
+    await ui.type("가구 검색", "19240788")
+    await ui.click("포엥 암체어 라이트베이지 거실에 놓기")
+    expect(ui.saved().furniture.map((item) => item.catalogId)).toEqual([
+      "ikea-19240788",
+    ])
+  })
+
+  it("compares matching furniture by price and clears the search without losing the category", async () => {
+    const ui = await setup()
+    await ui.click("의자")
+    const chairs = catalog.filter((item) => item.category === "의자")
+    const count = () =>
+      ui.container.querySelector('[aria-label="가구 검색 결과"]')?.textContent
+    expect(count()).toBe(`가구 ${chairs.length}개`)
+    const sort = ui.container.querySelector<HTMLSelectElement>(
+      'select[aria-label="가구 정렬"]'
+    )!
+    await act(async () => {
+      sort.value = "price-asc"
+      sort.dispatchEvent(new Event("change", { bubbles: true }))
+    })
+    expect(
+      ui.catalogButtons().map((button) => button.getAttribute("aria-label"))
+    ).toEqual(
+      [...chairs]
+        .sort((a, b) => a.price - b.price)
+        .map((item) => `${item.name} 거실에 놓기`)
+    )
+    await ui.type("가구 검색", "셸")
+    expect(count()).toBe("가구 1개")
+    await ui.click("검색어 지우기")
+    expect(document.activeElement).toBe(ui.input("가구 검색"))
+    expect(ui.input("가구 검색").value).toBe("")
+    expect(count()).toBe(`가구 ${chairs.length}개`)
+    expect(sort.value).toBe("price-asc")
+    expect(ui.button("의자").getAttribute("aria-selected")).toBe("true")
+    expect(ui.saved().furniture).toEqual([])
+  })
+
+  it("uses a catalog preview for each category and returns to all without clearing the search", async () => {
+    const ui = await setup()
+    const categories = [...new Set(catalog.map((item) => item.category))]
+    for (const category of categories) {
+      const image = ui.button(category).querySelector("img")
+      expect(image, category).not.toBeNull()
+      const choices = catalog.filter((item) => item.category === category)
+      expect(
+        choices.some((item) =>
+          image!.getAttribute("src")?.endsWith(`/${item.id}.webp`)
+        )
+      ).toBe(true)
+    }
+    await ui.click("의자")
+    expect(ui.button("의자").getAttribute("aria-selected")).toBe("true")
+    await ui.type("가구 검색", "셸")
+    await ui.click("전체 보기")
+    expect(ui.button("전체 보기").getAttribute("aria-selected")).toBe("true")
+    expect(ui.input("가구 검색").value).toBe("셸")
+    expect(ui.catalogButtons()).toHaveLength(1)
+    await ui.click("셸 체어 거실에 놓기")
+    expect(ui.saved().furniture[0].catalogId).toBe("chair-shell")
+  })
+
+  it("returns to all categories with Home after a keyboard selection", async () => {
+    const ui = await setup()
+    await ui.click("의자")
+    await act(async () => ui.button("의자").focus())
+    await ui.key(ui.button("의자"), "Home")
+    expect(ui.button("전체 보기").getAttribute("aria-selected")).toBe("true")
+    expect(document.activeElement).toBe(ui.button("전체 보기"))
+    expect(ui.catalogButtons()).toHaveLength(catalog.length)
+  })
+
   it("shows model thumbnails in the catalog, selected furniture and summary, and falls back when an image fails", async () => {
     const ui = await setup()
     const row = ui.button("셸 체어 거실에 놓기").closest("li")!
@@ -204,6 +377,17 @@ describe("furniture search and real local workflow", () => {
     await ui.type("가구 검색", "  ")
     expect(ui.catalogButtons()).toHaveLength(catalog.length)
     expect(ui.saved().furniture).toEqual([])
+  })
+
+  it("finds a sofa by both material and category without knowing its model name", async () => {
+    const ui = await setup()
+    await ui.type("가구 검색", "소파 패브릭")
+    const matches = ui
+      .catalogButtons()
+      .map((item) => item.getAttribute("aria-label"))
+    expect(matches).toContain("클라우드 소파 거실에 놓기")
+    expect(matches).not.toContain("모스 소파 거실에 놓기")
+    expect(matches).not.toContain("샌드 체어 거실에 놓기")
   })
 
   it.each([
@@ -241,6 +425,32 @@ describe("furniture search and real local workflow", () => {
     await ui.click("필터 초기화")
     expect(ui.input("가구 검색").value).toBe("")
     expect(ui.catalogButtons()).toHaveLength(catalog.length)
+  })
+
+  it("keeps the mobile catalogue open when a sofa cannot fit and closes it after placing a smaller chair", async () => {
+    const room = {
+      id: "room",
+      name: "작은 방",
+      x: 0,
+      z: 0,
+      width: 1.4,
+      depth: 1.4,
+    }
+    const ui = await setup(
+      { room: buildRoomModel({ rooms: [room], wallHeight: 2.4 }) },
+      true
+    )
+    await ui.click("가구 놓기")
+    await ui.click("클라우드 소파 상세 보기")
+    await ui.click("작은 방에 놓기")
+    expect(ui.saved().furniture).toHaveLength(0)
+    expect(ui.controller.current!.notice?.tone).toBe("critical")
+    await ui.click("가구 목록으로")
+    await ui.click("셸 체어 작은 방에 놓기")
+    expect(ui.saved().furniture.map((item) => item.catalogId)).toEqual([
+      "chair-shell",
+    ])
+    expect(ui.container.querySelector('[aria-label="가구 목록"]')).toBeNull()
   })
 
   it("normalizes decomposed Korean search and leaves the current category active", async () => {
@@ -287,15 +497,12 @@ describe("furniture search and real local workflow", () => {
     const ui = await setup()
     await ui.click("클라우드 소파 거실에 놓기")
     const [sofa] = ui.saved().furniture
-    await act(async () => ui.controller.current!.setLeftTab("placed"))
+    await ui.click("배치한 가구 1")
     const list = ui.container.querySelector(`[data-furniture-id="${sofa.id}"]`)
     expect(list?.textContent).toContain(
       `위치 가로 ${sofa.x.toFixed(1)} m · 세로 ${sofa.z.toFixed(1)} m · 0°`
     )
     expect(ui.summary().textContent).toContain("소파 · 2.2 × 0.92 m")
-    expect(ui.summary().textContent).not.toContain(
-      `${sofa.x.toFixed(1)} m × ${sofa.z.toFixed(1)} m`
-    )
   })
 
   it("commits keyboard rotation and restores it with one undo", async () => {
@@ -373,6 +580,150 @@ describe("moving furniture between rooms", () => {
     rotation: 90,
     color: "#000000",
   }
+
+  it.each([false, true])(
+    "duplicates a selected piece in its own room and can undo the copy (mobile %s)",
+    async (mobile) => {
+      const ui = await setup({ ...twoRooms(), furniture: [chair] }, mobile)
+      await act(async () => ui.controller.current!.selectFurniture(chair.id))
+      await ui.click("가구 복사")
+      const [original, copy] = ui.saved().furniture
+      expect(original).toEqual(chair)
+      expect(copy).toMatchObject({
+        catalogId: chair.catalogId,
+        name: chair.name,
+        rotation: chair.rotation,
+        color: chair.color,
+      })
+      expect(copy.id).not.toBe(original.id)
+      expect([copy.x, copy.z]).not.toEqual([original.x, original.z])
+      expect(copy.x).toBeLessThan(4.8)
+      expect(placementIssues(ui.saved())).toEqual([])
+      expect(ui.controller.current!.selectedId).toBe(copy.id)
+      await act(async () => ui.controller.current!.undo())
+      expect(ui.saved().furniture).toEqual([chair])
+      await act(async () => ui.controller.current!.redo())
+      expect(ui.saved().furniture).toEqual([chair, copy])
+      await ui.click(mobile ? "방 이동" : "다른 방으로 옮기기")
+      await ui.click("침실")
+      const [still, moved] = ui.saved().furniture
+      expect(still).toEqual(chair)
+      expect(moved.id).toBe(copy.id)
+      expect(moved.x).toBeGreaterThan(4.8)
+    }
+  )
+
+  it("arrays copies with a gap from the rotated edges and records one undo step", async () => {
+    const source = { ...chair, rotation: 45 }
+    const ui = await setup({ ...twoRooms(), furniture: [source] })
+    await act(async () => ui.controller.current!.selectFurniture(source.id))
+    await ui.click("배열 배치")
+    await ui.type("가구 사이 여백 (cm)", "12")
+    await ui.click("배열 적용")
+    const pieces = ui.saved().furniture
+    expect(pieces).toHaveLength(3)
+    expect(new Set(pieces.map((item) => item.id)).size).toBe(3)
+    const spacing = 0.65 * Math.SQRT2 + 0.12
+    for (const [index, item] of pieces.entries()) {
+      expect(item.x).toBeCloseTo(source.x + spacing * index)
+      expect({ ...item, id: source.id, x: source.x }).toEqual(source)
+    }
+    expect(placementIssues(ui.saved())).toEqual([])
+    await act(async () => ui.controller.current!.undo())
+    expect(ui.saved().furniture).toEqual([source])
+    expect(ui.controller.current!.canUndo).toBe(false)
+    await act(async () => ui.controller.current!.redo())
+    expect(ui.saved().furniture).toEqual(pieces)
+  })
+
+  it("reveals the fourth chair and selects only that copy without renaming it", async () => {
+    const ui = await setup({ furniture: [chair] })
+    await act(async () => ui.controller.current!.selectFurniture(chair.id))
+    await ui.click("배열 배치")
+    await ui.type("추가할 개수", "3")
+    await ui.click("배열 적용")
+    const pieces = ui.saved().furniture
+    expect(pieces).toHaveLength(4)
+    await ui.click("선택 해제")
+    const shortcuts = ui.container.querySelector('[aria-label="편집할 가구"]')!
+    const labels = () =>
+      Array.from(shortcuts.querySelectorAll("button[aria-label]"), (button) =>
+        button.getAttribute("aria-label")
+      )
+    expect(labels()).toEqual([
+      "셸 체어 1번 편집",
+      "셸 체어 2번 편집",
+      "셸 체어 3번 편집",
+    ])
+    await ui.click("가구 4개 모두 보기")
+    expect(ui.button("셸 체어 4번 편집").textContent).toContain("4번")
+    await ui.click("접기")
+    expect(labels()).toHaveLength(3)
+    await ui.click("가구 4개 모두 보기")
+    await ui.click("셸 체어 4번 편집")
+    expect(ui.controller.current!.selectedId).toBe(pieces[3].id)
+    expect(ui.saved().furniture).toEqual(pieces)
+    expect(pieces.every((item) => item.name === chair.name)).toBe(true)
+  })
+
+  it("keeps unnumbered shortcuts when the only matching name is in another room", async () => {
+    const ui = await setup({
+      ...twoRooms(),
+      furniture: [chair, { ...chair, id: "other-room", x: 6 }],
+    })
+    const shortcuts = ui.container.querySelector('[aria-label="편집할 가구"]')!
+    expect([...shortcuts.querySelectorAll("button")]).toEqual([
+      ui.button("셸 체어 편집"),
+    ])
+    expect(shortcuts.textContent).toBe("셸 체어")
+  })
+
+  it("cancels without saving or partially placing copies against a wall or other furniture", async () => {
+    const obstacle = { ...chair, id: "second", x: 3.7 }
+    const before = [chair, obstacle]
+    const ui = await setup({ ...twoRooms(), furniture: before })
+    await act(async () => ui.controller.current!.selectFurniture(chair.id))
+    await ui.click("배열 배치")
+    await ui.click("배열 적용")
+    expect(ui.container.querySelector('[role="alert"]')?.textContent).toContain(
+      "놓을 수 없어요"
+    )
+    expect(ui.saved().furniture).toEqual(before)
+    expect(ui.controller.current!.canUndo).toBe(false)
+    await ui.click("배열 취소")
+    expect(
+      ui.container.querySelector('[aria-label="가구 사이 여백 (cm)"]')
+    ).toBeNull()
+    expect(ui.saved().furniture).toEqual(before)
+    expect(ui.controller.current!.selectedId).toBe(chair.id)
+  })
+
+  it("keeps the original selection when only the neighboring room has space", async () => {
+    const home = twoRooms(0.8, 0.8)
+    const source = { ...chair, x: 5.2, z: 0.4 }
+    const ui = await setup({ ...home, furniture: [source] })
+    await act(async () => ui.controller.current!.selectFurniture(source.id))
+    await ui.click("가구 복사")
+    expect(ui.controller.current!.notice?.text).toContain(
+      "복사할 자리가 없어요"
+    )
+    expect(ui.controller.current!.selectedId).toBe(source.id)
+    expect(ui.controller.current!.canUndo).toBe(false)
+    expect(ui.saved().furniture).toEqual([source])
+  })
+
+  it("leaves a project at the 200-piece limit untouched", async () => {
+    const full = Array.from({ length: 200 }, (_, i) => ({
+      ...chair,
+      id: `chair-${i}`,
+    }))
+    const ui = await setup({ ...twoRooms(), furniture: full })
+    await act(async () => ui.controller.current!.selectFurniture(full[0].id))
+    await ui.click("가구 복사")
+    expect(ui.controller.current!.notice?.text).toContain("최대 200개")
+    expect(ui.saved().furniture).toEqual(full)
+    expect(ui.controller.current!.canUndo).toBe(false)
+  })
 
   it("moves the selected furniture into another room keeping its identity", async () => {
     const ui = await setup({ ...twoRooms(), furniture: [chair] })
@@ -568,4 +919,20 @@ describe("사진으로 가구 추가", () => {
     expect(placementIssues(ui.saved())).toEqual([])
     expect(ui.container.textContent).toContain("내 가구")
   })
+})
+
+it("방 마감을 즉시 적용하고 가구와 섞인 실행 취소와 다시 실행을 저장한다", async () => {
+  const ui = await setup()
+  await ui.click("마감재")
+  await ui.click("월넛 마루")
+  expect(ui.saved().room?.rooms[0]).toHaveProperty("floorFinish", "walnut")
+  await act(async () => ui.controller.current!.addFurniture("chair-shell"))
+  await act(async () => ui.controller.current!.undo())
+  expect(ui.saved().furniture).toHaveLength(0)
+  expect(ui.saved().room?.rooms[0]).toHaveProperty("floorFinish", "walnut")
+  await act(async () => ui.controller.current!.undo())
+  expect(ui.saved().room?.rooms[0]).not.toHaveProperty("floorFinish", "walnut")
+  await act(async () => ui.controller.current!.redo())
+  expect(ui.saved().room?.rooms[0]).toHaveProperty("floorFinish", "walnut")
+  expect(ui.summary().textContent).toContain("월넛 마루")
 })

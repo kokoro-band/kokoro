@@ -11,7 +11,8 @@ import {
   IconHouseLine,
   IconPlusLine,
   IconSlider2HorizontalLine,
-  IconSparkle2Line,
+  IconDot3HorizontalChatbubbleLeftLine,
+  IconSquare2StackedLine,
   IconTrashcanLine,
   IconXmarkLine,
 } from "@karrotmarket/react-monochrome-icon"
@@ -35,6 +36,7 @@ import {
 } from "@/features/studio/house-navigation"
 import { shortcutText } from "@/features/studio/shortcuts"
 import { placementIssues } from "@/features/studio/placement-issues"
+import { canDropFurniture } from "../furniture-motion"
 import { nudgeDirection } from "@/features/studio/keyboard-nudge"
 import type { Furniture, Point2 } from "@/features/studio/types"
 
@@ -42,6 +44,7 @@ import { AssistantPanel } from "./AssistantPanel"
 import { FurnitureInspector } from "./FurnitureInspector"
 import { FurnitureRoomMenu } from "./FurnitureRoomMenu"
 import { FurnitureThumb } from "./FurnitureThumb"
+import { FurnitureShortcuts } from "./FurnitureShortcuts"
 import { HouseMap } from "./HouseMap"
 import { PhotoFurnitureDialog } from "./PhotoFurnitureDialog"
 import { RoomNavigator } from "./RoomNavigator"
@@ -93,6 +96,7 @@ export function ArrangeView({
   const viewForwardRef = useRef<Point2>([0, -1])
   const assistantInputRef = useRef<HTMLTextAreaElement>(null)
   const navigatorRef = useRef<HTMLElement>(null)
+  const selectionPanelRef = useRef<HTMLDivElement>(null)
   const sheetRef = useRef<HTMLDivElement>(null)
   // 모달 시트 밖의 메뉴는 보조기기에서 숨겨지므로 시트 안에 그립니다. 메뉴의
   // 포털은 처음 붙을 때 한 번만 자리를 정하고, 부모의 ref는 자식 효과보다 늦게
@@ -232,6 +236,9 @@ export function ArrangeView({
   }
 
   const selectedRoom = selected ? roomForFurniture(rooms, selected) : -1
+  const selectedRoomName = rooms.length
+    ? (rooms[selectedRoom]?.name ?? "방 밖")
+    : undefined
   const moveTargets = rooms.flatMap((entry, index) =>
     index === selectedRoom ? [] : [{ index, name: entry.name }]
   )
@@ -290,6 +297,9 @@ export function ArrangeView({
   useShortcut("nudge", commitKeyboardMove, { enabled: hasHouse, keyup: true })
   useShortcut("rotate", () => rotate(90), { enabled: hasSelection })
   useShortcut("rotateBack", () => rotate(-90), { enabled: hasSelection })
+  useShortcut("duplicateFurniture", studio.duplicateSelected, {
+    enabled: hasSelection,
+  })
   useShortcut("deleteFurniture", deleteSelected, { enabled: hasSelection })
   useShortcut(
     "arrangeEscape",
@@ -348,8 +358,10 @@ export function ArrangeView({
       onRoomChange={changeRoom}
       onTabChange={studio.setLeftTab}
       onCategoryChange={studio.setCategory}
+      onSetFinish={studio.setFinish}
       onAddFurniture={addFurniture}
       onAddFromPhoto={() => setPhotoOpen(true)}
+      allowCatalogDrag={!isMobile && studio.mode !== "vr"}
       onSelectFurniture={selectFurniture}
       issues={issues}
       onSelectIssue={selectIssue}
@@ -365,10 +377,10 @@ export function ArrangeView({
       onPlace={placeSelected}
       onPreview={(update) => studio.previewSelected(update)}
       onCommitPreview={commitMove}
+      onDuplicate={studio.duplicateSelected}
+      onArray={studio.arraySelected}
       onDelete={deleteSelected}
-      roomName={
-        rooms.length > 0 ? (rooms[selectedRoom]?.name ?? "방 밖") : undefined
-      }
+      roomName={selectedRoomName}
       moveTargets={isMobile && !sheetElement ? [] : moveTargets}
       onMoveToRoom={moveToRoom}
       menuContainer={isMobile ? sheetMenuContainer : undefined}
@@ -382,21 +394,40 @@ export function ArrangeView({
       <Type variant="description" as="p">
         화면이나 목록에서 가구를 누르면 여기서 위치와 방향을 바꿀 수 있어요.
       </Type>
-      <ul className="inspector-tips">
-        <li>
-          <Type variant="description">2번 가구 이동 도구로 끌어서 옮겨요.</Type>
-        </li>
-        <li>
-          <Type variant="description">
-            {shortcutText("undo")}로 방금 한 일을 되돌릴 수 있어요.
-          </Type>
-        </li>
-        <li>
-          <Type variant="description">
-            {shortcutText("guide")}를 누르면 단축키를 모두 볼 수 있어요.
-          </Type>
-        </li>
-      </ul>
+      {!isMobile && (
+        <FurnitureShortcuts
+          key={roomIndex ?? "house"}
+          items={studio.project.furniture}
+          rooms={rooms}
+          roomIndex={roomIndex}
+          onSelect={(id) => {
+            selectionPanelRef.current?.focus()
+            selectFurniture(id)
+          }}
+        />
+      )}
+      <details className="inspector-help">
+        <summary>
+          <Type variant="label">편집 단축키</Type>
+        </summary>
+        <ul className="inspector-tips">
+          <li>
+            <Type variant="description">
+              2번 가구 이동 도구로 끌어서 옮겨요.
+            </Type>
+          </li>
+          <li>
+            <Type variant="description">
+              {shortcutText("undo")}로 방금 한 일을 되돌릴 수 있어요.
+            </Type>
+          </li>
+          <li>
+            <Type variant="description">
+              {shortcutText("guide")}를 누르면 단축키를 모두 볼 수 있어요.
+            </Type>
+          </li>
+        </ul>
+      </details>
     </div>
   )
 
@@ -424,6 +455,10 @@ export function ArrangeView({
       project={studio.project}
       focusRoom={room}
       selectedId={studio.selectedId}
+      selectionActions={{
+        rotate: () => rotate(90),
+        duplicate: studio.duplicateSelected,
+      }}
       mode={studio.mode}
       isMobile={isMobile}
       canUndo={studio.canUndo}
@@ -433,6 +468,17 @@ export function ArrangeView({
       onRedo={redo}
       onFullscreenError={studio.reportFullscreenError}
       onSelect={selectSceneFurniture}
+      catalogPlacement={
+        !isMobile && studio.mode !== "vr"
+          ? {
+              canPlace: (item) => canDropFurniture(studio.project, item, room),
+              place: (item) => {
+                if (studio.dropFurniture(item, room))
+                  setInspectorTab("selection")
+              },
+            }
+          : undefined
+      }
       onEnterRoom={changeRoom}
       onShowHouse={() => changeRoom(null)}
       viewForwardRef={viewForwardRef}
@@ -488,20 +534,36 @@ export function ArrangeView({
               className="selection-bar"
               aria-label="선택한 가구 빠른 도구"
             >
-              <FurnitureThumb
-                catalogId={selected.catalogId}
-                category={selected.category}
-                color={selected.color}
-              />
-              <Type
-                variant="label"
-                as="p"
-                className="selection-bar-name"
-                maxLines={1}
-                title={selected.name}
+              <button
+                type="button"
+                className="selection-bar-identity"
+                aria-label={`${selected.name} 자세히`}
+                aria-description={selectedRoomName ?? selected.category}
+                onClick={() => setSheet("selection")}
               >
-                {selected.name}
-              </Type>
+                <FurnitureThumb
+                  catalogId={selected.catalogId}
+                  category={selected.category}
+                  color={selected.color}
+                />
+                <span className="selection-bar-name">
+                  <Type variant="label" maxLines={1} title={selected.name}>
+                    {selected.name}
+                  </Type>
+                  <Type variant="caption" maxLines={1}>
+                    {selectedRoomName ?? selected.category}
+                  </Type>
+                </span>
+              </button>
+              <ActionButton
+                variant="ghost"
+                size="small"
+                layout="iconOnly"
+                aria-label="가구 복사"
+                onClick={studio.duplicateSelected}
+              >
+                <Icon svg={<IconSquare2StackedLine />} size="x5" />
+              </ActionButton>
               {moveTargets.length > 0 && (
                 <FurnitureRoomMenu
                   targets={moveTargets}
@@ -527,13 +589,6 @@ export function ArrangeView({
                 onClick={deleteSelected}
               >
                 <Icon svg={<IconTrashcanLine />} size="x5" />
-              </ActionButton>
-              <ActionButton
-                variant="neutralWeak"
-                size="small"
-                onClick={() => setSheet("selection")}
-              >
-                자세히
               </ActionButton>
               <ActionButton
                 variant="ghost"
@@ -563,7 +618,7 @@ export function ArrangeView({
               size="medium"
               onClick={openAssistant}
             >
-              <PrefixIcon svg={<IconSparkle2Line />} />
+              <PrefixIcon svg={<IconDot3HorizontalChatbubbleLeftLine />} />
               AI 배치
             </ActionButton>
             {selected && (
@@ -648,7 +703,12 @@ export function ArrangeView({
             <TabsTrigger value="selection">선택한 가구</TabsTrigger>
             <TabsTrigger value="assistant">AI 배치</TabsTrigger>
           </TabsList>
-          <TabsContent value="selection" className="inspector-panel">
+          <TabsContent
+            value="selection"
+            className="inspector-panel"
+            ref={selectionPanelRef}
+            tabIndex={-1}
+          >
             {selection}
           </TabsContent>
           <TabsContent value="assistant" className="inspector-panel">

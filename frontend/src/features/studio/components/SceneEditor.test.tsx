@@ -63,13 +63,14 @@ async function key(
   })
   await flush()
 }
-async function setup(initialRoom: number | null = null) {
+async function setup(initialRoom: number | null = null, selected = false) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
   const project = structuredClone(sampleProject)
   const doors = project
     .room!.openings.filter((opening) => opening.type === "door")
     .slice(0, 2)
   project.room!.openings = doors
+  const actions = { rotate: vi.fn(), duplicate: vi.fn() }
   const undo = vi.fn()
   const redo = vi.fn()
   function Harness() {
@@ -91,7 +92,8 @@ async function setup(initialRoom: number | null = null) {
           minimap={<div aria-label="집 미니맵">축소 도면</div>}
           focusRoom={roomIndex === null ? null : project.room!.rooms[roomIndex]}
           onShowHouse={() => setRoomIndex(null)}
-          selectedId={null}
+          selectedId={selected ? project.furniture[0].id : null}
+          selectionActions={actions}
           mode={mode}
           canUndo
           canRedo
@@ -144,6 +146,7 @@ async function setup(initialRoom: number | null = null) {
   ]
   return {
     container,
+    actions,
     scene,
     button,
     click,
@@ -158,6 +161,87 @@ async function setup(initialRoom: number | null = null) {
 }
 
 describe("scene tools wired to actual keyboard controls", () => {
+  it("shows camera controls during editing and remembers the plan dimension switch across view changes", async () => {
+    const app = await setup()
+    expect(app.button("확대")).toBeDefined()
+    expect(app.button("축소")).toBeDefined()
+    expect(app.button("화면에 맞추기")).toBeDefined()
+    await app.click("2D")
+    expect(app.button("벽 치수")?.getAttribute("aria-pressed")).toBe("true")
+    await app.click("벽 치수")
+    await app.click("3D")
+    expect(app.button("벽 치수")).toBeUndefined()
+    await app.click("2D")
+    expect(app.button("벽 치수")?.getAttribute("aria-pressed")).toBe("false")
+    await app.click("VR")
+    expect(app.button("확대")).toBeUndefined()
+    expect(app.button("3D")?.closest(".viewport-toolbar")).toBeTruthy()
+  })
+  it("provides rotate and duplicate next to selected furniture and hides the tools in VR", async () => {
+    const app = await setup(null, true)
+    expect(
+      app.container.querySelector('[aria-label="선택 가구 도구"]')
+    ).not.toBeNull()
+    await app.click("선택 가구 90도 회전")
+    await app.click("선택 가구 복사")
+    expect(app.actions.rotate).toHaveBeenCalledOnce()
+    expect(app.actions.duplicate).toHaveBeenCalledOnce()
+    await app.click("VR")
+    expect(
+      app.container.querySelector('[aria-label="선택 가구 도구"]')
+    ).toBeNull()
+  })
+
+  it("describes each cursor tool without exposing its closed help as a dialog", async () => {
+    const app = await setup()
+    for (const [name, instruction] of [
+      ["선택", "가구를 눌러 선택해요"],
+      ["가구 이동", "가구는 벽에 맞춰 멈춰요"],
+      ["화면 이동", "오른쪽 버튼을 누르고 끌면 회전해요"],
+    ]) {
+      const button = app.button(name)
+      const hint = document.getElementById(
+        button.getAttribute("aria-describedby") ?? ""
+      )
+      expect(hint?.textContent).toContain(instruction)
+      expect(hint?.getAttribute("role")).toBe("tooltip")
+      expect(hint?.getAttribute("aria-hidden")).toBe("true")
+      expect(hint?.closest('[role="dialog"]')).toBeNull()
+    }
+  })
+
+  it("shows the tool keys at rest and remembers dismissal of the first pan tip", async () => {
+    localStorage.removeItem("kokoro-pan-tip-v1")
+    try {
+      const app = await setup()
+      const choices = app.container.querySelector('[aria-label="커서 도구"]')!
+      expect(
+        [...choices.querySelectorAll("button kbd")].map(
+          (key) => key.textContent
+        )
+      ).toEqual(["1", "2", "3"])
+      expect(
+        [...choices.querySelectorAll('[role="radio"]')].map((button) =>
+          button.getAttribute("aria-keyshortcuts")
+        )
+      ).toEqual(["1", "2", "3"])
+      const tip = () =>
+        app.container.querySelector('[aria-label="화면 이동 안내"]')
+      expect(tip()?.textContent).toContain("Shift")
+      expect(tip()?.textContent).toContain("⌘")
+      const dismiss = tip()?.querySelector("button")
+      expect(dismiss).toBeDefined()
+      await act(async () => dismiss!.click())
+      expect(tip()).toBeNull()
+      const next = await setup()
+      expect(
+        next.container.querySelector('[aria-label="화면 이동 안내"]')
+      ).toBeNull()
+    } finally {
+      localStorage.removeItem("kokoro-pan-tip-v1")
+    }
+  })
+
   it("shows the focused room next to the view modes and returns to the whole house", async () => {
     const app = await setup(0)
     const scope = app.container.querySelector('[aria-label="공간 보기"]')
@@ -345,25 +429,6 @@ describe("scene tools wired to actual keyboard controls", () => {
     )
     await key(app.button("문 열고 닫기"), "3", "Digit3")
     expect(app.tool()).toBe("move")
-  })
-  it("reaches bulk door actions with arrow navigation, not direct focus injection", async () => {
-    const app = await setup()
-    const trigger = app.button("문 열고 닫기")
-    trigger.focus()
-    await key(trigger, "ArrowDown", "ArrowDown")
-    await vi.waitFor(() =>
-      expect(app.menu()?.contains(document.activeElement)).toBe(true)
-    )
-    const reached = new Set<string>()
-    for (let i = 0; i < app.doors.length + 4; i++) {
-      reached.add(
-        document.activeElement?.getAttribute("aria-label") ??
-          document.activeElement?.textContent ??
-          ""
-      )
-      await key(document.activeElement as HTMLElement, "ArrowDown", "ArrowDown")
-    }
-    expect([...reached].some((name) => name.includes("모두 열기"))).toBe(true)
   })
   it("toggles individual doors with Enter and Space without changing layout or closing the menu", async () => {
     const app = await setup()

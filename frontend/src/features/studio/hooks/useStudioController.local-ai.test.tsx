@@ -102,7 +102,7 @@ async function setup() {
 }
 
 const intent = { version: 1, intents: [{ type: "CLEAR" }] }
-async function ollamaProposal(modelIntent = intent) {
+async function ollamaProposal(modelIntent: object = intent) {
   const app = await setup()
   const fetch = vi.fn().mockResolvedValue(
     new Response(
@@ -203,7 +203,7 @@ it("locks edits synchronously during confirmation and keeps them locked after re
   await act(() => app.get().addFurniture("chair-shell"))
   expect(app.get().project.furniture).toHaveLength(1)
 })
-it("reuses the model intent for candidate selection without running Ollama again", async () => {
+it("reuses the model intent for single-intent candidate selection without an index prefix", async () => {
   const remove = {
     version: 1,
     intents: [{ type: "REMOVE", targetQuery: "소파" }],
@@ -212,7 +212,7 @@ it("reuses the model intent for candidate selection without running Ollama again
   const item = app.initial.furniture[0]
   http.calls[2].resolve(
     response(app.initial, {
-      reply: "1번째 명령의 대상을 선택해 주세요.",
+      reply: "어떤 가구를 바꿀지 골라 주세요.",
       candidates: [{ furnitureId: item.id, name: item.name }],
     })
   )
@@ -423,6 +423,19 @@ it("clears model progress when switching projects and ignores the old reply", as
   expect(app.get().project).toEqual(second)
 })
 
+it("shows the model's rejection as guidance without a confirmation or any change", async () => {
+  const reason = "카탈로그에 없는 가구라서 놓을 수 없어요."
+  const rejection = { version: 1, reject: { reason } }
+  const app = await ollamaProposal(rejection)
+  http.calls[2].resolve(response(app.initial, { reply: reason }))
+  await flush()
+  expect(app.get().project).toEqual(app.initial)
+  expect(app.get().commandReview).toBeNull()
+  expect(app.get().canUndo).toBe(false)
+  expect(app.get().messages.at(-1)?.text).toContain(reason)
+  expect(app.get().busy).toBeNull()
+  expect(http.calls).toHaveLength(3)
+})
 it("preserves the layout and request when the server rejects the model intent", async () => {
   const app = await ollamaProposal()
   http.calls[2].reject(

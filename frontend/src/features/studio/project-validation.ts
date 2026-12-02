@@ -1,3 +1,4 @@
+import { finishCatalog } from "./room-finishes"
 import {
   customFurnitureId,
   furnitureCategories,
@@ -169,7 +170,22 @@ function room(value: unknown): RoomModel {
     const points = list(label.polygon, 512, 3)
     totalPoints += points.length
     check(totalPoints <= 4096)
-    return { name: text(label.name, 80), polygon: polygon(points, bounds) }
+    return {
+      name: text(label.name, 80),
+      polygon: polygon(points, bounds),
+      ...(label.floorFinish != null && {
+        floorFinish: choice(
+          label.floorFinish,
+          Object.keys(finishCatalog.floorFinish)
+        ),
+      }),
+      ...(label.wallFinish != null && {
+        wallFinish: choice(
+          label.wallFinish,
+          Object.keys(finishCatalog.wallFinish)
+        ),
+      }),
+    }
   })
   let origin: RoomModel["source"]
   if (source.source != null) {

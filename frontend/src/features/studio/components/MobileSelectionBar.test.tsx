@@ -41,7 +41,7 @@ const living = sampleProject.room!.rooms.findIndex(
   (room) => room.name === "거실"
 )
 
-async function setup() {
+async function setup(isMobile = true) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
   localStorage.setItem(
     "kokoro-remodel-project-v1",
@@ -59,7 +59,7 @@ async function setup() {
       <ArrangeView
         studio={studio}
         roomIndex={index}
-        isMobile
+        isMobile={isMobile}
         onRoomChange={setIndex}
         onOpenStructure={() => {}}
       />
@@ -112,6 +112,14 @@ async function setup() {
 }
 
 describe("mobile furniture selection", () => {
+  it("shows the selected furniture's room before opening any sheet", async () => {
+    const ui = await setup()
+    await ui.selectOnCanvas("chair-01")
+    expect(ui.bar()?.textContent).toContain("거실")
+    await ui.selectOnCanvas("bed-01")
+    expect(ui.bar()?.textContent).toContain("안방")
+  })
+
   it("shows a compact bar instead of covering the canvas when furniture is picked", async () => {
     const ui = await setup()
     expect(ui.bar()).toBeNull()
@@ -123,7 +131,12 @@ describe("mobile furniture selection", () => {
     const canvas = ui.button("장면")
     expect(canvas.closest('[aria-hidden="true"],[inert]')).toBeNull()
     expect(document.querySelector('[aria-modal="true"]')).toBeNull()
-    for (const name of ["90도 돌리기", "자세히", "가구 빼기", "선택 해제"])
+    for (const name of [
+      "90도 돌리기",
+      "셸 체어 자세히",
+      "가구 빼기",
+      "선택 해제",
+    ])
       expect(ui.button(name, bar).disabled).toBe(false)
   })
 
@@ -142,7 +155,7 @@ describe("mobile furniture selection", () => {
   it("opens the full inspector only on request", async () => {
     const ui = await setup()
     await ui.selectOnCanvas("chair-01")
-    await ui.click("자세히", ui.bar()!)
+    await ui.click("셸 체어 자세히", ui.bar()!)
     const sheet = ui.sheet()!
     expect(sheet.textContent).toContain("위치")
     expect(sheet.querySelector('[role="slider"]')).not.toBeNull()
@@ -164,5 +177,25 @@ describe("mobile furniture selection", () => {
       "plant-01"
     )
     expect(ui.bar()).toBeNull()
+  })
+})
+
+describe("desktop furniture inspector", () => {
+  it("opens an existing item from the current room's previews without adding a copy", async () => {
+    const ui = await setup(false)
+    const previews = ui.container.querySelector<HTMLElement>(
+      '[aria-label="편집할 가구"]'
+    )
+    expect(previews).not.toBeNull()
+    expect(previews!.textContent).not.toContain("리넨 침대")
+    ui.button("클라우드 소파 편집", previews!).focus()
+    await ui.click("클라우드 소파 편집", previews!)
+    expect(ui.controller.current!.selectedId).toBe("sofa-01")
+    expect(document.activeElement).toBe(
+      ui.container
+        .querySelector(".inspector-identity")!
+        .closest('[role="tabpanel"]')
+    )
+    expect(ui.saved().furniture).toHaveLength(sampleProject.furniture.length)
   })
 })

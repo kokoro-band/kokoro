@@ -8,6 +8,7 @@ import { sampleProject } from "../data"
 import { roomCenter } from "../house-navigation"
 import { placementIssues } from "../placement-issues"
 import { buildRoomModel } from "../room-builder"
+import { makeFurniture } from "../project-api"
 import type { Project } from "../types"
 
 type Studio = ReturnType<typeof useStudioController>
@@ -48,6 +49,43 @@ async function setup(project: Project) {
 }
 
 describe("adding furniture from the catalogue", () => {
+  it("drops one chair at the requested floor position and refuses an occupied spot without an extra undo step", async () => {
+    const room = buildRoomModel({
+      rooms: [
+        { id: "a", name: "거실", x: 0, z: 0, width: 4, depth: 4 },
+        { id: "b", name: "서재", x: 4, z: 0, width: 4, depth: 4 },
+      ],
+      wallHeight: 2.4,
+    })
+    const studio = await setup({
+      ...structuredClone(sampleProject),
+      room,
+      furniture: [],
+    })
+    const chair = makeFurniture("chair-shell", 6.35, 2.17)
+    await act(async () => studio().dropFurniture(chair))
+    expect(studio().project.furniture).toEqual([chair])
+    expect(studio().selectedId).toBe(chair.id)
+    for (const [x, z] of [
+      [6.35, 2.17],
+      [4, 2],
+      [-1, 2],
+    ]) {
+      await act(async () =>
+        studio().dropFurniture(makeFurniture("chair-shell", x, z))
+      )
+    }
+    await act(async () =>
+      studio().dropFurniture(makeFurniture("chair-shell", 2, 2), room.rooms[1])
+    )
+    expect(studio().project.furniture).toEqual([chair])
+    expect(studio().selectedId).toBe(chair.id)
+    await act(async () => studio().undo())
+    expect(studio().project.furniture).toEqual([])
+    expect(studio().canUndo).toBe(false)
+    await act(async () => studio().redo())
+    expect(studio().project.furniture).toEqual([chair])
+  })
   it("puts every catalogue item on free floor in the sample living room", async () => {
     const project = { ...structuredClone(sampleProject), id: "catalog-test" }
     const living = project.room!.rooms.find((room) => room.name === "거실")!

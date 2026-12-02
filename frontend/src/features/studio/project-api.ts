@@ -1,3 +1,4 @@
+import { authRequired, currentSession } from "@/lib/auth-session"
 import { request, UPLOAD_TIMEOUT_MS } from "@/lib/http-client"
 
 import { catalog, furnitureSize, sampleProject } from "./data"
@@ -39,10 +40,6 @@ function projectPath(projectId: string) {
     throw new Error("올바르지 않은 프로젝트 ID입니다.")
   }
   return `/projects/${projectId}`
-}
-
-export function readSavedProject(): Project {
-  return readSavedProjectWithRecovery().project
 }
 
 export function readSavedProjectWithRecovery(): {
@@ -89,26 +86,86 @@ function persistProject(project: Project): Project {
   return validated
 }
 
+/** Signed-in builds remember one project per account, so another account never inherits it. */
+function activeProjectKey() {
+  if (!authRequired) return activeProjectStorageKey
+  const session = currentSession()
+  return session ? `${activeProjectStorageKey}:${session.username}` : null
+}
+
 export function readActiveProjectId(): string | null {
+  const key = activeProjectKey()
+  if (!key) return null
   try {
-    return localStorage.getItem(activeProjectStorageKey)
+    return localStorage.getItem(key)
   } catch {
     return null
   }
 }
 
 export function rememberActiveProject(projectId: string) {
+  const key = activeProjectKey()
+  if (!key) return
   try {
-    localStorage.setItem(activeProjectStorageKey, projectId)
+    localStorage.setItem(key, projectId)
   } catch {
     // The open project still works when browser storage is unavailable.
   }
+}
+
+/** Drops a remembered project the server no longer has, such as after a database reset. */
+export function forgetActiveProject() {
+  const key = activeProjectKey()
+  if (!key) return
+  try {
+    localStorage.removeItem(key)
+  } catch {
+    // Nothing was remembered.
+  }
+}
+
+/** The signed-in account's projects, most recently updated first. */
+export function listProjects() {
+  return request<Project[]>({ url: "/projects" }).then((projects) => {
+    if (!Array.isArray(projects))
+      throw new Error("프로젝트 목록을 읽지 못했어요.")
+    return projects.map((project) => validateServerProject(project))
+  })
 }
 
 export function getProject(projectId: string) {
   return request<Project>({ url: projectPath(projectId) }).then((project) =>
     validateServerProject(project, projectId)
   )
+}
+
+export async function renameServerProject(
+  project: Project,
+  name: string
+): Promise<Project> {
+  const revision = requireProjectRevision(project)
+  const result = await request<Project>({
+    url: projectPath(project.id),
+    method: "PATCH",
+    data: { name, expectedRevision: revision },
+  })
+  return validateServerProject(result, project.id, revision + 1)
+}
+
+export async function copyServerProject(
+  project: Project,
+  name: string
+): Promise<Project> {
+  const result = validateServerProject(
+    await request<Project>({
+      url: `${projectPath(project.id)}/duplicate`,
+      method: "POST",
+      data: name ? { name } : {},
+    })
+  )
+  if (result.id === project.id)
+    throw new Error("새 사본의 프로젝트를 확인하지 못했어요.")
+  return result
 }
 
 export function requireProjectRevision(project: Project): number {
@@ -718,8 +775,22 @@ export async function sendLayoutIntent(
     },
   })
   validateCommandResponse(response, project)
-  if (!response.requiresConfirmation && !response.candidates?.length)
+  // A model rejection comes back as guidance only: no proposal, no candidates, nothing changed.
+  const declined = intent.reject !== undefined
+  if (
+    !declined &&
+    !response.requiresConfirmation &&
+    !response.candidates?.length
+  )
     throw new Error("확인할 제안이 올바르지 않아요. 배치는 그대로예요.")
+  if (
+    declined &&
+    (response.requiresConfirmation ||
+      response.proposalId ||
+      response.candidates?.length ||
+      response.proposedCommands?.length)
+  )
+    throw new Error("거절한 요청에 제안이 왔어요. 배치는 그대로예요.")
   if (commandLayoutKey(response.project) !== commandLayoutKey(project))
     throw new Error("제안 응답의 배치가 달라 적용하지 않았어요.")
   return response

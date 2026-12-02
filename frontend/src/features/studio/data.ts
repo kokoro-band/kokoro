@@ -5,6 +5,10 @@ import catalogSource from "../../../../docs/contracts/furniture-catalog.json?raw
 
 export const catalog = parseFurnitureCatalog(JSON.parse(catalogSource))
 
+export function floorCoveringOf(item: Pick<Furniture, "catalogId">) {
+  return catalog.find((entry) => entry.id === item.catalogId)?.floorCovering
+}
+
 function sampleFurniture(
   id: string,
   catalogId: string,

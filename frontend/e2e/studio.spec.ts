@@ -12,6 +12,23 @@ import {
 } from "./helpers"
 
 suite(
+  "tablet furniture tools leave enough width to view the floor plan",
+  async ({ page, projectIds }, info) => {
+    suite.skip(info.project.name !== "desktop")
+    await createRoom(page, (id) => projectIds.push(id))
+    await page.setViewportSize({ width: 821, height: 900 })
+    const canvas = page
+      .getByRole("region", { name: "배치 화면" })
+      .locator("canvas")
+    await expect
+      .poll(async () => (await canvas.boundingBox())?.width ?? 0)
+      .toBeGreaterThan(600)
+    await page.getByRole("button", { name: "방과 가구", exact: true }).click()
+    await expect(page.getByRole("dialog", { name: "방과 가구" })).toBeVisible()
+  }
+)
+
+suite(
   "UI-created structure and furniture survive an actual server reload",
   async ({ page, request, projectIds }, info) => {
     const project = await createRoom(page, (id) => projectIds.push(id))
@@ -32,7 +49,7 @@ suite(
 )
 
 suite(
-  "stale tab preserves its draft and explicitly reapplies against the latest server",
+  "stale tab preserves its draft and explicitly reapplies against the latest server @narrow",
   async ({ page, context, request, projectIds }, info) => {
     const initial = await createRoom(page, (id) => projectIds.push(id))
     const other = await context.newPage()

@@ -238,7 +238,7 @@ export function StructureView({
     x: number
     z: number
   } | null>(null)
-  const [importing, setImporting] = useState(false)
+  const [importMode, setImportMode] = useState<"file" | "public" | null>(null)
   const [choosingStart, setChoosingStart] = useState(!room)
   const [areaInput, setAreaInput] = useState(
     room?.source?.areaPyeong ??
@@ -280,7 +280,7 @@ export function StructureView({
 
   useEffect(
     function reportStructureDirty() {
-      onDirtyChange(dirty)
+      onDirtyChange(dirty && !choosingStart)
       onDraftChange?.(dirty && !choosingStart ? model : null)
     },
     [dirty, choosingStart, model, onDirtyChange, onDraftChange]
@@ -488,12 +488,17 @@ export function StructureView({
       history.set((current) => ({ ...current, openings: next }))
   }
 
+  function openPlanFromMenu(mode: "file" | "public") {
+    // Let the menu restore its trigger focus before the dialog takes focus.
+    requestAnimationFrame(() => setImportMode(mode))
+  }
+
   function importPlan(next: RoomDraft, areaPyeong: number) {
     history.reset({ draft: next, openings: [] })
     setAreaInput(areaPyeong)
     setSelectedId(next.rooms[0]?.id ?? null)
     setTool("select")
-    setImporting(false)
+    setImportMode(null)
     setChoosingStart(false)
   }
 
@@ -632,7 +637,13 @@ export function StructureView({
                     label="도면 이미지로 시작"
                     description="도면을 읽어 방 배치 초안을 만들어요"
                     prefixIcon={<IconPictureLine />}
-                    onClick={() => setImporting(true)}
+                    onClick={() => openPlanFromMenu("file")}
+                  />
+                  <MenuItem
+                    label="공개 도면 찾기"
+                    description="단지명이나 주소로 LH 평면도를 찾아요"
+                    prefixIcon={<IconPictureLine />}
+                    onClick={() => openPlanFromMenu("public")}
                   />
                   <MenuItem
                     label="평수로 새로 그리기"
@@ -867,7 +878,6 @@ export function StructureView({
                           <g
                             key={handle}
                             className="plan-resize-handle"
-                            data-handle={`opening-${handle}`}
                             transform={`translate(${point.x} ${point.z})`}
                             onPointerDown={(event) => {
                               event.stopPropagation()
@@ -920,7 +930,7 @@ export function StructureView({
                     <g
                       key={handle}
                       className="plan-resize-handle"
-                      data-handle={handle}
+                      aria-label={`${selected.name} ${handle} 크기 조절`}
                       style={{ cursor: `${handle}-resize` }}
                       transform={`translate(${x} ${z})`}
                       onPointerDown={(event) => startResize(event, handle)}
@@ -969,7 +979,7 @@ export function StructureView({
                   description="도면 이미지가 있으면 방을 찾아 초안을 만들어 드려요. 없어도 빈 집에서 방을 나누며 그릴 수 있어요."
                   primaryActionProps={{
                     children: "도면 이미지로 시작",
-                    onClick: () => setImporting(true),
+                    onClick: () => setImportMode("file"),
                   }}
                   secondaryActionProps={{
                     children: "빈 집에서 그리기",
@@ -1250,17 +1260,18 @@ export function StructureView({
         </footer>
       </aside>
 
-      {importing && (
+      {importMode && (
         <PlanImport
+          startInFinder={importMode === "public"}
           initialArea={clampArea(areaInput)}
           onImport={importPlan}
           onDrawBlank={() => {
-            setImporting(false)
+            setImportMode(null)
             // 처음 시작하는 중이면 이미 준비된 빈 집을 보여 주고, 아니면 평수로 새로 그립니다.
             if (choosingStart) setChoosingStart(false)
             else restart()
           }}
-          onClose={() => setImporting(false)}
+          onClose={() => setImportMode(null)}
         />
       )}
     </div>

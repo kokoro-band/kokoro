@@ -5,6 +5,7 @@ import {
   IconChevronDownLine,
   IconDocumentLine,
   IconHouseLine,
+  IconPersonLine,
   IconPlusLine,
   IconQuestionmarkCircleLine,
 } from "@karrotmarket/react-monochrome-icon"
@@ -25,11 +26,14 @@ import {
 import { Type } from "@/components/kokoro/Type"
 import { shortcutText } from "@/features/studio/shortcuts"
 
-export type StudioView = "structure" | "arrange" | "summary"
+export type StudioView = "structure" | "arrange" | "shop" | "summary"
+
+const saveLabels = { saving: "저장 중", dirty: "저장 안 됨", saved: "저장됨" }
 
 const studioViews: { id: StudioView; label: string }[] = [
   { id: "structure", label: "구조" },
   { id: "arrange", label: "배치" },
+  { id: "shop", label: "가구 상품" },
   { id: "summary", label: "내역" },
 ]
 
@@ -50,9 +54,11 @@ export function AppBar({
   onRestoreSaved,
   onCreateProject,
   onOpenSample,
+  onManageProjects,
   onOpenFloorPlan,
   onExport,
   onOpenShortcuts,
+  onLogout,
 }: {
   projectName: string
   view: StudioView
@@ -71,11 +77,16 @@ export function AppBar({
   onSave: () => void
   onRestoreSaved: () => void
   onCreateProject: () => void
-  onOpenSample: () => void
+  onManageProjects?: (mode: "list" | "rename" | "copy") => void
+  /** Left out when there is no sample this person can open. */
+  onOpenSample?: () => void
   onOpenFloorPlan: () => void
   onExport: () => void
   onOpenShortcuts: () => void
+  /** Only passed when the studio sits behind a login. */
+  onLogout?: () => void
 }) {
+  const saveState = saving || saveBusy ? "saving" : dirty ? "dirty" : "saved"
   return (
     <header className="app-bar">
       <div className="app-bar-start">
@@ -108,17 +119,35 @@ export function AppBar({
                 </ActionButton>
               </MenuTrigger>
               <MenuContent className="project-menu">
+                {onManageProjects && (
+                  <MenuGroup>
+                    <MenuItem
+                      label="내 프로젝트"
+                      onClick={() => onManageProjects("list")}
+                    />
+                    <MenuItem
+                      label="이름 변경"
+                      onClick={() => onManageProjects("rename")}
+                    />
+                    <MenuItem
+                      label="사본 만들기"
+                      onClick={() => onManageProjects("copy")}
+                    />
+                  </MenuGroup>
+                )}
                 <MenuGroup>
                   <MenuItem
                     label="새 프로젝트"
                     prefixIcon={<IconPlusLine />}
                     onClick={onCreateProject}
                   />
-                  <MenuItem
-                    label="예제 집 열기"
-                    prefixIcon={<IconHouseLine />}
-                    onClick={onOpenSample}
-                  />
+                  {onOpenSample && (
+                    <MenuItem
+                      label="예제 집 열기"
+                      prefixIcon={<IconHouseLine />}
+                      onClick={onOpenSample}
+                    />
+                  )}
                 </MenuGroup>
                 <MenuGroup>
                   <MenuItem
@@ -132,6 +161,15 @@ export function AppBar({
                     onClick={onExport}
                   />
                 </MenuGroup>
+                {onLogout && (
+                  <MenuGroup>
+                    <MenuItem
+                      label="로그아웃"
+                      prefixIcon={<IconPersonLine />}
+                      onClick={onLogout}
+                    />
+                  </MenuGroup>
+                )}
               </MenuContent>
             </MenuRoot>
           </>
@@ -170,12 +208,11 @@ export function AppBar({
         {showViews && !saveFailed && (
           <Type
             variant="caption"
-            className="save-status"
-            data-state={
-              saving || saveBusy ? "saving" : dirty ? "dirty" : "saved"
-            }
+            role="status"
+            className={saveState === "saved" ? "sr-only" : "save-status"}
+            data-state={saveState}
           >
-            {saving || saveBusy ? "저장 중" : dirty ? "저장 안 됨" : "저장됨"}
+            {saveLabels[saveState]}
           </Type>
         )}
         {saveRejected && (

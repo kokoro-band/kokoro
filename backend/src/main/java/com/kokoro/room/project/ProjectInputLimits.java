@@ -13,6 +13,7 @@ public final class ProjectInputLimits {
     // Java String.length and JavaScript .length both count UTF-16 code units.
     // 80 graphemes is a browser policy; Java 17 segmentation uses an older Unicode version.
     private static final Pattern BLANK = Pattern.compile("[\\s\\p{Z}\\uFEFF]*");
+    static final int MAX_NAME_LENGTH = 1024;
     public static final int MAX_FURNITURE_COUNT = 200;
     private static final double MAX_SAFE_COORDINATE = 9007199254740991d;
     private static final Set<String> RESERVED_IDS = Set.of("__proto__", "constructor", "prototype");
@@ -20,7 +21,7 @@ public final class ProjectInputLimits {
     private static final double MAX_FURNITURE_SIDE = 5;
 
     public static void name(String value) {
-        text(value, 1024, "프로젝트 이름은 공백이 아닌 값으로 입력하고 너무 긴 결합 문자는 줄여 주세요.");
+        text(value, MAX_NAME_LENGTH, "프로젝트 이름은 공백이 아닌 값으로 입력하고 너무 긴 결합 문자는 줄여 주세요.");
     }
 
     public static void roomType(String value) {

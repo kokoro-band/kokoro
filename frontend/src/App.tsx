@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react"
 import {
   Snackbar,
   SnackbarProvider,
@@ -8,7 +15,12 @@ import {
 import { AppBar, type StudioView } from "@/features/studio/components/AppBar"
 import { ArrangeView } from "@/features/studio/components/ArrangeView"
 import { CommandReviewDialog } from "@/features/studio/components/CommandReviewDialog"
+import { FurnitureShop } from "@/features/studio/components/FurnitureShop"
 import { FloorPlanDialog } from "@/features/studio/components/FloorPlanDialog"
+import {
+  ProjectManagerDialog,
+  type ProjectManagerMode,
+} from "@/features/studio/components/ProjectManagerDialog"
 import { NewProjectDialog } from "@/features/studio/components/NewProjectDialog"
 import { ProjectStartup } from "@/features/studio/components/ProjectStartup"
 import { ReplaceProjectDialog } from "@/features/studio/components/ReplaceProjectDialog"
@@ -21,6 +33,17 @@ import {
   type Notice,
 } from "@/features/studio/hooks/useStudioController"
 import { useShortcut } from "@/features/studio/hooks/useShortcut"
+import {
+  roomCenter,
+  roomForFurniture,
+} from "@/features/studio/house-navigation"
+import { isServerMode } from "@/features/studio/project-api"
+import {
+  authRequired,
+  currentSession,
+  logout,
+  subscribeSession,
+} from "@/lib/auth"
 import { useMediaQuery } from "@/lib/use-media-query"
 
 export default function App() {
@@ -84,14 +107,33 @@ function NoticeSnackbar({
 
 function Studio() {
   const studio = useStudioController()
+  const signedIn = Boolean(
+    useSyncExternalStore(subscribeSession, currentSession)
+  )
   const uploadRef = useRef<HTMLInputElement>(null)
-  const isMobile = useMediaQuery("(max-width: 820px)")
+  const compactArrange = useMediaQuery("(max-width: 1023px)")
   const hasRooms = Boolean(studio.project.room?.rooms?.length)
   const [view, setView] = useState<StudioView>(() =>
     hasRooms ? "arrange" : "structure"
   )
+  const [shopVisited, setShopVisited] = useState(false)
+  const returningFromShop = useRef(false)
+  const focusArrangeAfterShop = useCallback(
+    (workspace: HTMLDivElement | null) => {
+      if (!workspace || !returningFromShop.current) return
+      returningFromShop.current = false
+      const activeControl =
+        workspace.querySelector<HTMLButtonElement>(
+          '[aria-label="보기 방식"] [role="radio"][aria-checked="true"]'
+        ) ?? workspace.querySelector<HTMLButtonElement>(".view-empty button")
+      const target = activeControl ?? workspace
+      target.focus({ preventScroll: true })
+    },
+    []
+  )
   const [roomIndex, setRoomIndex] = useState<number | null>(null)
   const [structureDirty, setStructureDirty] = useState(false)
+  const [manager, setManager] = useState<ProjectManagerMode | null>(null)
   const [newProjectOpen, setNewProjectOpen] = useState(false)
   const [replacing, setReplacing] = useState<"sample" | "create" | null>(null)
   const [floorPlanOpen, setFloorPlanOpen] = useState(false)
@@ -121,6 +163,18 @@ function Studio() {
     setView("arrange")
   }
 
+  const changeShopRoom = (index: number | null) => {
+    if (
+      index !== null &&
+      studio.selected &&
+      roomForFurniture(studio.project.room?.rooms ?? [], studio.selected) !==
+        index
+    ) {
+      studio.selectFurniture(null)
+    }
+    setRoomIndex(index)
+  }
+
   const resetNavigation = (next: StudioView) => {
     setRoomIndex(null)
     setView(next)
@@ -139,6 +193,15 @@ function Studio() {
     else openTarget(target)
   }
 
+  const signOut = () => {
+    if (
+      studio.dirty &&
+      !window.confirm("저장하지 않은 변경이 있어요. 그래도 로그아웃할까요?")
+    )
+      return
+    logout()
+  }
+
   return (
     <div className="studio-app">
       <AppBar
@@ -153,21 +216,33 @@ function Studio() {
         saveConflict={Boolean(studio.conflict)}
         onReviewConflict={studio.reviewConflict}
         saveBusy={studio.busy === "save"}
-        onViewChange={setView}
+        onViewChange={(next) => {
+          if (next === "shop") setShopVisited(true)
+          setView(next)
+        }}
         onSave={studio.saveProject}
         onRestoreSaved={() => studio.restoreSavedProject()}
         onCreateProject={() => requestTarget("create")}
-        onOpenSample={() => requestTarget("sample")}
+        // The server sample belongs to the local owner, so signed-in accounts cannot open it.
+        onOpenSample={
+          authRequired && isServerMode
+            ? undefined
+            : () => requestTarget("sample")
+        }
+        onManageProjects={isServerMode ? setManager : undefined}
         onOpenFloorPlan={() => setFloorPlanOpen(true)}
         onExport={studio.exportProject}
         onOpenShortcuts={() => setGuideOpen(true)}
+        onLogout={authRequired && signedIn ? signOut : undefined}
       />
       <main id="workspace" className="workspace" tabIndex={-1}>
         {!ready ? (
           <ProjectStartup
             state={studio.projectLoad}
             onRetry={studio.retryProjectLoad}
+            onProjects={isServerMode ? () => setManager("list") : undefined}
             onCreate={() => setNewProjectOpen(true)}
+            onLogout={authRequired && signedIn ? signOut : undefined}
           />
         ) : (
           <>
@@ -193,13 +268,44 @@ function Studio() {
               />
             </div>
             {view === "arrange" && (
-              <div className="workspace-view">
+              <div
+                className="workspace-view"
+                ref={focusArrangeAfterShop}
+                tabIndex={-1}
+              >
                 <ArrangeView
                   studio={studio}
                   roomIndex={roomIndex}
-                  isMobile={isMobile}
+                  isMobile={compactArrange}
                   onRoomChange={setRoomIndex}
                   onOpenStructure={() => setView("structure")}
+                />
+              </div>
+            )}
+            {shopVisited && (
+              <div
+                className="workspace-view workspace-scroll"
+                hidden={view !== "shop"}
+              >
+                <FurnitureShop
+                  key={studio.project.id}
+                  rooms={studio.project.room?.rooms ?? []}
+                  roomIndex={roomIndex}
+                  onRoomChange={changeShopRoom}
+                  onAdd={(id, room) =>
+                    studio.addFurniture(id, roomCenter(room), room)
+                  }
+                  onOpenStructure={() => setView("structure")}
+                  onArrange={() => {
+                    returningFromShop.current = true
+                    setView("arrange")
+                  }}
+                  editingLocked={
+                    studio.editingLocked ||
+                    studio.conflict?.status === "applying"
+                  }
+                  canUndo={studio.canUndo}
+                  onUndo={studio.undo}
                 />
               </div>
             )}
@@ -245,6 +351,41 @@ function Studio() {
           if (target) openTarget(target)
         }}
       />
+      {isServerMode && manager && (
+        <ProjectManagerDialog
+          mode={manager}
+          project={ready ? studio.project : null}
+          conflict={Boolean(studio.conflict)}
+          onClose={() => setManager(null)}
+          onRename={studio.renameManagedProject}
+          onOpen={async (id) => {
+            if (
+              structureDirty &&
+              !studio.dirty &&
+              !window.confirm("저장하지 않은 구조가 있어요. 프로젝트를 열까요?")
+            )
+              return false
+            const opened = await studio.openManagedProject(id)
+            if (opened)
+              resetNavigation(
+                opened.room?.rooms?.length ? "arrange" : "structure"
+              )
+            return Boolean(opened)
+          }}
+          onCopy={async (name) => {
+            if (structureDirty)
+              throw new Error(
+                "편집한 구조를 먼저 적용한 뒤 사본을 만들어 주세요."
+              )
+            const opened = await studio.copyManagedProject(name)
+            if (opened)
+              resetNavigation(
+                opened.room?.rooms?.length ? "arrange" : "structure"
+              )
+            return Boolean(opened)
+          }}
+        />
+      )}
       <NewProjectDialog
         open={newProjectOpen}
         onOpenChange={setNewProjectOpen}

@@ -1,6 +1,10 @@
 package com.kokoro.room.project;
 
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.io.IOException;
 
 import java.awt.geom.Area;
 import java.awt.geom.Path2D;
@@ -16,6 +20,17 @@ import static com.kokoro.room.project.ProjectModels.*;
 @Component
 public class RoomModelValidator {
     private static final double EPSILON = 1e-8;
+
+    private static final JsonNode FINISHES = loadFinishes();
+
+    private static JsonNode loadFinishes() {
+        try (var input = RoomModelValidator.class.getResourceAsStream("/contracts/room-finishes.json")) {
+            if (input == null) throw new IllegalStateException("Missing room finish catalog");
+            return JsonMapper.builder().build().readTree(input);
+        } catch (IOException ex) {
+            throw new IllegalStateException("Cannot read room finish catalog", ex);
+        }
+    }
 
     public void validate(RoomModel room) {
         List<InvalidRoomException.Violation> errors = new ArrayList<>();
@@ -107,6 +122,10 @@ public class RoomModelValidator {
                         add(errors, path, "방 이름은 1~80자여야 합니다.");
                         continue;
                     }
+                    if (label.floorFinish() != null && !FINISHES.path("floorFinish").has(label.floorFinish()))
+                        add(errors, path + ".floorFinish", "등록된 바닥재를 골라 주세요.");
+                    if (label.wallFinish() != null && !FINISHES.path("wallFinish").has(label.wallFinish()))
+                        add(errors, path + ".wallFinish", "등록된 벽 마감재를 골라 주세요.");
                     if (polygon(label.polygon(), bounds, path + ".polygon", errors) && outlineValid) {
                         Area outside = new Area(shape(label.polygon()));
                         outside.subtract(new Area(shape(room.outline())));

@@ -19,24 +19,40 @@ import {
   planToDraft,
   toGrayscale,
   type PlanAnalysis,
+  type PlanRect,
   type PlanWarning,
 } from "@/features/studio/floor-plan"
-import { clampArea, type RoomDraft } from "@/features/studio/room-builder"
+import {
+  clampArea,
+  squareMetersPerPyeong,
+  round,
+  type RoomDraft,
+} from "@/features/studio/room-builder"
 import {
   checkPlanImageSize,
   PlanImageError,
   validatePlanImage,
 } from "@/features/studio/plan-image"
 
+import {
+  orientDetectedRooms,
+  orientPlanRect,
+  originalOrientation,
+  publicPlanName,
+  publicPlanSource,
+  type PublicFloorPlan,
+} from "../public-floor-plans"
+import { PublicPlanFinder, PublicPlanOrientation } from "./PublicPlanFinder"
 import { MeterField } from "./MeterField"
 
-type Crop = { x: number; y: number; width: number; height: number }
+type Crop = PlanRect
 
 type Source = {
   canvas: HTMLCanvasElement
   width: number
   height: number
   name: string
+  publicPlan?: PublicFloorPlan
 }
 
 type Found = { draft: RoomDraft; analysis: PlanAnalysis; crop: Crop }
@@ -83,15 +99,20 @@ function cssColor(name: string, fallback: string) {
   return value || fallback
 }
 
-function loadImage(file: File, signal: AbortSignal): Promise<Source> {
+function loadImage(
+  input: File | PublicFloorPlan,
+  signal: AbortSignal
+): Promise<Source> {
   return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file)
+    const isPublicPlan = "imageUrl" in input
+    const url = isPublicPlan ? input.imageUrl : URL.createObjectURL(input)
+    const name = isPublicPlan ? publicPlanName(input) : input.name
     const image = new Image()
     function cleanup() {
       image.onload = null
       image.onerror = null
       signal.removeEventListener("abort", abort)
-      URL.revokeObjectURL(url)
+      if (!isPublicPlan) URL.revokeObjectURL(url)
     }
     function abort() {
       cleanup()
@@ -113,7 +134,13 @@ function loadImage(file: File, signal: AbortSignal): Promise<Source> {
         context.fillStyle = "#fff"
         context.fillRect(0, 0, width, height)
         context.drawImage(image, 0, 0, width, height)
-        resolve({ canvas, width, height, name: file.name })
+        resolve({
+          canvas,
+          width,
+          height,
+          name,
+          publicPlan: isPublicPlan ? input : undefined,
+        })
       } catch {
         reject(new Error(imageReadError))
       }
@@ -139,16 +166,19 @@ function fullCrop(source: Source): Crop {
 
 export function PlanImport({
   initialArea,
+  startInFinder = false,
   onImport,
   onDrawBlank,
   onClose,
 }: {
   initialArea: number
+  startInFinder?: boolean
   onImport: (draft: RoomDraft, areaPyeong: number) => void
   /** 도면을 읽지 못했을 때 도면 없이 빈 집에서 그리기 */
   onDrawBlank: () => void
   onClose: () => void
 }) {
+  const [orientation, setOrientation] = useState(originalOrientation)
   const [source, setSource] = useState<Source | null>(null)
   const [crop, setCrop] = useState<Crop | null>(null)
   const [area, setArea] = useState(initialArea)
@@ -156,6 +186,8 @@ export function PlanImport({
   const [warnings, setWarnings] = useState<PlanWarning[]>([])
   const [found, setFound] = useState<Found | null>(null)
   const [error, setError] = useState("")
+  const [finderOpen, setFinderOpen] = useState(startInFinder)
+  const finderButton = useRef<HTMLButtonElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const dragRef = useRef<{ x: number; y: number } | null>(null)
@@ -184,39 +216,57 @@ export function PlanImport({
       canvas.height = source.height
       const context = canvas.getContext("2d")
       if (!context) return
+      const { horizontal, vertical } = orientation
+      context.setTransform(
+        horizontal ? -1 : 1,
+        0,
+        0,
+        vertical ? -1 : 1,
+        horizontal ? source.width : 0,
+        vertical ? source.height : 0
+      )
       context.drawImage(source.canvas, 0, 0)
+      context.setTransform(1, 0, 0, 1, 0, 0)
       const brand = cssColor("--seed-color-stroke-brand-solid", "#ff6f0f")
       const brandWeak = cssColor("--seed-color-bg-brand-weak", "#fff5f0")
       const scrim = cssColor("--seed-color-bg-overlay", "rgba(0,0,0,0.5)")
       const ink = cssColor("--seed-color-fg-neutral", "#1a1c20")
 
       if (crop) {
+        const visible = orientPlanRect(crop, source, orientation)
         context.fillStyle = scrim
-        context.fillRect(0, 0, source.width, crop.y)
+        context.fillRect(0, 0, source.width, visible.y)
         context.fillRect(
           0,
-          crop.y + crop.height,
+          visible.y + visible.height,
           source.width,
-          source.height - crop.y - crop.height
+          source.height - visible.y - visible.height
         )
-        context.fillRect(0, crop.y, crop.x, crop.height)
+        context.fillRect(0, visible.y, visible.x, visible.height)
         context.fillRect(
-          crop.x + crop.width,
-          crop.y,
-          source.width - crop.x - crop.width,
-          crop.height
+          visible.x + visible.width,
+          visible.y,
+          source.width - visible.x - visible.width,
+          visible.height
         )
         context.strokeStyle = brand
         context.lineWidth = 2
-        context.strokeRect(crop.x, crop.y, crop.width, crop.height)
+        context.strokeRect(visible.x, visible.y, visible.width, visible.height)
       }
 
       if (found) {
         context.lineWidth = 2
         context.font = `700 14px ${getComputedStyle(document.body).fontFamily}`
         found.analysis.regions.forEach((region, index) => {
-          const x = found.crop.x + region.rect.x
-          const y = found.crop.y + region.rect.y
+          const { x, y } = orientPlanRect(
+            {
+              ...region.rect,
+              x: found.crop.x + region.rect.x,
+              y: found.crop.y + region.rect.y,
+            },
+            source,
+            orientation
+          )
           context.globalAlpha = 0.6
           context.fillStyle = brandWeak
           context.fillRect(x, y, region.rect.width, region.rect.height)
@@ -228,7 +278,7 @@ export function PlanImport({
         })
       }
     },
-    [source, crop, found]
+    [source, crop, found, orientation]
   )
 
   function findRooms(target: Source, region: Crop, areaPyeong: number) {
@@ -305,6 +355,15 @@ export function PlanImport({
     if (validationRef.current !== validation || validation.signal.aborted)
       return
     validationRef.current = null
+    await readPreview(file)
+  }
+
+  function leaveFinder() {
+    setFinderOpen(false)
+    requestAnimationFrame(() => finderButton.current?.focus())
+  }
+
+  async function readPreview(input: File | PublicFloorPlan) {
     const work = workRef.current
     cancelImportWork(work)
     const generation = work.generation
@@ -314,17 +373,25 @@ export function PlanImport({
     setError("")
     setFound(null)
     setCrop(null)
+    setOrientation(originalOrientation)
     setSource(null)
     setWarnings([])
     setStatus("loading")
     try {
-      const next = await loadImage(file, controller.signal)
+      const next = await loadImage(input, controller.signal)
       if (generation !== work.generation) return
       work.controller = null
       const pixels = pixelsOf(next, fullCrop(next))
       setWarnings(
         pixels ? diagnosePlan(pixels.data, next.width, next.height) : []
       )
+      if (next.publicPlan) {
+        areaRef.current = round(
+          next.publicPlan.areaM2 / squareMetersPerPyeong,
+          1
+        )
+        setArea(areaRef.current)
+      }
       setSource(next)
       findRooms(next, fullCrop(next), clampArea(areaRef.current))
     } catch {
@@ -339,9 +406,15 @@ export function PlanImport({
   function pointToImage(event: React.PointerEvent<HTMLCanvasElement>) {
     const canvas = event.currentTarget
     const box = canvas.getBoundingClientRect()
+    const x = Math.round(
+      ((event.clientX - box.left) / box.width) * canvas.width
+    )
+    const y = Math.round(
+      ((event.clientY - box.top) / box.height) * canvas.height
+    )
     return {
-      x: Math.round(((event.clientX - box.left) / box.width) * canvas.width),
-      y: Math.round(((event.clientY - box.top) / box.height) * canvas.height),
+      x: orientation.horizontal ? canvas.width - x : x,
+      y: orientation.vertical ? canvas.height - y : y,
     }
   }
 
@@ -405,19 +478,41 @@ export function PlanImport({
     >
       <ContentDialog.Backdrop />
       <ContentDialog.Positioner>
-        <ContentDialog.Content className="plan-import">
+        <ContentDialog.Content
+          className="plan-import"
+          onFocus={(event) => {
+            if (finderOpen && event.target === event.currentTarget) {
+              event.currentTarget
+                .querySelector<HTMLInputElement>('input[type="search"]')
+                ?.focus()
+            }
+          }}
+        >
           <ContentDialog.Header>
-            <ContentDialog.Title>도면 이미지로 시작</ContentDialog.Title>
+            <ContentDialog.Title>
+              {finderOpen ? "공개 도면 찾기" : "도면 이미지로 시작"}
+            </ContentDialog.Title>
             <ContentDialog.Description>
-              도면을 읽어 방 배치 초안을 만들어요. 초안은 구조에서 바로 고칠 수
-              있어요.
+              {finderOpen
+                ? "LH가 공개한 부산 단지의 평면도를 골라 방 배치 초안을 만들어요."
+                : "도면을 읽어 방 배치 초안을 만들어요. 초안은 구조에서 바로 고칠 수 있어요."}
             </ContentDialog.Description>
             <ContentDialog.CloseButton aria-label="닫기">
               <Icon svg={<IconXmarkLine />} size="x5" />
             </ContentDialog.CloseButton>
           </ContentDialog.Header>
           <ContentDialog.Body className="plan-import-body">
-            <div className="plan-import-stage">
+            {finderOpen && (
+              <PublicPlanFinder
+                onChoose={(plan) => {
+                  validationRef.current?.abort()
+                  validationRef.current = null
+                  leaveFinder()
+                  void readPreview(plan)
+                }}
+              />
+            )}
+            <div className="plan-import-stage" hidden={finderOpen}>
               {source ? (
                 <canvas
                   ref={canvasRef}
@@ -460,7 +555,38 @@ export function PlanImport({
               )}
             </div>
 
-            <div className="plan-import-side">
+            <div className="plan-import-side" hidden={finderOpen}>
+              <ActionButton
+                ref={finderButton}
+                size="medium"
+                variant="neutralWeak"
+                aria-expanded={finderOpen}
+                onClick={() => setFinderOpen(true)}
+              >
+                공개 도면 찾기
+              </ActionButton>
+              {source?.publicPlan && !finderOpen && (
+                <div className="public-plan-credit">
+                  <Type variant="label">{source.name}</Type>
+                  <Type variant="caption">
+                    전용 {source.publicPlan.areaM2}㎡
+                  </Type>
+                  <PublicPlanOrientation
+                    orientation={orientation}
+                    onChange={setOrientation}
+                  />
+                  <a href={publicPlanSource} target="_blank" rel="noreferrer">
+                    LH 평면도 원본
+                  </a>
+                  <a
+                    href={source.publicPlan.complex.source}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    단지 정보
+                  </a>
+                </div>
+              )}
               <ActionButton
                 variant="neutralWeak"
                 size="medium"
@@ -537,46 +663,68 @@ export function PlanImport({
               </div>
             </div>
           </ContentDialog.Body>
-          <ContentDialog.Footer className="plan-import-footer">
-            <Type
-              variant="caption"
-              aria-live="polite"
-              className="plan-import-status"
-              title={statusText || undefined}
-            >
-              {statusText}
-            </Type>
-            <div className="plan-import-actions">
-              {status === "failed" && (
+          {finderOpen ? (
+            <ContentDialog.Footer>
+              <ActionButton
+                size="medium"
+                variant="neutralWeak"
+                onClick={leaveFinder}
+              >
+                {source ? "도면 미리보기로" : "파일 가져오기로"}
+              </ActionButton>
+            </ContentDialog.Footer>
+          ) : (
+            <ContentDialog.Footer className="plan-import-footer">
+              <Type
+                variant="caption"
+                aria-live="polite"
+                className="plan-import-status"
+                title={statusText || undefined}
+              >
+                {statusText}
+              </Type>
+              <div className="plan-import-actions">
+                {status === "failed" && (
+                  <ActionButton
+                    variant="neutralWeak"
+                    size="medium"
+                    onClick={onDrawBlank}
+                  >
+                    빈 집에서 그리기
+                  </ActionButton>
+                )}
+                {source && (status === "ready" || status === "failed") && (
+                  <ActionButton
+                    variant="neutralWeak"
+                    size="medium"
+                    onClick={() =>
+                      findRooms(
+                        source,
+                        crop ?? fullCrop(source),
+                        clampArea(area)
+                      )
+                    }
+                  >
+                    {crop ? "고른 영역에서 찾기" : "다시 찾기"}
+                  </ActionButton>
+                )}
                 <ActionButton
-                  variant="neutralWeak"
+                  variant="brandSolid"
                   size="medium"
-                  onClick={onDrawBlank}
-                >
-                  빈 집에서 그리기
-                </ActionButton>
-              )}
-              {source && (status === "ready" || status === "failed") && (
-                <ActionButton
-                  variant="neutralWeak"
-                  size="medium"
+                  disabled={!found}
                   onClick={() =>
-                    findRooms(source, crop ?? fullCrop(source), clampArea(area))
+                    found &&
+                    onImport(
+                      orientDetectedRooms(found.draft, orientation),
+                      clampArea(area)
+                    )
                   }
                 >
-                  {crop ? "고른 영역에서 찾기" : "다시 찾기"}
+                  이 배치로 시작
                 </ActionButton>
-              )}
-              <ActionButton
-                variant="brandSolid"
-                size="medium"
-                disabled={!found}
-                onClick={() => found && onImport(found.draft, clampArea(area))}
-              >
-                이 배치로 시작
-              </ActionButton>
-            </div>
-          </ContentDialog.Footer>
+              </div>
+            </ContentDialog.Footer>
+          )}
         </ContentDialog.Content>
       </ContentDialog.Positioner>
     </ContentDialog.Root>

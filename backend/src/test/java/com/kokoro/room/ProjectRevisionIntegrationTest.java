@@ -11,6 +11,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
@@ -23,9 +24,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
+import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -49,16 +48,12 @@ import static org.mockito.Mockito.doAnswer;
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Testcontainers
 @Timeout(30)
 class ProjectRevisionIntegrationTest {
-    @Container static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine");
     @TempDir static Path storage;
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", postgres::getJdbcUrl);
-        registry.add("spring.datasource.username", postgres::getUsername);
-        registry.add("spring.datasource.password", postgres::getPassword);
+        SharedPostgres.register(registry, "project_revision");
         registry.add("app.floor-plan-storage-root", () -> storage.toString());
     }
     @Autowired MockMvc mvc;
@@ -76,6 +71,89 @@ class ProjectRevisionIntegrationTest {
         assertRevision(json(layout(id, Map.of("furniture", furniture("a")))), 2);
         JsonNode listed = json(mvc.perform(get("/api/projects")).andExpect(status().isOk()).andReturn());
         for (JsonNode project : listed) if (project.path("id").asText().equals(id)) assertRevision(project, 2);
+    }
+
+    @Test
+    void renameUpdatesRevisionAndRecentOrderAndRejectsInvalidChanges() throws Exception {
+        String id = create();
+        JsonNode before = read(id);
+        String other = create();
+        JsonNode renamed = json(rename(id, Map.of("name", "온 가족 거실", "expectedRevision", 0))
+                .andExpect(status().isOk()).andReturn());
+        assertEquals("온 가족 거실", renamed.path("name").asString());
+        assertRevision(renamed, 1);
+        assertTrue(java.time.Instant.parse(renamed.path("updatedAt").asString())
+                .isAfter(java.time.Instant.parse(before.path("updatedAt").asString())));
+        assertEquals(renamed, read(id));
+        mvc.perform(get("/api/projects")).andExpect(jsonPath("$[0].id").value(id))
+                .andExpect(jsonPath("$[1].id").value(other));
+        rename(id, Map.of("name", "충돌", "expectedRevision", 0)).andExpect(status().isConflict());
+        rename(id, Map.of("name", "다른 이름", "expectedRevision", -1)).andExpect(status().isBadRequest());
+        for (String invalid : List.of("   ", "가".repeat(1025))) {
+            rename(id, Map.of("name", invalid)).andExpect(status().isBadRequest());
+            duplicate(id, Map.of("name", invalid)).andExpect(status().isBadRequest());
+        }
+        assertEquals(renamed, read(id));
+        assertRevision(json(rename(id, Map.of("name", "두 번째 이름"))
+                .andExpect(status().isOk()).andReturn()), 2);
+    }
+
+    @Test
+    void copyHasIndependentLayoutAndNoFloorPlanAndPreservesStoredRoomProperties() throws Exception {
+        String id = create();
+        mvc.perform(put("/api/projects/{id}/room", id).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("room", room())))).andExpect(status().isOk());
+        assertEquals(200, layout(id, Map.of("furniture", furniture("my-chair"))).getResponse().getStatus());
+        String jobId = upload(id);
+        // A server reading an older model must preserve room finishes already in the database.
+        jdbc.update("""
+                UPDATE projects SET room = jsonb_set(room, '{rooms}',
+                  '[{"name":"거실","polygon":[[0,0],[4,0],[4,4]],"floorFinish":"walnut","wallFinish":"sage"}]')
+                WHERE id = ?
+                """, id);
+        rename(id, Map.of("name", "거실 원안")).andExpect(status().isOk());
+        JsonNode original = read(id);
+        JsonNode copy = json(duplicate(id, Map.of("name", "가구 배치안 B"))
+                .andExpect(status().isCreated()).andReturn());
+        String copyId = copy.path("id").asString();
+        assertNotEquals(id, copyId);
+        assertEquals("가구 배치안 B", copy.path("name").asString());
+        assertRevision(copy, 0);
+        for (String field : List.of("dimensions", "roomType", "room", "furniture")) {
+            assertEquals(original.get(field), copy.get(field));
+        }
+        assertEquals(copy, read(copyId));
+        assertEquals("EMPTY", copy.path("floorPlan").path("status").asString());
+        assertEquals("", copy.path("floorPlan").path("fileName").asString());
+        assertTrue(copy.path("floorPlan").path("jobId").isNull());
+        mvc.perform(get("/api/projects/{id}/floor-plan/jobs/{job}", copyId, jobId)).andExpect(status().isNotFound());
+        for (String projectId : List.of(id, copyId)) {
+            assertEquals("walnut", jdbc.queryForObject(
+                    "SELECT room #>> '{rooms,0,floorFinish}' FROM projects WHERE id = ?", String.class, projectId));
+        }
+        assertEquals(200, layout(copyId, Map.of("furniture", List.of())).getResponse().getStatus());
+        assertEquals(original, read(id));
+    }
+
+    @Test
+    void defaultCopyNameStaysWithinTheUtf16LimitWithoutSplittingAnEmoji() throws Exception {
+        String id = create();
+        String prefix = "가".repeat(1020);
+        rename(id, Map.of("name", prefix + "🏠끝끝")).andExpect(status().isOk());
+        mvc.perform(post("/api/projects/{id}/duplicate", id))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.name").value(prefix + " 사본"));
+        rename(id, Map.of("name", "안방")).andExpect(status().isOk());
+        duplicate(id, Map.of()).andExpect(status().isCreated()).andExpect(jsonPath("$.name").value("안방 사본"));
+    }
+
+    private ResultActions rename(String id, Map<String, ?> body) throws Exception {
+        return mvc.perform(patch("/api/projects/{id}", id).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(body)));
+    }
+
+    private ResultActions duplicate(String id, Map<String, ?> body) throws Exception {
+        return mvc.perform(post("/api/projects/{id}/duplicate", id).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(body)));
     }
 
     @Test
@@ -188,29 +266,30 @@ class ProjectRevisionIntegrationTest {
         JsonNode before = read(id);
         assertFalse(coordinator.fail(id, job, "OLD", "old"));
         assertEquals(before, read(id));
-        recovery.recover();
+        recovery.run(new DefaultApplicationArguments());
         assertRevision(read(id), 6);
         assertEquals("FAILED", read(id).path("floorPlan").path("status").asText());
         assertEquals("FAILED", jdbc.queryForObject("SELECT status FROM floor_plan_jobs WHERE job_id=?", String.class, next));
         assertEquals("READY", jdbc.queryForObject("SELECT status FROM floor_plan_jobs WHERE job_id=?", String.class, job));
         assertEquals(25.25, read(id).path("furniture").get(0).path("rotation").doubleValue());
         JsonNode failed = read(id);
-        recovery.recover();
+        recovery.run(new DefaultApplicationArguments());
         assertEquals(failed, read(id));
     }
 
     @Test
     void migrationFromV8PreservesDataAndDoesNotInventProposalVersion() throws Exception {
         String schema = "revision_legacy";
-        Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+        String url = SharedPostgres.jdbcUrl("project_revision");
+        Flyway.configure().dataSource(url, SharedPostgres.username(), SharedPostgres.password())
                 .schemas(schema).defaultSchema(schema).target("8").load().migrate();
-        try (var connection = DriverManager.getConnection(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())) {
+        try (var connection = DriverManager.getConnection(url, SharedPostgres.username(), SharedPostgres.password())) {
             connection.setSchema(schema);
             try (var statement = connection.createStatement()) {
                 statement.executeUpdate("INSERT INTO projects(id,owner_id,name,room_type,width,depth,height,updated_at) VALUES ('old','local-user','이전','거실',6,6,2.4,now())");
                 statement.executeUpdate("INSERT INTO furniture_items(project_id,id,catalog_id,name,category,x,z,rotation,color,item_order) VALUES ('old','chair','chair-shell','의자','의자',3,3,25.25,'#000000',0)");
                 statement.executeUpdate("INSERT INTO layout_proposals(proposal_id,project_id,owner_id,base_updated_at,commands,created_at,expires_at) VALUES ('old-proposal','old','local-user',now(),'[]',now(),now()+interval '5 minutes')");
-                Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+                Flyway.configure().dataSource(url, SharedPostgres.username(), SharedPostgres.password())
                         .schemas(schema).defaultSchema(schema).load().migrate();
                 try (var columns = connection.getMetaData().getColumns(null, schema, "projects", "revision")) {
                     assertTrue(columns.next(), "V9 must add the project revision column");
@@ -231,7 +310,7 @@ class ProjectRevisionIntegrationTest {
         String oldJob = upload(oldId);
         String newId = create();
         var executor = Executors.newSingleThreadExecutor();
-        try (var blocker = DriverManager.getConnection(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())) {
+        try (var blocker = DriverManager.getConnection(SharedPostgres.jdbcUrl("project_revision"), SharedPostgres.username(), SharedPostgres.password())) {
             blocker.setAutoCommit(false);
             try (var statement = blocker.prepareStatement("SELECT id FROM projects WHERE id=? FOR UPDATE")) {
                 statement.setString(1, oldId);
@@ -241,7 +320,7 @@ class ProjectRevisionIntegrationTest {
             try (var statement = blocker.createStatement(); var rows = statement.executeQuery("SELECT pg_backend_pid()")) {
                 assertTrue(rows.next()); blockerPid = rows.getInt(1);
             }
-            var recovering = executor.submit(() -> recovery.recover());
+            var recovering = executor.submit(() -> recovery.run(new DefaultApplicationArguments()));
             try {
                 // Wait for an observed database lock, not an arbitrary delay or a retry of the operation.
                 await().atMost(Duration.ofSeconds(10)).until(() -> Boolean.TRUE.equals(jdbc.queryForObject(
@@ -263,7 +342,7 @@ class ProjectRevisionIntegrationTest {
         String id = create();
         // V2 introduced nullable job IDs without backfilling older PROCESSING rows.
         jdbc.update("UPDATE projects SET floor_plan_status='PROCESSING',floor_plan_job_id=NULL WHERE id=?", id);
-        recovery.recover();
+        recovery.run(new DefaultApplicationArguments());
         assertEquals("FAILED", read(id).path("floorPlan").path("status").asText());
         assertRevision(read(id), 1);
         assertFalse(upload(id).isBlank());
@@ -277,7 +356,7 @@ class ProjectRevisionIntegrationTest {
         assertTrue(coordinator.markReady(id, job));
         Map<String, Object> terminal = jdbc.queryForMap("SELECT * FROM floor_plan_jobs WHERE job_id=?", job);
         jdbc.update("UPDATE projects SET floor_plan_status='PROCESSING' WHERE id=?", id);
-        recovery.recover();
+        recovery.run(new DefaultApplicationArguments());
         assertEquals(terminal, jdbc.queryForMap("SELECT * FROM floor_plan_jobs WHERE job_id=?", job));
         assertEquals("FAILED", read(id).path("floorPlan").path("status").asText());
         assertRevision(read(id), 3);
@@ -321,8 +400,8 @@ class ProjectRevisionIntegrationTest {
             }
             return rows;
         };
-        if (list) doAnswer(pauseAfterProjectRead).when(jdbc).query(anyString(), any(RowMapper.class));
-        else doAnswer(pauseAfterProjectRead).when(jdbc).query(anyString(), any(RowMapper.class), eq(id));
+        String queryKey = list ? "local-user" : id;
+        doAnswer(pauseAfterProjectRead).when(jdbc).query(anyString(), any(RowMapper.class), eq(queryKey));
         var executor = Executors.newSingleThreadExecutor();
         try {
             var reading = executor.submit(() -> json(mvc.perform(get(list ? "/api/projects" : "/api/projects/" + id))

@@ -48,6 +48,8 @@ vi.mock("@/features/studio/project-api", async (importOriginal) => ({
   getProject: server.fake("getProject"),
   saveProject: server.fake("saveProject"),
   createProject: server.fake("createProject"),
+  renameServerProject: server.fake("rename"),
+  copyServerProject: server.fake("copy"),
   uploadPlan: server.fake("uploadPlan"),
   saveRoom: server.fake("saveRoom"),
   sendCommand: server.fake("sendCommand"),
@@ -560,4 +562,79 @@ describe("useStudioController project switching", () => {
     expect(app.get().projectLoad.status).toBe("ready")
     app.unmount()
   })
+})
+
+it("keeps the newest material visible while two server saves complete and retries a failed finish", async () => {
+  const app = await setup({ ...projectA, revision: 0 })
+  act(() => {
+    void app.get().setFinish(0, "floorFinish", "walnut")
+    void app.get().setFinish(0, "wallFinish", "sage")
+  })
+  await flush()
+  const latest = app.get().project.room!
+  expect(latest.rooms[0]).toMatchObject({
+    floorFinish: "walnut",
+    wallFinish: "sage",
+  })
+  expect(calls("saveRoom")).toHaveLength(1)
+  const first = {
+    ...latest,
+    rooms: latest.rooms.map(({ wallFinish: _wall, ...room }) => room),
+  }
+  calls("saveRoom")[0].resolve({ ...projectA, room: first, revision: 1 })
+  await flush()
+  expect(app.get().project.room?.rooms[0].wallFinish).toBe("sage")
+  expect((calls("saveRoom")[1].arg as Project).revision).toBe(1)
+  calls("saveRoom")[1].reject(new Error("offline"))
+  await flush()
+  expect(app.get().dirty).toBe(true)
+  act(() => app.get().saveProject())
+  await flush()
+  expect(calls("saveRoom")).toHaveLength(3)
+  calls("saveRoom")[2].resolve({ ...projectA, room: latest, revision: 2 })
+  await flush()
+  expect(app.get().project.room?.rooms[0]).toMatchObject({
+    floorFinish: "walnut",
+    wallFinish: "sage",
+  })
+})
+
+it("renames after the latest furniture write and does not duplicate an unapplied room draft", async () => {
+  const app = await setup({ ...projectA, revision: 2 })
+  await act(() => app.get().addFurniture("chair-shell"))
+  const visible = app.get().project.furniture
+  let rename!: Promise<boolean>
+  act(() => {
+    rename = app.get().renameManagedProject("배치안")
+  })
+  await flush()
+  expect(calls("rename")).toHaveLength(0)
+  calls("saveProject")[0].resolve({
+    ...projectA,
+    revision: 3,
+    furniture: visible,
+  })
+  await flush()
+  expect(calls("rename")[0].arg).toMatchObject({
+    revision: 3,
+    furniture: visible,
+  })
+  calls("rename")[0].resolve({
+    ...projectA,
+    revision: 4,
+    name: "배치안",
+    furniture: visible,
+  })
+  await flush()
+  expect(await rename).toBe(true)
+  expect(app.get().project).toMatchObject({
+    name: "배치안",
+    revision: 4,
+    furniture: visible,
+  })
+  act(() => app.get().rememberRoomDraft(projectA.room!))
+  await act(async () => {
+    await expect(app.get().copyManagedProject("사본")).rejects.toThrow("구조")
+  })
+  expect(calls("copy")).toHaveLength(0)
 })

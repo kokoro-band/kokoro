@@ -51,7 +51,7 @@ public final class ProjectModels {
 
     /**
      * Room structure built by the user. Lengths are meters and floor coordinates start
-     * at the top-left corner of {@link RoomBounds}. See docs/contracts/room-model.md.
+     * at the top-left corner of {@link RoomBounds}. See docs/contracts/README.md.
      */
     public record RoomModel(
             @NotNull Integer version,
@@ -85,7 +85,8 @@ public final class ProjectModels {
             @NotNull Double top
     ) {}
 
-    public record RoomLabel(String name, List<Point> polygon) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record RoomLabel(String name, List<Point> polygon, String floorFinish, String wallFinish) {}
 
     public record RoomSource(double areaPyeong, int roomCount, String preset) {}
 
@@ -161,6 +162,10 @@ public final class ProjectModels {
             @NotBlank String roomType,
             @NotNull @Valid Dimensions dimensions
     ) {}
+
+    public record RenameProjectRequest(@NotBlank String name, @PositiveOrZero Long expectedRevision) {}
+
+    public record DuplicateProjectRequest(String name) {}
 
     public record SaveLayoutRequest(@NotNull List<@Valid FurnitureItem> furniture, @PositiveOrZero Long expectedRevision) {}
 

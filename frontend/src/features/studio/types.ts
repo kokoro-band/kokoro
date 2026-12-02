@@ -8,6 +8,7 @@ export const catalogCategories = [
   "침대",
   "수납",
   "장식",
+  "설비",
 ] as const
 export const furnitureCategories = ["기타", ...catalogCategories] as const
 export type Category = "전체" | (typeof furnitureCategories)[number]
@@ -34,6 +35,15 @@ export type Furniture = {
   size?: FurnitureSize
 }
 
+export type RetailProduct = {
+  brand: string
+  articleNumber: string
+  height: number
+  manufacturerUrl: string
+  priceObservedOn: string
+  offers: { store: string; url: string; evidence: "product-page" }[]
+}
+
 export type CatalogItem = {
   id: string
   name: string
@@ -43,6 +53,8 @@ export type CatalogItem = {
   width: number
   depth: number
   color: string
+  floorCovering?: "rectangular" | "round"
+  commerce?: RetailProduct
   modelUrl?: string
 }
 
@@ -65,7 +77,12 @@ export type Opening = {
   top: number
 }
 
-export type RoomLabel = {
+export type RoomFinishes = {
+  floorFinish?: string
+  wallFinish?: string
+}
+
+export type RoomLabel = RoomFinishes & {
   name: string
   polygon: Point2[]
 }
@@ -167,6 +184,7 @@ export type CommandReview = {
 export type ProjectLoadState =
   | { status: "loading"; message: "" }
   | { status: "ready"; message: "" }
+  | { status: "empty"; message: "" }
   | { status: "error"; message: string }
 
 export type UploadAttempt = {

@@ -41,3 +41,29 @@ it.each([0.45, 1, 2.4])(
     expect(camera.zoom).toBe(2)
   }
 )
+
+it("draws the toilet bowl outline and distinguishes the sink basin from the worktop", () => {
+  function surface(id: string, x: number, z: number) {
+    const entry = catalog.find((item) => item.id === id)!
+    const symbol = planFurnitureSymbol(
+      { ...entry, id: "placed", catalogId: id, x: 0, z: 0, rotation: 0 },
+      entry
+    )
+    symbol.updateMatrixWorld(true)
+    const hit = new THREE.Raycaster(
+      new THREE.Vector3(x, 1, z),
+      new THREE.Vector3(0, -1, 0)
+    ).intersectObject(symbol)[0]
+    return (
+      hit &&
+      (
+        hit.object as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
+      ).material.color.getHex()
+    )
+  }
+  expect(surface("bath-compact-toilet", 0.177, 0.25)).toBeUndefined()
+  expect(surface("bath-compact-toilet", 0, 0.21)).toBeDefined()
+  expect(surface("kitchen-sink-unit", -0.13, 0.05)).not.toBe(
+    surface("kitchen-sink-unit", 0.3, 0.05)
+  )
+})

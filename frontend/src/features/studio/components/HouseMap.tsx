@@ -1,3 +1,4 @@
+import { finishCatalog, finishId } from "../room-finishes"
 import type { Furniture, RoomModel } from "@/features/studio/types"
 import {
   roomCenter,
@@ -41,6 +42,15 @@ export function HouseMap({
           >
             <polygon
               points={label.polygon.map(([x, z]) => `${x},${z}`).join(" ")}
+              style={
+                label.floorFinish
+                  ? {
+                      fill: finishCatalog.floorFinish[
+                        finishId(label, "floorFinish")
+                      ].color,
+                    }
+                  : undefined
+              }
               role="button"
               // 작은 평면도는 방 목록과 같은 일을 하므로 Tab 순서에서 뺍니다.
               tabIndex={compact && !keyboardAccessible ? -1 : 0}

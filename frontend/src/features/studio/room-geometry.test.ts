@@ -4,9 +4,10 @@ import { describe, expect, it, vi } from "vite-plus/test"
 
 import {
   animateDoors,
-  updatePlanLabels,
   buildDimensionRoom,
   buildRoomGroup,
+  setManualDoorStates,
+  updatePlanLabels,
   type DoorState,
 } from "./room-geometry"
 import { sampleProject } from "./data"
@@ -44,14 +45,15 @@ function roomWithDoor(a: [number, number], b: [number, number]): RoomModel {
 
 function leafSide(model: RoomModel, mode: ViewMode) {
   const group = buildRoomGroup(model, mode)
-  const door = (group.userData.doors as DoorState[])[0]
+  const doors = group.userData.doors as DoorState[]
+  const door = doors[0]
   if (mode !== "vr") {
-    door.manualOpen = true
-    animateDoors([door], null, 1)
+    setManualDoorStates(doors, { door: true })
+    animateDoors(doors, null, 1)
   }
   group.updateMatrixWorld(true)
   const leaf = door.hinge.getWorldPosition(new THREE.Vector3())
-  const tip = door.hinge.children[0].getWorldPosition(new THREE.Vector3())
+  const tip = door.hinge.localToWorld(new THREE.Vector3(0.5, 0, 0))
   const wall = model.walls[0]
   const length = Math.hypot(wall.b[0] - wall.a[0], wall.b[1] - wall.a[1])
   const planSide = {
@@ -111,6 +113,7 @@ describe("whole-house 3D presentation", () => {
       roundRect() {},
       fill() {},
       fillText() {},
+      strokeText() {},
     } as unknown as CanvasRenderingContext2D)
     const labelsFor = (mode: ViewMode) =>
       buildRoomGroup(sampleRoom, mode).children.filter(
@@ -181,6 +184,7 @@ describe("architectural plan", () => {
       roundRect() {},
       fill() {},
       fillText() {},
+      strokeText() {},
     } as unknown as CanvasRenderingContext2D)
     const bedroom = sampleRoom.rooms.find((room) => room.name === "안방")!
     const bed = {
@@ -218,6 +222,7 @@ describe("architectural plan", () => {
       beginPath() {},
       roundRect() {},
       fill() {},
+      strokeText() {},
       fillText(text: string) {
         texts.push(text)
       },
@@ -248,3 +253,56 @@ it.each(["2d", "3d", "vr"] as const)(
       )
   }
 )
+
+it.each(["2d", "3d", "vr"] as const)(
+  "renders each room's selected floor and interior wall in %s",
+  (mode) => {
+    const model = structuredClone(sampleRoom)
+    Object.assign(model.rooms[0], { floorFinish: "walnut", wallFinish: "sage" })
+    const group = buildRoomGroup(model, mode)
+    const tags: string[] = []
+    group.traverse((object) => {
+      if (object instanceof THREE.Mesh && object.userData.finishId) {
+        const color = (
+          object.material as THREE.MeshStandardMaterial
+        ).color.getHexString()
+        tags.push(`${object.userData.finishId}:${color}`)
+      }
+    })
+    expect(tags).toContain("walnut:956a4d")
+    expect(tags).toContain("sage:91a68d")
+  }
+)
+
+describe("meter-scale floor patterns", () => {
+  it.each(["2d", "3d", "vr"] as const)(
+    "keeps the same wood and tile maps and world UVs in %s",
+    (mode) => {
+      const plan = structuredClone(sampleRoom)
+      plan.rooms[1].floorFinish = "walnut"
+      plan.rooms[2].floorFinish = "stone"
+      const floorMaps = new Map(
+        ["oak", "walnut", "stone"].map((id) => [id, new THREE.Texture()])
+      )
+      const scene = buildRoomGroup(plan, mode, undefined, { floorMaps })
+      const seen = new Set<string>()
+      scene.traverse((object) => {
+        if (!(object instanceof THREE.Mesh)) return
+        const id =
+          object.name === "room-floor" ? "oak" : object.userData.finishId
+        if (!floorMaps.has(id)) return
+        seen.add(id)
+        const material = Array.isArray(object.material)
+          ? object.material[0]
+          : object.material
+        expect(material.map).toBe(floorMaps.get(id))
+        const position = object.geometry.getAttribute("position")
+        const uv = object.geometry.getAttribute("uv")
+        // Shape and ExtrudeGeometry top faces use meter-space XY before rotation to the floor.
+        expect(uv.getX(0)).toBeCloseTo(position.getX(0))
+        expect(uv.getY(0)).toBeCloseTo(position.getY(0))
+      })
+      expect([...seen].sort()).toEqual(["oak", "stone", "walnut"])
+    }
+  )
+})

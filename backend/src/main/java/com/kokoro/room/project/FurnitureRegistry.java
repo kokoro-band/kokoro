@@ -15,26 +15,25 @@ import java.util.Map;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 
-/** Reviewed seed data, not a live shop crawl. Model dimensions are example footprints. */
+/** Seeds the reviewed catalog and its source information. */
 @Repository
 @DependsOn("flyway")
 public class FurnitureRegistry {
     private final JdbcTemplate jdbc;
     private final ObjectMapper mapper;
-    private final JsonNode metadata;
+    private final JsonNode catalog;
 
     public FurnitureRegistry(JdbcTemplate jdbc, ObjectMapper mapper, TransactionTemplate transactions) {
         this.jdbc = jdbc;
         this.mapper = mapper;
-        JsonNode catalog = resource("furniture-catalog.json");
+        catalog = resource("furniture-catalog.json");
         FurnitureCatalog.parse(catalog.toString());
-        metadata = catalog.path("source");
         JsonNode sources = resource("furniture-source-assets.json");
         for (JsonNode item : catalog.path("items")) {
             JsonNode provenance = item.path("provenance");
-            if (!hasKnownOrigin(item, sources)
-                    || !"example".equals(provenance.path("dimensionKind").asString())
-                    || !"example".equals(provenance.path("priceKind").asString())) {
+            boolean exampleWithSource = "example".equals(provenance.path("dimensionKind").asString())
+                    && "example".equals(provenance.path("priceKind").asString());
+            if (!hasKnownOrigin(item, sources) || (!item.has("commerce") && !exampleWithSource)) {
                 throw new IllegalStateException("가구 출처를 검증하지 못했습니다: " + item.path("id").asString());
             }
         }
@@ -75,12 +74,12 @@ public class FurnitureRegistry {
     }
 
     public Map<String, Object> catalog() {
-        return Map.of("version", 1, "unit", "m", "dimensionKind", "example", "priceKind", "example",
-                "currency", "KRW", "source", metadata, "items", items(), "sourceAssetCount",
+        return Map.of("version", 1, "unit", "m", "dimensionKind", catalog.path("dimensionKind"), "priceKind", catalog.path("priceKind"),
+                "currency", "KRW", "source", catalog.path("source"), "items", items(), "sourceAssetCount",
                 jdbc.queryForObject("SELECT COUNT(*) FROM furniture_source_assets", Integer.class));
     }
 
-    public List<JsonNode> items() {
+    private List<JsonNode> items() {
         return jdbc.query("SELECT payload::text FROM furniture_catalog ORDER BY id",
                 (rs, index) -> mapper.readTree(rs.getString(1)));
     }

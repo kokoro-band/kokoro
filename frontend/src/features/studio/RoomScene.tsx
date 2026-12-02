@@ -1,11 +1,19 @@
 import { useEffect, useRef, type RefObject } from "react"
 import * as THREE from "three"
+import { followSelection } from "./selection-tools"
 import { OrbitControls } from "three/addons/controls/OrbitControls.js"
 
-import { catalog } from "./data"
+import {
+  makeFurnitureModel,
+  placeFurnitureModel,
+  disposeGroup,
+} from "./scene-models"
+import type { ReadCamera } from "./render-shots/types"
+import { bindCatalogDrop } from "./scene-catalog-drop"
+import type { CatalogPlacement } from "./catalog-drag"
 import { roomAtPoint, roomCenter } from "./house-navigation"
 import { upgradeFurnitureModel } from "./furniture-models"
-import { makeFallbackModel } from "./furniture-fallback"
+import { upgradePlanFurniture } from "./plan-furniture-image"
 import {
   animateDoors,
   setManualDoorStates,
@@ -16,7 +24,10 @@ import {
   roomSpawnPoint,
   type DoorState,
 } from "./room-geometry"
-import { fitPlanCamera, planFurnitureSymbol } from "./plan-view"
+import { fitPlanCamera } from "./plan-view"
+import { loadFloorMaps } from "./floor-patterns"
+import { overviewDistance } from "./overview-camera"
+import { mountPlanDimensions } from "./plan-dimensions"
 import { viewForward } from "./keyboard-nudge"
 import type { Furniture, Point2, RoomLabel, RoomModel, ViewMode } from "./types"
 import { mountVrEntry } from "./vr-entry"
@@ -30,6 +41,10 @@ import {
 } from "./scene-interaction"
 
 type Bounds = { width: number; depth: number }
+export type ViewportCameraTools = {
+  zoom: (factor: number) => void
+  fit: () => void
+}
 
 const referenceRoomWidth = 5.8
 
@@ -42,13 +57,14 @@ const sceneColors = {
 } as const
 
 const studioColors = {
-  background: "#EAE3D8",
-  ambientSky: "#FFF8EA",
-  ambientGround: "#C9BAAB",
-  sunlight: "#FFF2DD",
+  background: "#ECF0F1",
+  ambientSky: "#FFFCF5",
+  ambientGround: "#CFCCC6",
+  sunlight: "#FFF5E9",
 } as const
 
 type SceneRuntime = {
+  measures?: ReturnType<typeof mountPlanDimensions>
   renderer: THREE.WebGLRenderer
   scene: THREE.Scene
   furnitureGroup: THREE.Group
@@ -63,6 +79,12 @@ type SceneRuntime = {
 }
 
 type Props = {
+  showDimensions?: boolean
+  onCameraTools?: (tools: ViewportCameraTools | null) => void
+  selectionToolsRef?: RefObject<HTMLDivElement | null>
+  paused?: boolean
+  cameraRef?: RefObject<ReadCamera | null>
+  catalogPlacement?: CatalogPlacement
   furniture: Furniture[]
   selectedId: string | null
   mode: ViewMode
@@ -101,52 +123,10 @@ function setDoorHighlight(
   for (const [doorId, helper] of highlights) helper.visible = doorId === id
 }
 
-function makeFurnitureModel(item: Furniture, bounds: Bounds, mode: ViewMode) {
-  const group = new THREE.Group()
-  const catalogItem = catalog.find((entry) => entry.id === item.catalogId)
-  const fallback =
-    mode === "2d"
-      ? planFurnitureSymbol(item, catalogItem)
-      : makeFallbackModel(item, catalogItem)
-  if (catalogItem) {
-    const box = new THREE.Box3().setFromObject(fallback)
-    const center = box.getCenter(new THREE.Vector3())
-    fallback.position.set(-center.x, 0, -center.z)
-  }
-  group.add(fallback)
-  group.userData.furnitureId = item.id
-  placeFurnitureModel(group, item, bounds)
-  return { group, catalogItem }
-}
-
-function placeFurnitureModel(
-  group: THREE.Group,
-  item: Furniture,
-  bounds: Bounds
-) {
-  group.position.set(item.x - bounds.width / 2, 0, item.z - bounds.depth / 2)
-  // Stored positive angles use the same X/Z axes as the placement validator.
-  group.rotation.y = -THREE.MathUtils.degToRad(item.rotation)
-}
-
-function disposeGroup(group: THREE.Group) {
-  group.traverse((object) => {
-    if (object.userData.sharedAsset) return
-    if (object instanceof THREE.Sprite) {
-      object.material.map?.dispose()
-      object.material.dispose()
-    }
-    if (object instanceof THREE.Mesh || object instanceof THREE.Line) {
-      object.geometry.dispose()
-      const materials = Array.isArray(object.material)
-        ? object.material
-        : [object.material]
-      materials.forEach((material) => material.dispose())
-    }
-  })
-}
-
 export function RoomScene({
+  selectionToolsRef,
+  paused = false,
+  cameraRef,
   furniture,
   selectedId,
   mode,
@@ -169,9 +149,27 @@ export function RoomScene({
   onEnterRoom,
   viewForwardRef,
   xrEntryContainer,
+  showDimensions = true,
+  onCameraTools,
+  catalogPlacement,
 }: Props) {
+  const pausedRef = useRef(paused)
+  useEffect(
+    function pauseEditorBehindRenderStudio() {
+      pausedRef.current = paused
+    },
+    [paused]
+  )
   const hostRef = useRef<HTMLDivElement>(null)
   const runtimeRef = useRef<SceneRuntime | null>(null)
+  const dimensionsVisibleRef = useRef(showDimensions)
+  useEffect(
+    function updatePlanMeasurements() {
+      dimensionsVisibleRef.current = showDimensions
+      runtimeRef.current?.measures?.show(showDimensions)
+    },
+    [showDimensions]
+  )
   const doorAnglesRef = useRef(new Map<string, number>())
   // A VR grab reads the saved pose without restarting the renderer.
   const furnitureRef = useRef(furniture)
@@ -184,8 +182,10 @@ export function RoomScene({
 
   // The handler changes on every render; a ref keeps the renderer alive.
   const enterRoomRef = useRef(onEnterRoom)
+  const catalogPlacementRef = useRef(catalogPlacement)
   useEffect(function rememberEnterRoom() {
     enterRoomRef.current = onEnterRoom
+    catalogPlacementRef.current = catalogPlacement
   })
 
   useEffect(
@@ -215,7 +215,7 @@ export function RoomScene({
       renderer.shadowMap.enabled = showFinishes
       renderer.shadowMap.type = THREE.PCFShadowMap
       renderer.xr.enabled = mode === "vr"
-      renderer.setClearColor(mode === "2d" ? "#E8ECE8" : lighting.background, 1)
+      renderer.setClearColor(mode === "2d" ? "#F7F8F8" : lighting.background, 1)
       if (showFinishes) renderer.toneMapping = THREE.ACESFilmicToneMapping
       host.appendChild(renderer.domElement)
 
@@ -247,19 +247,29 @@ export function RoomScene({
       )
       const centerX = focusCenter ? focusCenter[0] - bounds.width / 2 : 0
       const centerZ = focusCenter ? focusCenter[1] - bounds.depth / 2 : 0
-      const wideOverview =
-        overview &&
-        host.clientWidth >= 880 &&
-        host.clientWidth >= host.clientHeight
-      const viewportFit = wideOverview
-        ? 0.85
-        : host.clientWidth <= 480
-          ? 1.18
-          : host.clientWidth <= 820
-            ? 1.08
-            : 1
+      const viewportFit =
+        host.clientWidth <= 480 ? 1.18 : host.clientWidth <= 820 ? 1.08 : 1
 
       const scene = new THREE.Scene()
+      const drawingGrid = mode === "2d" ? new THREE.Group() : null
+      if (drawingGrid) {
+        // The drawing grid lies below the opaque floor and moves with the plan.
+        const extent =
+          Math.ceil((Math.max(bounds.width, bounds.depth, 12) * 4) / 2) * 2
+        for (const [step, color] of [
+          [0.5, 0xe4e8e8],
+          [1, 0xd5dddd],
+        ] as const) {
+          const grid = new THREE.GridHelper(extent, extent / step, color, color)
+          grid.position.set(
+            -bounds.width / 2,
+            step === 1 ? -0.28 : -0.3,
+            -bounds.depth / 2
+          )
+          drawingGrid.add(grid)
+        }
+        scene.add(drawingGrid)
+      }
       const camera =
         mode === "2d"
           ? new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100 * scale)
@@ -291,6 +301,8 @@ export function RoomScene({
       controls.maxDistance = 16 * scale
       controls.enableRotate = mode !== "2d"
       controls.update()
+      const initialTarget = controls.target.clone()
+      const initialPosition = camera.position.clone()
       // Arrow keys move furniture the way the view is turned.
       const reportViewForward = () => {
         if (!viewForwardRef) return
@@ -325,25 +337,16 @@ export function RoomScene({
       }
       scene.add(sun)
 
-      let floorMap: THREE.Texture | undefined
+      const floorMaps = loadFloorMaps(
+        room?.rooms ?? [],
+        renderer.capabilities.getMaxAnisotropy()
+      )
       let roomGroup: THREE.Group
       if (room) {
-        if (showFinishes) {
-          floorMap = new THREE.TextureLoader().load(
-            `${import.meta.env.BASE_URL}models/finishes/oak-floor.webp`
-          )
-          floorMap.colorSpace = THREE.SRGBColorSpace
-          floorMap.wrapS = floorMap.wrapT = THREE.RepeatWrapping
-          floorMap.repeat.set(1 / 2.4, 1 / 1.2)
-          floorMap.anisotropy = Math.min(
-            4,
-            renderer.capabilities.getMaxAnisotropy()
-          )
-        }
         roomGroup = buildRoomGroup(room, mode, doorAnglesRef.current, {
           overview,
           focusRoom,
-          floorMap,
+          floorMaps,
         })
         if (overview) {
           const extent = Math.max(bounds.width, bounds.depth) * 4
@@ -357,12 +360,32 @@ export function RoomScene({
           roomGroup.add(shadow)
         }
       } else {
-        roomGroup = buildDimensionRoom(mode, {
-          ...bounds,
-          height: projectHeight,
-        })
+        roomGroup = buildDimensionRoom(
+          mode,
+          {
+            ...bounds,
+            height: projectHeight,
+          },
+          floorMaps.get("oak")
+        )
       }
       scene.add(roomGroup)
+      const measures =
+        camera instanceof THREE.OrthographicCamera && room
+          ? mountPlanDimensions(
+              host,
+              camera,
+              room,
+              focusRoom,
+              roomGroup.children.filter(
+                (object): object is THREE.Sprite =>
+                  object instanceof THREE.Sprite &&
+                  Boolean(object.userData.planRoom)
+              )
+            )
+          : undefined
+      measures?.show(dimensionsVisibleRef.current)
+      if (measures) controls.addEventListener("change", measures.update)
       const doors = (roomGroup.userData.doors as DoorState[] | undefined) ?? []
       const doorHighlights = new Map<string, THREE.BoxHelper>()
       for (const door of doors) {
@@ -392,7 +415,7 @@ export function RoomScene({
         return null
       }
 
-      function setPointerRay(event: PointerEvent) {
+      function setPointerRay(event: MouseEvent) {
         const bounds = renderer.domElement.getBoundingClientRect()
         pointer.set(
           ((event.clientX - bounds.left) / bounds.width) * 2 - 1,
@@ -441,7 +464,7 @@ export function RoomScene({
           onDoorChange(id, !(door.manualOpen ?? door.openTarget !== null))
       }
 
-      function pointAt(event: PointerEvent): [number, number] | null {
+      function pointAt(event: MouseEvent): [number, number] | null {
         setPointerRay(event)
         return raycaster.ray.intersectPlane(floorPlane, hitPoint)
           ? [hitPoint.x, hitPoint.z]
@@ -460,7 +483,39 @@ export function RoomScene({
           return
         updatePlanLabels(roomGroup, room, items)
         labeledFurniture = items
+        measures?.update()
       }
+      function zoomCamera(factor: number) {
+        if (camera instanceof THREE.OrthographicCamera) {
+          camera.zoom = THREE.MathUtils.clamp(
+            camera.zoom / factor,
+            controls.minZoom,
+            controls.maxZoom
+          )
+          camera.updateProjectionMatrix()
+          measures?.update()
+          return
+        }
+        const offset = camera.position.clone().sub(controls.target)
+        offset.setLength(
+          THREE.MathUtils.clamp(
+            offset.length() * factor,
+            controls.minDistance,
+            controls.maxDistance
+          )
+        )
+        camera.position.copy(controls.target).add(offset)
+      }
+      const disposeCatalogDrop =
+        mode !== "vr"
+          ? bindCatalogDrop(
+              renderer.domElement,
+              scene,
+              bounds,
+              pointAt,
+              () => catalogPlacementRef.current
+            )
+          : undefined
       const interaction =
         mode === "vr"
           ? null
@@ -499,26 +554,20 @@ export function RoomScene({
                 refreshPlanLabels(furnitureRef.current)
                 onMoveEnd()
               },
-              zoomCamera(factor) {
-                if (camera instanceof THREE.OrthographicCamera) {
-                  camera.zoom = THREE.MathUtils.clamp(
-                    camera.zoom / factor,
-                    controls.minZoom,
-                    controls.maxZoom
-                  )
-                  camera.updateProjectionMatrix()
-                  return
-                }
-                const offset = camera.position.clone().sub(controls.target)
-                offset.setLength(
-                  THREE.MathUtils.clamp(
-                    offset.length() * factor,
-                    controls.minDistance,
-                    controls.maxDistance
-                  )
-                )
-                camera.position.copy(controls.target).add(offset)
-              },
+              zoomCamera,
+              panCamera: (dx, dy) => controls.pan(dx, dy),
+              orbitCamera:
+                mode === "3d"
+                  ? (dx, dy) => {
+                      const height = renderer.domElement.clientHeight
+                      if (!height) return
+                      // Match OrbitControls' existing right-drag sensitivity.
+                      const radiansPerPixel =
+                        (2 * Math.PI * controls.rotateSpeed) / height
+                      controls.rotateLeft(dx * radiansPerPixel)
+                      controls.rotateUp(dy * radiansPerPixel)
+                    }
+                  : undefined,
               setCameraEnabled(enabled) {
                 controls.enabled = enabled
               },
@@ -528,6 +577,7 @@ export function RoomScene({
               },
             })
       const runtime: SceneRuntime = {
+        measures,
         renderer,
         scene,
         furnitureGroup,
@@ -666,22 +716,107 @@ export function RoomScene({
         })
       }
 
+      function fitPerspective(
+        camera: THREE.PerspectiveCamera,
+        outline: Point2[]
+      ) {
+        const offset = camera.position.clone().sub(controls.target)
+        const distance = overviewDistance(
+          camera,
+          controls.target,
+          outline,
+          bounds,
+          room?.wallHeight ?? projectHeight
+        )
+        controls.maxDistance = Math.max(controls.maxDistance, distance * 1.5)
+        camera.far = Math.max(
+          camera.far,
+          distance +
+            Math.hypot(
+              bounds.width,
+              bounds.depth,
+              room?.wallHeight ?? projectHeight
+            )
+        )
+        camera.position.copy(controls.target).add(offset.setLength(distance))
+        controls.update()
+      }
+      let viewportWidth = 0
+      let viewportHeight = 0
+      const positionTools = followSelection()
+      let fittedPosition: THREE.Vector3 | undefined
+      if (
+        cameraRef &&
+        mode === "3d" &&
+        camera instanceof THREE.PerspectiveCamera
+      ) {
+        cameraRef.current = () => ({
+          position: camera.position.toArray(),
+          quaternion: camera.quaternion.toArray(),
+          fov: camera.fov,
+          doorAngles: new Map(doors.map((door) => [door.id, door.angle])),
+        })
+      }
       const observer = new ResizeObserver(function resizeRoomRenderer() {
         const width = host.clientWidth
         const height = host.clientHeight
+        viewportWidth = width
+        viewportHeight = height
         renderer.setSize(width, height)
         const aspect = Math.max(width, 1) / Math.max(height, 1)
         if (camera instanceof THREE.OrthographicCamera)
           fitPlanCamera(camera, focusWidth, focusDepth, aspect)
         else {
           camera.aspect = aspect
+          // Keep fitting on rotation until the user pans, orbits or zooms the view.
+          if (
+            overview &&
+            room &&
+            width &&
+            height &&
+            (!fittedPosition ||
+              camera.position.distanceToSquared(fittedPosition) < 1e-8)
+          ) {
+            fitPerspective(camera, room.outline)
+            fittedPosition = camera.position.clone()
+          }
           camera.updateProjectionMatrix()
         }
+        measures?.update()
       })
       observer.observe(host)
+      if (mode !== "vr") {
+        onCameraTools?.({
+          zoom(factor) {
+            zoomCamera(factor)
+            controls.update()
+            measures?.update()
+          },
+          fit() {
+            controls.target.copy(initialTarget)
+            camera.position.copy(initialPosition)
+            camera.zoom = 1
+            controls.update()
+            if (camera instanceof THREE.PerspectiveCamera) {
+              const outline = focusRoom?.polygon ??
+                room?.outline ?? [
+                  [0, 0],
+                  [bounds.width, 0],
+                  [bounds.width, bounds.depth],
+                  [0, bounds.depth],
+                ]
+              fitPerspective(camera, outline)
+              fittedPosition = camera.position.clone()
+            }
+            camera.updateProjectionMatrix()
+            measures?.update()
+          },
+        })
+      }
       const doorClock = new THREE.Clock()
       const headPosition = new THREE.Vector3()
       renderer.setAnimationLoop(function renderRoomFrame() {
+        if (pausedRef.current && !renderer.xr.isPresenting) return
         const deltaSeconds = Math.min(doorClock.getDelta(), 0.1)
         if (renderer.xr.isPresenting) {
           locomotion?.update()
@@ -698,19 +833,36 @@ export function RoomScene({
           if (helper.visible) helper.update()
         }
         renderer.render(scene, camera)
+        const toolbar = selectionToolsRef?.current
+        if (toolbar)
+          positionTools(
+            toolbar,
+            runtime.outline,
+            camera,
+            viewportWidth,
+            viewportHeight
+          )
       })
 
       return function disposeRoomRenderer() {
         doorAnglesRef.current = new Map(
           doors.map((door) => [door.id, door.angle])
         )
+        if (cameraRef) cameraRef.current = null
         observer.disconnect()
         renderer.setAnimationLoop(null)
         interaction?.dispose()
+        onCameraTools?.(null)
+        if (measures) controls.removeEventListener("change", measures.update)
+        measures?.dispose()
+        disposeCatalogDrop?.()
         locomotion?.dispose()
         controls.dispose()
+        drawingGrid?.children.forEach((grid) => {
+          if (grid instanceof THREE.GridHelper) grid.dispose()
+        })
         disposeGroup(roomGroup)
-        floorMap?.dispose()
+        for (const texture of floorMaps.values()) texture.dispose()
         disposeGroup(furnitureGroup)
         for (const helper of doorHighlights.values()) {
           helper.geometry.dispose()
@@ -723,11 +875,13 @@ export function RoomScene({
       }
     },
     [
+      cameraRef,
       mode,
       room,
       projectWidth,
       projectDepth,
       projectHeight,
+      selectionToolsRef,
       focusRoom,
       onMove,
       onMoveEnd,
@@ -737,6 +891,7 @@ export function RoomScene({
       onDoorChange,
       viewForwardRef,
       xrEntryContainer,
+      onCameraTools,
     ]
   )
 
@@ -842,8 +997,10 @@ export function RoomScene({
         const { group, catalogItem } = makeFurnitureModel(item, bounds, mode)
         models.set(item.id, { group, key: furnitureModelKey(item) })
         furnitureGroup.add(group)
-        if (!catalogItem || mode === "2d") continue
-        void upgradeFurnitureModel(
+        if (!catalogItem?.modelUrl) continue
+        const upgrade =
+          mode === "2d" ? upgradePlanFurniture : upgradeFurnitureModel
+        void upgrade(
           group,
           catalogItem,
           () => group.parent === furnitureGroup,

@@ -1,0 +1,93 @@
+.finish-palette {
+  padding: 1rem;
+}
+.finish-cost summary {
+  cursor: pointer;
+  padding: 0.4rem 0;
+}
+.finish-cost summary span {
+  float: right;
+  font-variant-numeric: tabular-nums;
+}
+.finish-palette h3,
+.finish-estimate h2,
+.finish-cost h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.finish-palette fieldset {
+  margin: 1rem 0;
+  padding: 0;
+  border: 0;
+}
+.finish-palette legend {
+  font-weight: 650;
+  margin-bottom: 0.4rem;
+}
+.finish-palette button {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  margin: 0.22rem 0;
+  padding: 0.45rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+.finish-palette button:hover {
+  background: var(--seed-color-bg-layer-basement);
+}
+.finish-palette button[aria-pressed="true"] {
+  border-color: var(--seed-color-stroke-neutral-contrast);
+  background: var(--seed-color-bg-layer-basement);
+}
+.finish-palette small,
+.finish-estimate small {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--seed-color-fg-neutral-subtle);
+}
+.finish-swatch {
+  width: 2.6rem;
+  height: 2.6rem;
+  flex: none;
+  border-radius: 6px;
+  border: 1px solid #0001;
+}
+.finish-oak,
+.finish-walnut,
+.finish-stone {
+  background-size: 180%;
+  background-blend-mode: multiply;
+}
+.finish-check {
+  margin-inline-start: auto;
+}
+.finish-estimate {
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--seed-color-bg-layer-default);
+}
+.finish-estimate header,
+.finish-cost p {
+  display: flex;
+  gap: 0.7rem;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.finish-cost {
+  padding: 0.3rem 0;
+  border-top: 1px solid var(--line);
+}
+.finish-estimate header {
+  padding-bottom: 0.7rem;
+}
+.finish-cost p {
+  margin: 0.3rem 0;
+  font-size: 0.85rem;
+}

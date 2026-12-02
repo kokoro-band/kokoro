@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import { createHash } from "node:crypto"
 import { readFileSync } from "node:fs"
 
 import { describe, expect, it } from "vite-plus/test"
@@ -35,16 +36,19 @@ describe("shared furniture catalog", () => {
         ["storage-vanity", 0.86, 0.5],
       ])
     )
-    for (const item of catalog) {
+    for (const item of source.items) {
       if (!item.modelUrl) continue
       const bytes = readFileSync(
         new URL(`../../../public${item.modelUrl}`, import.meta.url)
       )
       expect(bytes.subarray(0, 4).toString()).toBe("glTF")
+      expect(createHash("sha256").update(bytes).digest("hex")).toBe(
+        item.provenance.publishedModelSha256 ?? item.provenance.modelSha256
+      )
     }
   })
 
-  it.each(["침대", "수납"])(
+  it.each(["침대", "수납", "설비"])(
     "accepts %s as a furniture category",
     (category) => {
       const item = { ...source.items[0], category }
@@ -53,6 +57,36 @@ describe("shared furniture catalog", () => {
       ])
     }
   )
+
+  it("rejects unverifiable or duplicate retail identities", () => {
+    const product = source.items.find(
+      (item: { id: string }) => item.id === "ikea-70351886"
+    )
+    expect(product).toBeDefined()
+    const parse = (items: unknown[]) =>
+      parseFurnitureCatalog({ ...source, items })
+    expect(() =>
+      parse([product, { ...product, id: "duplicate-article" }])
+    ).toThrow()
+    for (const patch of [
+      { articleNumber: "" },
+      { height: 0 },
+      { priceObservedOn: "2026-02-31" },
+      { manufacturerUrl: "javascript:void(0)" },
+      {
+        offers: [
+          {
+            store: "오늘의집",
+            url: "http://example.com",
+            evidence: "product-page",
+          },
+        ],
+      },
+    ])
+      expect(() =>
+        parse([{ ...product, commerce: { ...product.commerce, ...patch } }])
+      ).toThrow()
+  })
 
   it("rejects duplicate IDs", () => {
     expect(() =>

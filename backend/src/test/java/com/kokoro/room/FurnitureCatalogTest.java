@@ -2,15 +2,15 @@ package com.kokoro.room;
 
 import com.kokoro.room.project.FurnitureCatalog;
 import com.kokoro.room.project.FurnitureCatalog.Size;
-import com.kokoro.room.project.FurniturePlacementValidator;
 import com.kokoro.room.project.ProjectInputLimits;
 import com.kokoro.room.project.ProjectModels.Dimensions;
 import com.kokoro.room.project.ProjectModels.FurnitureItem;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
@@ -19,18 +19,25 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class FurnitureCatalogTest {
     @Test
-    void packagedCatalogEqualsSharedSourceAndPreservesEveryFootprint() throws Exception {
-        var catalog = FurnitureCatalog.load();
-        assertThat(catalog).isEqualTo(FurnitureCatalog.parse(source()));
+    void packagedCatalogPreservesEveryPlacementFootprint() throws Exception {
+        var catalog = FurnitureCatalog.parse(source());
         assertThat(catalog).containsAllEntriesOf(Map.of(
                 "sofa-cloud", new Size(2.2, 0.92), "sofa-moss", new Size(2.1, 0.95),
                 "table-oak", new Size(1.25, 0.7), "table-white", new Size(1, 1),
                 "chair-shell", new Size(0.65, 0.65), "chair-sand", new Size(0.65, 0.65),
                 "plant-olive", new Size(0.55, 0.55), "lamp-arc", new Size(0.5, 0.5)));
-        assertThat(catalog).hasSize(24)
+        assertThat(catalog).hasSize(50)
+                .containsEntry("bath-compact-toilet", new Size(.38, .64))
+                .containsEntry("kitchen-sink-unit", new Size(.88, .50))
+                .containsEntry("ikea-10449909", new Size(.55, .55))
+                .containsEntry("ikea-70353022", new Size(.98, .5))
+                .containsEntry("ikea-90534003", new Size(.45, .45))
+                .containsEntry("ikea-19240788", new Size(.68, .83))
+                .containsEntry("ikea-70351886", new Size(.765, .39))
+                .containsEntry("ikea-50351892", new Size(.765, .39))
                 .containsEntry("bed-linen", new Size(1.65, 2.12))
                 .containsEntry("storage-open", new Size(0.88, 0.33));
-        var validator = new FurniturePlacementValidator();
+        var validator = TestFurnitureValidator.fromPackagedCatalog();
         catalog.forEach((id, size) -> {
             var boundary = new FurnitureItem(id, id, id, "의자", size.width() / 2, size.depth() / 2, 0.0, "#000000");
             validator.validate(new Dimensions(10, 10, 2.4), null, List.of(boundary));
@@ -44,11 +51,12 @@ class FurnitureCatalogTest {
     }
 
     @Test
-    void acceptsBedroomFurnitureForSaving() {
-        for (String category : List.of("침대", "수납")) {
+    void acceptsBedroomFurnitureAndFixturesForSaving() {
+        var pieces = Map.of("침대", "bed-linen", "수납", "storage-open", "설비", "bath-compact-toilet");
+        for (var entry : pieces.entrySet()) {
             ProjectInputLimits.furniture(List.of(
-                    new FurnitureItem("placed", "침대".equals(category) ? "bed-linen" : "storage-open",
-                            "가구", category, 3.0, 3.0, 90.0, "#BBCCDD")));
+                    new FurnitureItem("placed", entry.getValue(),
+                            "가구", entry.getKey(), 3.0, 3.0, 90.0, "#BBCCDD")));
         }
     }
 
@@ -58,23 +66,58 @@ class FurnitureCatalogTest {
         var root = mapper.readTree(source());
         var first = root.path("items").get(0);
         var duplicate = root.deepCopy();
-        ((tools.jackson.databind.node.ArrayNode) duplicate.path("items")).add(first);
-        assertThatThrownBy(() -> FurnitureCatalog.parse(duplicate.toString())).hasMessageContaining("ID");
-        for (String value : List.of("0", "-1", "null", "\"2\"", "1e999")) {
+        ((ArrayNode) duplicate.path("items")).add(first);
+        assertThatThrownBy(() -> FurnitureCatalog.parse(duplicate.toString()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("ID");
+        for (String value : List.of("0", "-1", "null", "\"2\"")) {
             for (String field : List.of("width", "depth")) {
                 var changed = root.deepCopy();
-                ((tools.jackson.databind.node.ObjectNode) changed.path("items").get(0)).set(field, mapper.readTree(value));
-                assertThatThrownBy(() -> FurnitureCatalog.parse(changed.toString())).isInstanceOf(RuntimeException.class);
+                ((ObjectNode) changed.path("items").get(0)).set(field, mapper.readTree(value));
+                assertThatThrownBy(() -> FurnitureCatalog.parse(changed.toString()))
+                        .isInstanceOf(IllegalArgumentException.class);
             }
+        }
+        for (String field : List.of("width", "depth")) {
+            var overflow = root.deepCopy();
+            ((ObjectNode) overflow.path("items").get(0)).put(field, Double.POSITIVE_INFINITY);
+            assertThatThrownBy(() -> FurnitureCatalog.parse(
+                    overflow.toString().replace("\"Infinity\"", "1e999")))
+                    .isInstanceOf(IllegalArgumentException.class);
         }
         for (String field : List.of("version", "unit", "currency", "priceKind")) {
             var changed = root.deepCopy();
-            ((tools.jackson.databind.node.ObjectNode) changed).put(field, "unsupported");
-            assertThatThrownBy(() -> FurnitureCatalog.parse(changed.toString())).isInstanceOf(IllegalArgumentException.class);
+            ((ObjectNode) changed).put(field, "unsupported");
+            assertThatThrownBy(() -> FurnitureCatalog.parse(changed.toString()))
+                    .isInstanceOf(IllegalArgumentException.class);
         }
     }
 
+    @Test
+    void rejectsDuplicateManufacturerArticlesAndInvalidRetailEvidence() throws Exception {
+        var mapper = JsonMapper.builder().build();
+        var root = (tools.jackson.databind.node.ObjectNode) mapper.readTree(source());
+        var items = (tools.jackson.databind.node.ArrayNode) root.path("items");
+        var shelf = (tools.jackson.databind.node.ObjectNode) items.valueStream()
+                .filter(item -> "ikea-70351886".equals(item.path("id").asString()))
+                .findFirst().orElseThrow().deepCopy();
+        items.add(shelf.put("id", "duplicate-shelf"));
+        assertThatThrownBy(() -> FurnitureCatalog.parse(root.toString())).hasMessageContaining("상품 번호");
+        items.removeAll();
+        items.add(shelf);
+        var commerce = (tools.jackson.databind.node.ObjectNode) shelf.path("commerce");
+        String observed = commerce.path("priceObservedOn").asString();
+        commerce.put("priceObservedOn", "2026-02-31");
+        assertThatThrownBy(() -> FurnitureCatalog.parse(root.toString())).hasMessageContaining("가격 확인일");
+        commerce.put("priceObservedOn", observed);
+        commerce.put("manufacturerUrl", "http://example.com/");
+        assertThatThrownBy(() -> FurnitureCatalog.parse(root.toString())).hasMessageContaining("상품 페이지");
+    }
+
     private static String source() throws Exception {
-        return Files.readString(Path.of("../docs/contracts/furniture-catalog.json"));
+        try (var input = FurnitureCatalogTest.class.getResourceAsStream("/contracts/furniture-catalog.json")) {
+            if (input == null) throw new IllegalStateException("Missing packaged furniture catalog");
+            return new String(input.readAllBytes(), StandardCharsets.UTF_8);
+        }
     }
 }

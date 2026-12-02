@@ -8,13 +8,17 @@ Pass catalog IDs after the output path to rebuild individual pieces.
 import argparse
 import json
 import random
+import runpy
 import sys
-from itertools import pairwise
-from math import cos, pi, sin
+from functools import partial
+from itertools import pairwise, product
+from math import cos, pi, radians, sin
 from pathlib import Path
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
+
+surfaces = runpy.run_path(str(Path(__file__).with_name("furniture_surfaces.py")))
 
 
 def rgba(color):
@@ -54,7 +58,7 @@ def bevel(obj, width, segments):
     return obj
 
 
-def box(name, xyz, size, material, radius=0.008, segments=2):
+def box(name, xyz, size, material, radius=0.008, segments=2, *, smooth=False):
     points = [
         (x * size[0] / 2, y * size[1] / 2, z * size[2] / 2)
         for x, y, z in [
@@ -82,6 +86,9 @@ def box(name, xyz, size, material, radius=0.008, segments=2):
         material,
     )
     obj.location = xyz
+    if smooth:
+        for face in obj.data.polygons:
+            face.use_smooth = True
     return bevel(obj, radius, segments) if radius else obj
 
 
@@ -143,6 +150,91 @@ def legs(material, x, y, height, thick, spread=1.15):
             )
 
 
+def seat_throw(w, d):
+    cloth = mat("Clay cotton throw", "#B97758", 0.97)
+    stripe = mat("Unbleached cotton border", "#E5CCAA", 0.98)
+    # The cloth turns over the front of the cushion, then hangs over the apron.
+    profile = [
+        (0.10, 0.474),
+        (-0.045, 0.476),
+        (-0.19, 0.475),
+        (-d * 0.34, 0.471),
+        (-d * 0.391, 0.462),
+        (-d * 0.415, 0.435),
+        (-d * 0.426, 0.392),
+        (-d * 0.478, 0.353),
+        (-d * 0.494, 0.312),
+        (-d * 0.495, 0.259),
+        (-d * 0.495, 0.249),
+        (-d * 0.495, 0.234),
+        (-d * 0.494, 0.224),
+        (-d * 0.490, 0.207),
+    ]
+    columns = 21
+    points = []
+    for j, (y, z) in enumerate(profile):
+        fall = j / (len(profile) - 1)
+        for i in range(columns):
+            u = i / (columns - 1)
+            fold = sin(u * 4.6 * pi + fall * 1.8) * 0.008 + sin(u * 8 * pi) * 0.003
+            points.append(
+                (
+                    w * 0.20 + (u - 0.5) * (0.42 + 0.028 * fall) + 0.025 * fall,
+                    y + fold * fall,
+                    z + (0.012 + fold) * (1 - fall) + 0.014 * (1 - u) * fall,
+                )
+            )
+    faces = [
+        (k, k + columns, k + columns + 1, k + 1)
+        for k in range(len(points) - columns)
+        if k % columns < columns - 1
+    ]
+    throw = mesh("Folded cotton throw", points, faces, cloth)
+    throw.data.materials.append(stripe)
+    for face in throw.data.polygons:
+        face.use_smooth = True
+        if face.index // (columns - 1) in (9, 11):
+            face.material_index = 1
+    throw.modifiers.new("Fabric edge", "SOLIDIFY").thickness = 0.004
+
+
+def lumbar_pillow(w):
+    textile = mat("Oat boucle pillow", "#D9C6A8", 0.98)
+    # Two convex panels meet at a narrow edge. Their corners pinch inward
+    # slightly, as they would on a filled cushion.
+    points, faces = [], []
+    n = 13
+    for side in (-1, 1):
+        for row in range(n):
+            v = 2 * row / (n - 1) - 1
+            for col in range(n):
+                u = 2 * col / (n - 1) - 1
+                fullness = ((1 - u * u) * (1 - v * v)) ** 0.6
+                points.append(
+                    (
+                        0.255 * u * (1 - 0.08 * v * v),
+                        side * (0.012 + 0.096 * fullness),
+                        0.168 * v * (1 - 0.09 * u * u),
+                    )
+                )
+    for row in range(n - 1):
+        for col in range(n - 1):
+            k = row * n + col
+            cell = (k, k + 1, k + n + 1, k + n)
+            faces.extend((cell, tuple(n * n + i for i in reversed(cell))))
+    rim = list(range(n))
+    rim.extend(r * n + n - 1 for r in range(1, n))
+    rim.extend(range(n * n - 2, n * (n - 1) - 1, -1))
+    rim.extend(r * n for r in range(n - 2, 0, -1))
+    for i, j in zip(rim, rim[1:] + rim[:1]):
+        faces.append((j, i, i + n * n, j + n * n))
+    pillow = mesh("Rounded lumbar pillow", points, faces, textile)
+    for poly in pillow.data.polygons:
+        poly.use_smooth = True
+    pillow.location = (-w * 0.225, 0.045, 0.605)
+    pillow.rotation_euler = (-0.33, -0.10, 0.09)
+
+
 def sofa(item, modular):
     w, d = item["width"], item["depth"]
     fabric = mat("Moss wool" if modular else "Oat linen", item["color"], 0.92)
@@ -162,6 +254,7 @@ def sofa(item, modular):
         base,
         0.061,
         3,
+        smooth=not modular,
     )
     arm = 0.19 if modular else 0.245
     arm_height = 0.39 if modular else 0.46
@@ -173,6 +266,7 @@ def sofa(item, modular):
             fabric,
             0.079,
             3,
+            smooth=not modular,
         )
     box(
         "Back frame",
@@ -181,6 +275,7 @@ def sofa(item, modular):
         base,
         0.045,
         3,
+        smooth=not modular,
     )
     count = 2 if modular else 3
     cushion = (w - 2 * arm - 0.025) / count
@@ -193,6 +288,7 @@ def sofa(item, modular):
             fabric,
             0.068,
             3,
+            smooth=not modular,
         )
         back = box(
             "Back cushion",
@@ -201,8 +297,13 @@ def sofa(item, modular):
             fabric,
             0.085,
             3,
+            smooth=not modular,
         )
         back.rotation_euler.x = -0.13 if modular else -0.17
+    if modular:
+        lumbar_pillow(w)
+    else:
+        seat_throw(w, d)
 
 
 def oak_table(item):
@@ -301,6 +402,161 @@ def sand_chair(item):
     sling.rotation_euler.x = -0.13
 
 
+def quilted_profile(profile, pattern):
+    """Press shallow horizontal channels into the fabric face below the head cushion."""
+    result = []
+    for (depth, height), (end_depth, end_height) in pairwise(profile):
+        result.append((depth, height))
+        if end_height <= height:
+            continue
+        low = max(pattern["fromHeight"], height)
+        high = min(pattern["toHeight"], end_height)
+        samples = int((high - low) / (pattern["spacing"] / 8))
+        for i in range(1, samples + 1):
+            level = low + (high - low) * i / (samples + 1)
+            t = (level - height) / (end_height - height)
+            surface = depth + (end_depth - depth) * t
+            phase = 2 * pi * (level - pattern["fromHeight"]) / pattern["spacing"]
+            result.append((surface + pattern["relief"] * (1 - cos(phase)), level))
+    return [*result, profile[-1]]
+
+
+def upright_panel(label, outline, depth, surface):
+    # The common outline is seen from the front in X/Y. Blender uses -Y for depth.
+    n = len(outline)
+    verts = [(x, -z, y) for z in (-depth / 2, depth / 2) for x, y in outline]
+    faces = [tuple(reversed(range(n))), tuple(range(n, n * 2))]
+    for i in range(n):
+        j = (i + 1) % n
+        faces.append((i, j, j + n, i + n))
+    return mesh(label, verts, faces, surface)
+
+
+def furniture_from_parts(item, filename=None):
+    if filename is None:
+        if item.get("floorCovering"):
+            filename = "rug-parts.json"
+        elif item["category"] == "설비":
+            filename = "fixture-parts.json"
+        else:
+            filename = "retail-table-parts.json"
+    recipes = Path(__file__).resolve().parents[2] / "frontend/src/features/studio" / filename
+    parts = json.loads(recipes.read_text())[item["id"]]
+    for part in parts:
+        label = part["label"]
+        metal = part.get("metal", 0)
+        surface = mat(label, part.get("color", item["color"]), part.get("rough", 0.4 if metal else 0.65), metal)
+        if "emissive" in part:
+            bsdf = surface.node_tree.nodes.get("Principled BSDF")
+            bsdf.inputs["Emission Color"].default_value = rgba(part["emissive"])
+            bsdf.inputs["Emission Strength"].default_value = 1
+        if "opacity" in part:
+            surface.node_tree.nodes.get("Principled BSDF").inputs["Alpha"].default_value = part["opacity"]
+            surface.surface_render_method = "BLENDED"
+        radial = part.get("radial")
+        if radial:
+            before = set(scene.objects)
+        for x, y, z in product(*(part.get(axis, [0]) for axis in "xyz")):
+            center = (x, -z, y)
+            if "path" in part or "bar" in part:
+                points = [(px + x, -pz - z, py + y)
+                          for px, py, pz in (part.get("path") or part["bar"])]
+                sides = part.get("segments", 16 if "path" in part else 12)
+                for start, end in pairwise(points):
+                    rod(label, start, end, part["radius"], part["radius"], surface, sides)
+                continue
+            if "panel" in part:
+                obj = upright_panel(label, part["panel"], part["thickness"], surface)
+                obj.rotation_euler.x = radians(part.get("tilt", 0))
+                obj.location = center
+            elif "box" in part:
+                width, height, depth = part["box"]
+                box(label, center, (width, depth, height), surface, part.get("bevel", 0))
+            else:
+                profile = [(height, radius) for radius, height in part["profile"]]
+                segments = part.get("segments", 64)
+                if "stretch" in part:
+                    obj = ring(label, (0, 0, 0), profile, surface, segments, caps=False)
+                    sx, sy, sz = part["stretch"]
+                    obj.scale = (sx, sz, sy)
+                    obj.rotation_euler.x = radians(part.get("tilt", 0))
+                    obj.location = center
+                else:
+                    ring(label, center, profile, surface, segments, caps=False)
+
+        if radial:
+            bpy.context.view_layer.update()
+            originals = [obj for obj in scene.objects if obj not in before]
+            x, y, z = radial["center"]
+            origin = Vector((x, -z, y))
+            axis = Vector((0, 0, 1) if radial["axis"] == "y" else (0, -1, 0))
+            for i in range(1, radial["count"]):
+                rotation = Matrix.Rotation(2 * pi * i / radial["count"], 4, axis)
+                transform = Matrix.Translation(origin) @ rotation @ Matrix.Translation(-origin)
+                for original in originals:
+                    duplicate = original.copy()
+                    scene.collection.objects.link(duplicate)
+                    duplicate.matrix_world = transform @ original.matrix_world
+
+
+def poang_chair(item):
+    # Shared side profiles use positive depth towards the viewer (-Y in Blender).
+    profile_path = (
+        Path(__file__).resolve().parents[2]
+        / "frontend/src/features/studio/poang-profile.json"
+    )
+    birch = mat("Clear lacquered birch", "#D7BA89", 0.54)
+    cloth = mat("Knisa light beige", item["color"], 0.94)
+    for part in json.loads(profile_path.read_text()):
+        outline = part["profile"]
+        if "quilting" in part:
+            outline = quilted_profile(outline, part["quilting"])
+        area = sum(
+            d1 * h2 - d2 * h1
+            for (d1, h1), (d2, h2) in pairwise([*outline, outline[0]])
+        )
+        if area < 0:
+            outline.reverse()
+        n = len(outline)
+        padded = part["material"] == "cloth"
+        # A soft cushion rounds towards both side seams. The bent wooden boards keep their section.
+        sections = (
+            [(-0.5, 0.964), (-0.474, 0.99), (0, 1), (0.474, 0.99), (0.5, 0.964)]
+            if padded else [(-0.5, 1), (0.5, 1)]
+        )
+        mid_depth = (max(d for d, h in outline) + min(d for d, h in outline)) / 2
+        mid_height = (max(h for d, h in outline) + min(h for d, h in outline)) / 2
+        for center in part["centers"]:
+            verts = [
+                (
+                    center + x * part["width"],
+                    -(mid_depth + (depth - mid_depth) * scale),
+                    mid_height + (height - mid_height) * scale,
+                )
+                for x, scale in sections
+                for depth, height in outline
+            ]
+            end = (len(sections) - 1) * n
+            faces = [tuple(range(n)), tuple(reversed(range(end, end + n)))]
+            for row in range(len(sections) - 1):
+                left, right = row * n, (row + 1) * n
+                for index in range(n):
+                    following = (index + 1) % n
+                    faces.append((left + index, right + index, right + following, left + following))
+            piece = mesh(part["name"], verts, faces, cloth if padded else birch)
+            for face in list(piece.data.polygons)[2:]:
+                face.use_smooth = padded
+            bevel(piece, 0.005 if padded else 0.003, 3)
+
+    caps = mat("Recessed fasteners", "#725E4C", 0.50, 0.35)
+    for side in (-1, 1):
+        for depth, height in [(0.312, 0.36), (-0.159, 0.62)]:
+            rod(
+                "Arm joint", (side * 0.337, -depth, height), (side * 0.34, -depth, height),
+                0.005, 0.005, caps, 12,
+            )
+
+
 def olive(item):
     pot = mat("Warm stoneware", "#B39B7B", 0.82)
     dirt = mat("Potting soil", "#4D4032", 0.98)
@@ -340,26 +596,34 @@ def olive(item):
         start = Vector((0.012, 0, 0.57 + index * 0.052))
         end = Vector(tip)
         rod("Olive branch", start, end, 0.011, 0.0038, bark, 8)
-        for j in range(9):
-            anchor = start.lerp(end, 0.26 + j * 0.081)
-            heading = index * 2.33 + j * 2.4
-            direction = Vector(
-                (cos(heading), sin(heading), rng.uniform(-0.35, 0.68))
-            ).normalized()
-            blade = rng.uniform(0.07, 0.128)
-            side = Vector((-direction.y, direction.x, 0.19)).normalized() * rng.uniform(
-                0.014, 0.022
+        for twig in range(8):
+            root = start.lerp(end, 0.18 + twig * 0.11)
+            angle = index * 2.33 + twig * 2.40
+            tip = root + Vector(
+                (0.10 * cos(angle), 0.10 * sin(angle), rng.uniform(0.065, 0.105))
             )
-            mid = anchor + direction * blade * 0.48
-            batches[(index + j) % 2].extend(
-                [
-                    anchor,
-                    mid + side,
-                    anchor + direction * blade,
-                    mid - side,
-                    mid + Vector((0, 0, 0.009)),
-                ]
-            )
+            rod("Olive shoot", root, tip, 0.0045, 0.0014, bark, 6)
+            for pair in range(4):
+                anchor = root.lerp(tip, 0.25 + pair * 0.24)
+                for handedness in (-1, 1):
+                    heading = angle + handedness * (0.85 + pair * 0.16)
+                    direction = Vector(
+                        (cos(heading), sin(heading), rng.uniform(-0.42, 0.60))
+                    ).normalized()
+                    blade = rng.uniform(0.073, 0.115)
+                    side = Vector(
+                        (-direction.y, direction.x, 0.15)
+                    ).normalized() * rng.uniform(0.012, 0.017)
+                    mid = anchor + direction * blade * 0.48
+                    batches[(index + twig + pair) % 2].extend(
+                        [
+                            anchor,
+                            mid - side,
+                            anchor + direction * blade,
+                            mid + side,
+                            mid + Vector((0, 0, 0.006)),
+                        ]
+                    )
     for points, leaf_mat in zip(batches, leaves):
         faces = [(i, i + 1, i + 4) for i in range(0, len(points), 5)]
         faces += [(i + 1, i + 2, i + 4) for i in range(0, len(points), 5)]
@@ -418,23 +682,45 @@ def arc(item):
     tube = mesh("Continuous bronze arc", verts, faces, frame)
     for face in tube.data.polygons:
         face.use_smooth = True
+    shade_y = -0.244
+    panels = 64
+    profile = [(1.245, 0.153), (1.25, 0.159), (1.428, 0.104), (1.435, 0.100)]
+    verts = []
+    for z, radius in profile:
+        for i in range(panels):
+            r = radius * (0.944 if i % 2 else 1)
+            angle = i * 2 * pi / panels
+            verts.append((r * cos(angle), shade_y + r * sin(angle), z))
+    faces = [
+        (
+            j * panels + i,
+            j * panels + (i + 1) % panels,
+            (j + 1) * panels + (i + 1) % panels,
+            (j + 1) * panels + i,
+        )
+        for j in range(len(profile) - 1)
+        for i in range(panels)
+    ]
+    pleats = mesh("Pleated linen shade", verts, faces, fabric)
+    pleats.modifiers.new("Shade lining", "SOLIDIFY").thickness = 0.0012
     ring(
-        "Soft tapered lampshade",
-        (0, -0.244, 0),
-        [
-            (1.243, 0.154),
-            (1.252, 0.16),
-            (1.422, 0.107),
-            (1.435, 0.102),
-            (1.431, 0.094),
-            (1.257, 0.15),
-            (1.243, 0.154),
-        ],
-        fabric,
-        32,
-        False,
+        "Socket cap",
+        (0, shade_y, 0),
+        [(1.423, 0.020), (1.439, 0.020), (1.447, 0.014), (1.489, 0.014)],
+        frame,
+        20,
     )
-    ring("Diffuser", (0, -0.244, 0), [(1.252, 0.147), (1.259, 0.148)], inner, 32)
+    for i in range(3):
+        angle = i * 2 * pi / 3
+        rod(
+            "Shade spoke",
+            (0, shade_y, 1.437),
+            (0.099 * cos(angle), shade_y + 0.099 * sin(angle), 1.43),
+            0.003,
+            0.0025,
+            frame,
+        )
+    ring("Diffuser", (0, shade_y, 0), [(1.251, 0.148), (1.257, 0.15)], inner, 48)
 
 
 def clear():
@@ -448,6 +734,7 @@ def finish_model(item, height):
         obj for obj in bpy.context.selected_objects if obj.type == "MESH"
     )
     bpy.ops.object.convert(target="MESH")
+    textured = not item["id"].startswith("ikea-") and surfaces["unwrap"](bpy.context.selected_objects)
     bpy.ops.object.join()
     obj = bpy.context.object
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
@@ -467,11 +754,16 @@ def finish_model(item, height):
         filepath=str(output / f"{item['id']}.glb"),
         export_format="GLB",
         use_selection=True,
+        use_active_scene=True,
         export_yup=True,
         export_cameras=False,
         export_lights=False,
-        export_texcoords=False,
+        export_texcoords=textured,
     )
+    if textured:
+        if not surface_images:
+            surfaces["write_maps"](output / "surfaces")
+        surfaces["publish"](output / f"{item['id']}.glb", obj, surface_images)
     return obj
 
 
@@ -490,7 +782,7 @@ def area(name, position, energy, size, color, target):
     aim(obj, target)
 
 
-def render_thumb(item, height):
+def render_thumb(item, height, model):
     extent = max(item["width"], item["depth"], height)
     focus = (0, 0, height * 0.5)
     camera = bpy.data.objects.new(
@@ -500,7 +792,17 @@ def render_thumb(item, height):
     camera.location = (extent * 2.3, -extent * 3.9, height * 0.5 + extent * 2.25)
     aim(camera, focus)
     camera.data.type = "ORTHO"
-    camera.data.ortho_scale = extent * 1.34
+    # Keep the same margin around a tall lamp, a low sofa and a deep armchair.
+    rotation = camera.rotation_euler.to_quaternion()
+    to_camera = rotation.inverted()
+    camera_space = [
+        to_camera @ (model.matrix_world @ v.co - Vector(focus))
+        for v in model.data.vertices
+    ]
+    x_min, x_max = min(p.x for p in camera_space), max(p.x for p in camera_space)
+    y_min, y_max = min(p.y for p in camera_space), max(p.y for p in camera_space)
+    camera.location += rotation @ Vector(((x_min + x_max) / 2, (y_min + y_max) / 2, 0))
+    camera.data.ortho_scale = max(x_max - x_min, y_max - y_min) / 0.83
     scene.camera = camera
     area(
         "Key",
@@ -611,6 +913,24 @@ def bed(item, daybed=False):
                 4,
             )
             cushion.rotation_euler.z = side * 0.032
+
+
+def kallax_four_bay(item):
+    width, depth = item["width"], item["depth"]
+    height = width
+    rim, divider = 0.038, 0.016
+    foil = mat("Satin foil " + item["id"], item["color"], rough=0.53)
+    for side in (-1, 1):
+        box("Upright", (side * (width - rim) / 2, 0, height / 2),
+            (rim, depth, height - 2 * rim), foil, 0.0015)
+        box("Rim board", (0, 0, (height + side * (height - rim)) / 2),
+            (width, depth, rim), foil, 0.0015)
+    box("Center upright", (0, 0, height / 2),
+        (divider, depth, height - 2 * rim), foil, 0.001)
+    bay = (width - 2 * rim - divider) / 2
+    for side in (-1, 1):
+        box("Shelf", (side * (bay + divider) / 2, 0, height / 2),
+            (bay, depth, divider), foil, 0.001)
 
 
 def cabinet_shell(w, d, h, wood):
@@ -758,6 +1078,7 @@ def trestle(item):
             base,
             0.018,
         )
+        box("Trestle end tie", (side * w * 0.33, 0, 0.29), (0.085, d * 0.59, 0.082), base, 0.009)
     box("Cross rail", (0, 0, 0.29), (w * 0.68, 0.07, 0.092), base, 0.01)
 
 
@@ -819,6 +1140,8 @@ def bench(item):
     box("Bench rail", (0, 0, 0.348), (w - 0.045, d - 0.025, 0.075), wood, 0.021)
     box("Long seat pad", (0, 0, 0.407), (w, d, 0.104), cloth, 0.046, 4)
     legs(wood, w * 0.39, d * 0.30, 0.342, 0.041, 1.06)
+    for side in (-1, 1):
+        box("Bench end tie", (side * w * 0.40, 0, 0.144), (0.057, d * 0.66, 0.054), wood, 0.007)
     box("Lower stretcher", (0, 0, 0.144), (w * 0.79, 0.055, 0.063), wood, 0.01)
 
 
@@ -870,11 +1193,26 @@ def lounge(item):
             walnut,
             0.029,
             4,
+            smooth=True,
         )
     box("Seat rail", (0, 0, 0.314), (0.72, 0.72, 0.107), walnut, 0.039, 3)
-    box("Lounge cushion", (0, -0.077, 0.417), (0.656, 0.672, 0.169), fabric, 0.075, 4)
+    box(
+        "Lounge cushion",
+        (0, -0.077, 0.417),
+        (0.656, 0.672, 0.169),
+        fabric,
+        0.075,
+        4,
+        smooth=True,
+    )
     back = box(
-        "Deep padded back", (0, 0.253, 0.613), (0.688, 0.199, 0.444), fabric, 0.085, 4
+        "Deep padded back",
+        (0, 0.253, 0.613),
+        (0.688, 0.199, 0.444),
+        fabric,
+        0.085,
+        4,
+        smooth=True,
     )
     back.rotation_euler.x = -0.20
 
@@ -1112,6 +1450,9 @@ def washstand(item):
     )
 
 
+bedroom_furniture = partial(furniture_from_parts, filename="bedroom-parts.json")
+entryway_furniture = partial(furniture_from_parts, filename="entryway-parts.json")
+
 builders = {
     "sofa-cloud": (lambda i: sofa(i, False), 0.86),
     "sofa-moss": (lambda i: sofa(i, True), 0.78),
@@ -1137,11 +1478,38 @@ builders = {
     "storage-cart": (serving_cart, 0.86),
     "storage-linen": (linen_cabinet, 1.75),
     "storage-vanity": (washstand, 1.01),
+    "ikea-70351886": (kallax_four_bay, 0.765),
+    "ikea-50351892": (kallax_four_bay, 0.765),
+    "ikea-19240788": (poang_chair, 1.0),
+    "ikea-10449909": (furniture_from_parts, 0.45),
+    "ikea-70353022": (furniture_from_parts, 0.5),
+    "ikea-90534003": (furniture_from_parts, 0.53),
+    "bath-compact-toilet": (furniture_from_parts, 0.78),
+    "kitchen-sink-unit": (furniture_from_parts, 1.14),
+    "rug-stripe": (furniture_from_parts, 0.0118),
+    "rug-round": (furniture_from_parts, 0.014),
+    "kitchen-fridge": (furniture_from_parts, 1.72),
+    "bath-slim-vanity": (furniture_from_parts, 0.98),
+    "bath-glass-shower": (furniture_from_parts, 2.02),
+    "kitchen-induction-base": (furniture_from_parts, 0.9),
+    "bed-single-storage": (bedroom_furniture, 0.9),
+    "table-reading-nightstand": (bedroom_furniture, 1.04),
+    "decor-standing-mirror": (bedroom_furniture, 1.66),
+    "storage-entry-shoe-cabinet": (entryway_furniture, 0.99),
+    "chair-entry-shoe-bench": (entryway_furniture, 0.46),
+    "storage-entry-coat-rack": (entryway_furniture, 1.67),
+    "air-floor-ac": (furniture_from_parts, 1.74),
+    "air-cylinder-purifier": (furniture_from_parts, 0.56),
+    "air-pedestal-fan": (furniture_from_parts, 1.12),
+    "laundry-drum-washer": (furniture_from_parts, 0.8),
+    "laundry-woven-basket": (furniture_from_parts, 0.52),
+    "laundry-drying-rack": (furniture_from_parts, 0.95),
 }
 
 
 def generate(catalog, output_dir, ids):
-    global output, scene
+    global output, scene, surface_images
+    surface_images = {}
     output = Path(output_dir).resolve()
     (output / "thumbnails").mkdir(parents=True, exist_ok=True)
     items = {item["id"]: item for item in catalog}
@@ -1150,7 +1518,7 @@ def generate(catalog, output_dir, ids):
         raise ValueError("Unknown catalog item or missing builder")
     # An MCP call may share a Blender session with an open user project.
     # Keep existing datablocks, including unused ones the user has kept for later.
-    resources = (bpy.data.meshes, bpy.data.cameras, bpy.data.lights, bpy.data.materials)
+    resources = (bpy.data.meshes, bpy.data.cameras, bpy.data.lights, bpy.data.materials, bpy.data.images)
     existing = {block.as_pointer() for library in resources for block in library}
     previous = bpy.context.window.scene
     scene = bpy.data.scenes.new("Kokoro product photography")
@@ -1176,8 +1544,8 @@ def generate(catalog, output_dir, ids):
             item = items[item_id]
             build, height = builders[item_id]
             build(item)
-            finish_model(item, height)
-            render_thumb(item, height)
+            model = finish_model(item, height)
+            render_thumb(item, height, model)
             clear()
     finally:
         clear()

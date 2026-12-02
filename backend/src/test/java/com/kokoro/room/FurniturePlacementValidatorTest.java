@@ -18,8 +18,27 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class FurniturePlacementValidatorTest {
-    private final FurniturePlacementValidator validator = new FurniturePlacementValidator();
+    private final FurniturePlacementValidator validator = TestFurnitureValidator.fromPackagedCatalog();
     private final Dimensions dimensions = new Dimensions(5.8, 4.2, 2.4);
+
+    private static FurnitureItem atX(FurnitureItem item, double x) {
+        return new FurnitureItem(item.id(), item.catalogId(), item.name(), item.category(),
+                x, item.z(), item.rotation(), item.color());
+    }
+
+    @Test
+    void aRugCanShareASeatFootprintButNotLeaveTheRoomOrOverlapAnotherRug() {
+        var room = new Dimensions(5.0, 4.0, 2.4);
+        var rug = new FurnitureItem("rug", "rug-stripe", "러그", "장식", 2.0, 2.0, 0.0, "#A2977E");
+        var seat = new FurnitureItem("seat", "chair-shell", "의자", "의자", 2.0, 2.0, 0.0, "#112233");
+        validator.validate(room, null, List.of(rug, seat));
+        validator.validate(room, null, List.of(seat, rug));
+        assertThatThrownBy(() -> validator.validate(room, null, List.of(atX(rug, .3)))).hasMessageContaining("경계");
+        var other = new FurnitureItem("second", "rug-round", "원형", "장식", 2.0, 2.0, 0.0, "#A2977E");
+        validator.validate(room, null, List.of(atX(other, .7)));
+        assertThatThrownBy(() -> validator.validate(room, null, List.of(atX(other, .69)))).hasMessageContaining("경계");
+        assertThatThrownBy(() -> validator.validate(room, null, List.of(rug, other))).hasMessageContaining("겹");
+    }
 
     @Test
     void rejectsFurnitureOutsideRoom() {

@@ -5,6 +5,7 @@ import {
   BedDouble,
   Box,
   Flower2,
+  Bath,
   Sofa,
   Table2,
 } from "lucide-react"
@@ -19,6 +20,7 @@ const glyphs = {
   침대: BedDouble,
   수납: Archive,
   장식: Flower2,
+  설비: Bath,
   기타: Box,
 } satisfies Record<Exclude<Category, "전체">, typeof Sofa>
 
@@ -53,6 +55,7 @@ export function FurnitureThumb({
         <img
           src={thumbnail}
           alt=""
+          draggable={false}
           loading="lazy"
           decoding="async"
           onError={() => setFailedImage(thumbnail)}

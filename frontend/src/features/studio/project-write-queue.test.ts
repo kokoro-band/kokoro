@@ -3,10 +3,12 @@ import { describe, expect, it, vi } from "vite-plus/test"
 import { ApiError } from "@/lib/http-client"
 
 import { sampleProject } from "./data"
+import { parseStoredProject } from "./project-validation"
 import {
   ClosingWrites,
   mergeFurniture,
   ProjectWriteQueue,
+  sameFurniture,
   saveFailureKind,
   WriteCancelledError,
   WriteSkippedError,
@@ -257,6 +259,14 @@ describe("ClosingWrites", () => {
 })
 
 describe("mergeFurniture", () => {
+  it("recognizes a saved example layout after storage serializes its fields in another order", () => {
+    const persisted = parseStoredProject(base)
+    expect(sameFurniture(base.furniture, persisted.furniture)).toBe(true)
+    const remote = [moved(sofa, sofa.x + 1), ...base.furniture.slice(1)]
+    expect(mergeFurniture(base.furniture, remote, persisted.furniture)).toEqual(
+      remote
+    )
+  })
   it("returns the server result when nothing changed locally", () => {
     const theirs = [moved(sofa, 5)]
     expect(mergeFurniture(base.furniture, theirs, base.furniture)).toBe(theirs)

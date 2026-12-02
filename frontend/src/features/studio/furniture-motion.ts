@@ -1,3 +1,4 @@
+import { floorCoveringOf } from "./data"
 import {
   doorClearances,
   footprint,
@@ -8,15 +9,28 @@ import {
   type Box,
 } from "./placement-issues"
 import type { Furniture, Point2, Project, RoomLabel } from "./types"
+import { roomAtPoint, roomForFurniture } from "./house-navigation"
+import { maxFurnitureCount } from "./input-limits"
 
 const EPSILON = 1e-8
 const SKIN = 1e-6
 const SNAP_DISTANCE = 0.1
 const dot = (a: Point2, b: Point2) => a[0] * b[0] + a[1] * b[1]
 const subtract = (a: Point2, b: Point2): Point2 => [a[0] - b[0], a[1] - b[1]]
+function neighbourFootprint(item: Furniture, other: Furniture) {
+  if (
+    item.id === other.id ||
+    Boolean(floorCoveringOf(item)) !== Boolean(floorCoveringOf(other))
+  )
+    return null
+  return footprint(other)
+}
+
 const radius = (box: Box, axis: Point2) =>
-  Math.abs(dot(box.x, axis)) * box.width +
-  Math.abs(dot(box.z, axis)) * box.depth
+  box.floorCovering === "round"
+    ? box.width
+    : Math.abs(dot(box.x, axis)) * box.width +
+      Math.abs(dot(box.z, axis)) * box.depth
 
 /** `clearOf` also keeps the item off other furniture and door clearances. */
 function constraints(
@@ -73,7 +87,7 @@ function constraints(
     ? [
         ...doorClearances(project),
         ...project.furniture.flatMap((other) => {
-          const box = other.id === clearOf.id ? null : footprint(other)
+          const box = neighbourFootprint(clearOf, other)
           return box ? [box] : []
         }),
       ]
@@ -201,7 +215,7 @@ function snap(
  */
 function furnitureFaces(project: Project, item: Furniture): Box[] {
   return project.furniture.flatMap((other) => {
-    const box = other.id === item.id ? null : footprint(other)
+    const box = neighbourFootprint(item, other)
     return box
       ? [
           box,
@@ -239,7 +253,7 @@ export function turnBlocker(
   if (!before || !after) return null
   return (
     project.furniture.find((other) => {
-      const box = other.id === current.id ? null : footprint(other)
+      const box = neighbourFootprint(current, other)
       return box && overlaps(after, box) && !overlaps(before, box)
     }) ?? null
   )
@@ -304,6 +318,67 @@ export function findFreePlacement(
   focus?: RoomLabel | null
 ): Furniture | null {
   return searchPlacement(constraints(project, focus, item), item)
+}
+
+export function canDropFurniture(
+  project: Project,
+  item: Furniture,
+  focus?: RoomLabel | null
+) {
+  const rooms = project.room?.rooms ?? []
+  const target = focus ?? rooms[roomAtPoint(rooms, item.x, item.z)]
+  if (rooms.length > 0 && !target) return false
+  return constraints(project, target, item).valid(item)
+}
+
+const arrayDirections = {
+  right: [1, 0],
+  left: [-1, 0],
+  down: [0, 1],
+  up: [0, -1],
+} satisfies Record<string, Point2>
+
+export type FurnitureArray = {
+  direction: keyof typeof arrayDirections
+  count: number
+  gapCm: number
+}
+
+/** Builds all copies at their exact offsets before a caller can change the layout. */
+export function arrayFurniture(
+  project: Project,
+  source: Furniture,
+  { direction, count, gapCm }: FurnitureArray
+): Furniture[] | string {
+  if (!Number.isInteger(count) || count < 1)
+    return "추가할 개수를 1 이상의 정수로 입력해 주세요."
+  if (count + project.furniture.length > maxFurnitureCount)
+    return `가구는 최대 ${maxFurnitureCount}개까지 배치할 수 있어요.`
+  if (!Number.isFinite(gapCm) || gapCm < 0)
+    return "가구 사이 여백을 0 이상의 숫자로 입력해 주세요."
+  const rooms = project.room?.rooms ?? []
+  const room = rooms[roomForFurniture(rooms, source)]
+  const box = footprint(source)
+  const scene = constraints(project, room, source)
+  if (!box || (rooms.length > 0 && !room) || !scene.valid(source))
+    return "원본 가구를 방 안의 빈자리로 옮긴 뒤 다시 시도해 주세요."
+
+  const axis = arrayDirections[direction]
+  const step = 2 * radius(box, axis) + gapCm / 100
+  const copies: Furniture[] = []
+  for (let index = 1; index <= count; index++) {
+    const copy = {
+      ...structuredClone(source),
+      id: crypto.randomUUID(),
+      x: source.x + axis[0] * step * index,
+      z: source.z + axis[1] * step * index,
+    }
+    // Each consecutive pair is separated along this axis by its projected width plus the gap.
+    if (!scene.valid(copy))
+      return "이 방에 모두 놓을 수 없어요. 방향이나 개수 또는 여백을 바꿔 주세요."
+    copies.push(copy)
+  }
+  return copies
 }
 
 function searchPlacement(

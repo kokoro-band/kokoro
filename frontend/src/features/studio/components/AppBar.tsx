@@ -26,13 +26,14 @@ import {
 import { Type } from "@/components/kokoro/Type"
 import { shortcutText } from "@/features/studio/shortcuts"
 
-export type StudioView = "structure" | "arrange" | "summary"
+export type StudioView = "structure" | "arrange" | "shop" | "summary"
 
 const saveLabels = { saving: "저장 중", dirty: "저장 안 됨", saved: "저장됨" }
 
 const studioViews: { id: StudioView; label: string }[] = [
   { id: "structure", label: "구조" },
   { id: "arrange", label: "배치" },
+  { id: "shop", label: "가구 상품" },
   { id: "summary", label: "내역" },
 ]
 

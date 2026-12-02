@@ -78,7 +78,7 @@ export function planLabelAnchor(
 
 /** Layered plan symbols lie flat in the same local X/Z coordinates as the GLB footprint. */
 export function planFurnitureSymbol(item: Furniture, entry?: CatalogItem) {
-  const { width, depth } = entry ?? { width: 0.6, depth: 0.6 }
+  const { width, depth } = item.size ?? entry ?? { width: 0.6, depth: 0.6 }
   const rug =
     entry?.floorCovering && makeFurnitureFromParts(entry.id, item.color)
   if (rug) {

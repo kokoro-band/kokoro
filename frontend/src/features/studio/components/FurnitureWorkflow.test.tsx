@@ -20,11 +20,22 @@ import type { Furniture, Project } from "../types"
 
 // Only the WebGL scene boundary is replaced. UI, controller and persistence are real.
 vi.mock("./SceneEditor", () => ({ SceneEditor: () => <div>3D 경계</div> }))
+// 측정 서버(로컬 파이썬)만 고정값으로 바꿉니다.
+vi.mock("../photo-measure", async (original) => ({
+  ...(await original<typeof import("../photo-measure")>()),
+  measurePhoto: vi.fn(async () => ({
+    widthCm: 55.8,
+    depthCm: 51.5,
+    heightCm: 107.8,
+    floorFound: true,
+  })),
+}))
 const cleanups: (() => Promise<void>)[] = []
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0)) await cleanup()
   localStorage.clear()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 async function setup(overrides: Partial<Project> = {}, isMobile = false) {
@@ -793,6 +804,120 @@ describe("moving furniture between rooms", () => {
     expect(ui.controller.current!.notice?.text).toBe(
       "침실에는 이 가구를 놓을 자리가 없어요."
     )
+  })
+})
+
+describe("사진으로 가구 추가", () => {
+  async function measureFurniture(ui: Awaited<ReturnType<typeof setup>>) {
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:photo")
+    const releasePreview = vi
+      .spyOn(URL, "revokeObjectURL")
+      .mockImplementation(() => {})
+    await ui.click("사진으로 추가")
+    const dialog = document.querySelector(".photo-furniture-dialog")!
+    const file = dialog.querySelector<HTMLInputElement>('input[type="file"]')!
+    Object.defineProperty(file, "files", {
+      value: [
+        new File([new Uint8Array([0xff, 0xd8])], "fridge.jpg", {
+          type: "image/jpeg",
+        }),
+      ],
+      configurable: true,
+    })
+    await act(async () =>
+      file.dispatchEvent(new Event("change", { bubbles: true }))
+    )
+    const image = dialog.querySelector("img")!
+    image.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 300, height: 400 }) as DOMRect
+    for (const [type, x, y] of [
+      ["pointerdown", 30, 100],
+      ["pointermove", 270, 400],
+      ["pointerup", 270, 400],
+    ] as const)
+      await act(async () =>
+        image.parentElement!.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            clientX: x,
+            clientY: y,
+            pointerId: 1,
+          })
+        )
+      )
+    await ui.click("크기 재기")
+    return { dialog, releasePreview }
+  }
+
+  async function editField(input: HTMLInputElement, value: string) {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value"
+      )!.set!.call(input, value)
+      input.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+    await act(async () =>
+      input.dispatchEvent(new FocusEvent("focusout", { bubbles: true }))
+    )
+  }
+
+  it("방에 들어가지 않으면 사진과 보정값과 모바일 검색을 유지하고 다시 놓는다", async () => {
+    const ui = await setup(
+      {
+        room: buildRoomModel({
+          rooms: [{ id: "room", name: "거실", x: 0, z: 0, width: 2, depth: 2 }],
+          wallHeight: 2.4,
+        }),
+      },
+      true
+    )
+    await ui.click("가구 놓기")
+    await ui.click("의자")
+    const search = document.querySelector<HTMLInputElement>(
+      'input[type="search"]'
+    )!
+    await editField(search, "셸")
+    const { dialog, releasePreview } = await measureFurniture(ui)
+    const width = dialog.querySelector<HTMLInputElement>(
+      ".photo-size-fields input"
+    )!
+    await editField(width, "300")
+    await ui.click("추가하기")
+    expect(ui.saved().furniture).toHaveLength(0)
+    expect(
+      document.querySelector(".photo-furniture-dialog .photo-size-fields input")
+    ).toBe(width)
+    expect(dialog.textContent).toContain("가구를 놓지 못했어요.")
+    expect(width.value).toBe("300")
+    expect(releasePreview).not.toHaveBeenCalled()
+    expect(document.querySelector('input[type="search"]')).toBe(search)
+    expect(search.value).toBe("셸")
+    expect(ui.controller.current!.category).toBe("의자")
+
+    await editField(width, "68")
+    await ui.click("추가하기")
+    expect(ui.saved().furniture).toHaveLength(1)
+    expect(ui.saved().furniture[0].size?.width).toBe(0.68)
+    expect(
+      document.querySelector(".photo-furniture-dialog .photo-size-fields")
+    ).toBeNull()
+  })
+
+  it("측정한 크기의 가구를 방 안 빈 자리에 놓고 저장한다", async () => {
+    const ui = await setup()
+    await measureFurniture(ui)
+    await ui.click("추가하기")
+
+    const placed = ui.saved().furniture
+    expect(placed).toHaveLength(1)
+    expect(placed[0]).toMatchObject({
+      catalogId: "custom-box",
+      category: "기타",
+      size: { width: 0.56, depth: 0.52, height: 1.08 },
+    })
+    expect(placementIssues(ui.saved())).toEqual([])
+    expect(ui.container.textContent).toContain("내 가구")
   })
 })
 

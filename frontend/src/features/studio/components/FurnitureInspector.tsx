@@ -84,7 +84,15 @@ export function FurnitureInspector({
           <Type variant="title" as="h2" maxLines={2} title={selected.name}>
             {selected.name}
           </Type>
-          {item ? (
+          {selected.size ? (
+            <Type variant="caption" numeric>
+              직접 추가 ·{" "}
+              {[selected.size.width, selected.size.depth, selected.size.height]
+                .map((side) => Math.round(side * 100))
+                .join(" × ")}{" "}
+              cm
+            </Type>
+          ) : item ? (
             <>
               <Type variant="label" numeric>
                 {formatPrice(item.price)}

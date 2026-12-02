@@ -95,9 +95,15 @@ public class FurniturePlacementValidator {
     }
 
     private OrientedBox box(FurnitureItem item) {
-        var entry = registry.require(item.catalogId());
-        var size = new FurnitureCatalog.Size(entry.path("width").doubleValue(), entry.path("depth").doubleValue());
-        String covering = entry.path("floorCovering").asString(null);
+        FurnitureCatalog.Size size;
+        String covering = null;
+        if (item.size() != null) {
+            size = new FurnitureCatalog.Size(item.size().width(), item.size().depth());
+        } else {
+            var entry = registry.require(item.catalogId());
+            size = new FurnitureCatalog.Size(entry.path("width").doubleValue(), entry.path("depth").doubleValue());
+            covering = entry.path("floorCovering").asString(null);
+        }
         if (!Double.isFinite(item.x()) || !Double.isFinite(item.z())) {
             throw invalid("가구 위치 값이 올바르지 않습니다.");
         }

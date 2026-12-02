@@ -27,6 +27,7 @@ export function FurnitureLibrary({
   onCategoryChange,
   onQueryChange,
   onSortChange,
+  onAddFromPhoto,
   onAddFurniture,
   allowDrag,
 }: {
@@ -37,6 +38,7 @@ export function FurnitureLibrary({
   onCategoryChange: (category: Category) => void
   onQueryChange: (value: string) => void
   onSortChange: (sort: CatalogSort) => void
+  onAddFromPhoto?: () => void
   onAddFurniture: (catalogId: string) => void
   allowDrag: boolean
 }) {
@@ -170,6 +172,17 @@ export function FurnitureLibrary({
             </ChipTabsList>
           </ChipTabsRoot>
         </div>
+        {onAddFromPhoto && (
+          <div className="photo-add">
+            <ActionButton
+              variant="neutralWeak"
+              size="medium"
+              onClick={onAddFromPhoto}
+            >
+              사진으로 추가
+            </ActionButton>
+          </div>
+        )}
         <div className="library-result-tools">
           <Type
             variant="label"

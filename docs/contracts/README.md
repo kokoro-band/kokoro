@@ -33,6 +33,11 @@ The web tests read every GLB and thumbnail and check model dimensions, floor ali
 - **Local AI intent (`local-layout-intent.schema.json`):** Models emit intent only and cannot supply `x`, `z`, or other undeclared fields. The server owns coordinate resolution (including relative placement to doors/windows) and persistence.
 - **Fractional rotation:** Manual saves and API responses round-trip 64-bit floating-point degrees without clamping or rounding (`fixtures/furniture-rotation.json`). Rule commands and `/layout/intents` accept integer rotation degrees only.
 
+## Photo-measured furniture (`custom-box`)
+
+- `custom-box` is a reserved `catalogId` that is not in the catalog. Furniture measured from a photo uses it with category `기타` and its own `size` `{"width", "depth", "height"}` in meters.
+- `size` is required for `custom-box` and rejected for every other item. Each side must be finite and between `0.05m` and `5m`. Room bounds, wall, door clearance and overlap checks use this size.
+
 ## Project names and copies
 
 - `GET /projects` lists the current user's projects in descending order of last modification.

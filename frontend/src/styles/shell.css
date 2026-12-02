@@ -110,24 +110,8 @@
 }
 
 .save-status {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--seed-dimension-x1_5);
   flex: none;
   white-space: nowrap;
-}
-
-.save-status::before {
-  flex: none;
-  width: var(--seed-dimension-x1_5);
-  height: var(--seed-dimension-x1_5);
-  border-radius: var(--seed-radius-full);
-  background: currentColor;
-  content: "";
-}
-
-.save-status[data-state="saved"]::before {
-  background: var(--seed-color-fg-positive);
 }
 
 .save-status[data-state="dirty"] {

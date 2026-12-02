@@ -191,20 +191,13 @@
   line-height: 1.5;
   pointer-events: none;
 }
-.pan-onboarding > svg {
-  flex: none;
-}
-.pan-onboarding strong {
-  font-weight: 650;
-}
 .pan-onboarding p {
-  margin: 2px 0 0;
+  margin: 0;
 }
 .pan-onboarding button {
   display: grid;
   place-items: center;
   flex: none;
-  align-self: flex-start;
   width: 32px;
   height: 32px;
   border-radius: var(--seed-radius-r2);
@@ -340,12 +333,6 @@
   border-radius: var(--seed-radius-r4);
   background: var(--seed-color-bg-layer-floating);
   box-shadow: var(--seed-shadow-s2);
-}
-
-.vr-entry-card header {
-  display: flex;
-  align-items: center;
-  gap: var(--seed-dimension-x3);
 }
 
 .vr-entry-card :is(h2, p, dl, dd) {

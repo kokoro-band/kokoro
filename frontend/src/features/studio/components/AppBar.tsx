@@ -28,6 +28,8 @@ import { shortcutText } from "@/features/studio/shortcuts"
 
 export type StudioView = "structure" | "arrange" | "summary"
 
+const saveLabels = { saving: "저장 중", dirty: "저장 안 됨", saved: "저장됨" }
+
 const studioViews: { id: StudioView; label: string }[] = [
   { id: "structure", label: "구조" },
   { id: "arrange", label: "배치" },
@@ -83,6 +85,7 @@ export function AppBar({
   /** Only passed when the studio sits behind a login. */
   onLogout?: () => void
 }) {
+  const saveState = saving || saveBusy ? "saving" : dirty ? "dirty" : "saved"
   return (
     <header className="app-bar">
       <div className="app-bar-start">
@@ -204,12 +207,11 @@ export function AppBar({
         {showViews && !saveFailed && (
           <Type
             variant="caption"
-            className="save-status"
-            data-state={
-              saving || saveBusy ? "saving" : dirty ? "dirty" : "saved"
-            }
+            role="status"
+            className={saveState === "saved" ? "sr-only" : "save-status"}
+            data-state={saveState}
           >
-            {saving || saveBusy ? "저장 중" : dirty ? "저장 안 됨" : "저장됨"}
+            {saveLabels[saveState]}
           </Type>
         )}
         {saveRejected && (

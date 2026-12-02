@@ -36,12 +36,12 @@ public class FloorPlanFileCleanup {
 
     /** Must run in the transaction that deletes the project. */
     public void enqueue(String projectId, Collection<String> objectKeys) {
-        for (String objectKey : objectKeys) {
-            jdbc.update("""
-                    INSERT INTO floor_plan_file_cleanup (object_key, project_id, created_at)
-                    VALUES (?, ?, ?) ON CONFLICT (object_key) DO NOTHING
-                    """, objectKey, projectId, Timestamp.from(Instant.now()));
-        }
+        if (objectKeys.isEmpty()) return;
+        Timestamp now = Timestamp.from(Instant.now());
+        jdbc.batchUpdate("""
+                INSERT INTO floor_plan_file_cleanup (object_key, project_id, created_at)
+                VALUES (?, ?, ?) ON CONFLICT (object_key) DO NOTHING
+                """, objectKeys.stream().map(objectKey -> new Object[] {objectKey, projectId, now}).toList());
     }
 
     @Scheduled(fixedDelayString = "${app.floor-plan-cleanup-retry-interval:PT1M}")

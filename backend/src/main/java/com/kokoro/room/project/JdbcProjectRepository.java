@@ -17,10 +17,12 @@ import org.springframework.web.server.ResponseStatusException;
 
 import static org.springframework.http.HttpStatus.CONFLICT;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -28,6 +30,8 @@ import java.util.Optional;
 @Repository
 @DependsOn("flyway")
 public class JdbcProjectRepository implements ProjectRepository {
+    private static final String FURNITURE_SELECT =
+            "SELECT project_id, id, catalog_id, name, category, x, z, rotation, color FROM furniture_items";
     private final JdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
 
@@ -39,18 +43,24 @@ public class JdbcProjectRepository implements ProjectRepository {
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public List<RenovationProject> findAllByOwner(String ownerId) {
-        Map<String, RenovationProject> projects = new LinkedHashMap<>();
-        jdbc.query("""
+        List<RenovationProject> projects = jdbc.query("""
                 SELECT id, owner_id, name, room_type, width, depth, height, room,
                        floor_plan_file_name, floor_plan_size, floor_plan_status,
                        floor_plan_progress, floor_plan_uploaded_at, floor_plan_job_id,
                        floor_plan_object_key, floor_plan_error_code, floor_plan_error_message,
                        floor_plan_retryable, updated_at, revision
                   FROM projects WHERE owner_id = ? ORDER BY updated_at DESC, id
-                """, (rs, rowNum) -> mapProject(rs), ownerId)
-                .forEach(project -> projects.put(project.id(), project));
-        projects.values().forEach(project -> replaceFurniture(project));
-        return new ArrayList<>(projects.values());
+                """, (rs, rowNum) -> mapProject(rs), ownerId);
+        if (projects.isEmpty()) return projects;
+        Map<String, List<FurnitureItem>> furniture = new HashMap<>();
+        // One query for every listed project instead of one per project.
+        jdbc.query(FURNITURE_SELECT + " WHERE project_id = ANY(?) ORDER BY project_id, item_order, id",
+                rs -> {
+                    furniture.computeIfAbsent(rs.getString("project_id"), key -> new ArrayList<>()).add(mapFurniture(rs));
+                },
+                (Object) projects.stream().map(RenovationProject::id).toArray(String[]::new));
+        projects.forEach(project -> project.furniture().addAll(furniture.getOrDefault(project.id(), List.of())));
+        return projects;
     }
 
     @Override
@@ -182,31 +192,36 @@ public class JdbcProjectRepository implements ProjectRepository {
     }
 
     private RenovationProject replaceFurniture(RenovationProject project) {
-        List<FurnitureItem> furniture = jdbc.query("""
-                SELECT id, catalog_id, name, category, x, z, rotation, color
-                  FROM furniture_items WHERE project_id = ? ORDER BY item_order, id
-                """, (rs, rowNum) -> new FurnitureItem(
-                rs.getString("id"), rs.getString("catalog_id"), rs.getString("name"),
-                rs.getString("category"), rs.getDouble("x"), rs.getDouble("z"),
-                rs.getDouble("rotation"), rs.getString("color")), project.id());
+        List<FurnitureItem> furniture = jdbc.query(FURNITURE_SELECT + " WHERE project_id = ? ORDER BY item_order, id",
+                (rs, rowNum) -> mapFurniture(rs), project.id());
         project.furniture().clear();
         project.furniture().addAll(furniture);
         return project;
     }
 
-    private void insertFurniture(RenovationProject project) {
-        for (int index = 0; index < project.furniture().size(); index++) {
-            FurnitureItem item = project.furniture().get(index);
-            jdbc.update("""
-                    INSERT INTO furniture_items (
-                        project_id, id, catalog_id, name, category, x, z, rotation, color, item_order
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """, project.id(), item.id(), item.catalogId(), item.name(), item.category(),
-                    item.x(), item.z(), item.rotation(), item.color(), index);
-        }
+    private static FurnitureItem mapFurniture(ResultSet rs) throws SQLException {
+        return new FurnitureItem(rs.getString("id"), rs.getString("catalog_id"), rs.getString("name"),
+                rs.getString("category"), rs.getDouble("x"), rs.getDouble("z"),
+                rs.getDouble("rotation"), rs.getString("color"));
     }
 
-    private RenovationProject mapProject(java.sql.ResultSet rs) throws java.sql.SQLException {
+    private void insertFurniture(RenovationProject project) {
+        List<FurnitureItem> furniture = project.furniture();
+        if (furniture.isEmpty()) return;
+        List<Object[]> rows = new ArrayList<>(furniture.size());
+        for (int index = 0; index < furniture.size(); index++) {
+            FurnitureItem item = furniture.get(index);
+            rows.add(new Object[] {project.id(), item.id(), item.catalogId(), item.name(), item.category(),
+                    item.x(), item.z(), item.rotation(), item.color(), index});
+        }
+        jdbc.batchUpdate("""
+                INSERT INTO furniture_items (
+                    project_id, id, catalog_id, name, category, x, z, rotation, color, item_order
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, rows);
+    }
+
+    private RenovationProject mapProject(ResultSet rs) throws SQLException {
         return new RenovationProject(
                 rs.getString("id"), rs.getString("owner_id"), rs.getString("name"), rs.getString("room_type"),
                 new Dimensions(rs.getDouble("width"), rs.getDouble("depth"), rs.getDouble("height")),

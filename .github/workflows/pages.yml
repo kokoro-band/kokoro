@@ -33,17 +33,17 @@ jobs:
       VITE_BASE_PATH: /kokoro/
     steps:
       - uses: actions/checkout@v7
-      - uses: voidzero-dev/setup-vp@v1.21.0
+      - uses: voidzero-dev/setup-vp@v1.22.0
         with:
           working-directory: frontend
-          node-version: 22
+          node-version: 24
           cache: true
       - run: vp check
       - run: vp test
       - run: vp run build
       - name: 발표 자료 포함 확인
         run: test -s dist/presentations/midterm/index.html
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         if: github.event_name != 'pull_request'
         with:
           path: frontend/dist
@@ -61,7 +61,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
       - name: 데모 게시
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

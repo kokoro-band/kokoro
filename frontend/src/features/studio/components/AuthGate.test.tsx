@@ -1,11 +1,9 @@
 // @vitest-environment happy-dom
 import { act } from "react"
-import { AxiosError } from "axios"
 import { createRoot } from "react-dom/client"
 import { afterEach, expect, it, vi } from "vite-plus/test"
 
 import { logout } from "@/lib/auth"
-import { httpClient } from "@/lib/http-client"
 import { AuthGate } from "./AuthGate"
 
 const cleanups: (() => void)[] = []
@@ -13,7 +11,6 @@ afterEach(() => {
   cleanups.splice(0).forEach((cleanup) => cleanup())
   logout()
   localStorage.clear()
-  httpClient.defaults.adapter = undefined
   vi.unstubAllGlobals()
 })
 
@@ -56,14 +53,14 @@ function type(input: HTMLInputElement, value: string) {
 const httpUrls: string[] = []
 function reply(status: number, data: unknown) {
   const calls: unknown[] = []
-  httpClient.defaults.adapter = async (config) => {
-    httpUrls.push(String(config.url))
-    calls.push(JSON.parse(String(config.data)))
-    const response = { data, status, statusText: "", headers: {}, config }
-    if (status >= 400)
-      throw new AxiosError("failed", undefined, config, undefined, response)
-    return response
-  }
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init: RequestInit) => {
+      httpUrls.push(url)
+      calls.push(JSON.parse(init.body as string))
+      return Response.json(data, { status })
+    })
+  )
   return calls
 }
 async function submit(container: HTMLElement, user: string, password: string) {
@@ -165,7 +162,7 @@ it("signs a new person up and opens the studio", async () => {
   await submitSignup(container, "Maker-01", "correct-horse")
 
   expect(calls).toEqual([{ username: "Maker-01", password: "correct-horse" }])
-  expect(httpUrls.at(-1)).toBe("/auth/signup")
+  expect(httpUrls.at(-1)).toMatch(/\/auth\/signup$/)
   expect(container.textContent).toContain("스튜디오 화면")
 })
 

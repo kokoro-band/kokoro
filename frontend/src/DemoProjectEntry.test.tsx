@@ -3,7 +3,7 @@ import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { QueryClientProvider } from "@tanstack/react-query"
 import { afterAll, afterEach, describe, expect, it, vi } from "vite-plus/test"
-import type { AxiosRequestConfig } from "axios"
+import type { RequestConfig } from "./lib/http-client"
 import App from "./App"
 import { AuthGate } from "./features/studio/components/AuthGate"
 import { sampleProject } from "./features/studio/data"
@@ -16,14 +16,14 @@ const http = vi.hoisted(() => {
   vi.stubEnv("VITE_API_MODE", "server")
   vi.stubEnv("VITE_AUTH_MODE", "demo")
   type Call = {
-    config: AxiosRequestConfig
+    config: RequestConfig
     resolve: (value: unknown) => void
     reject: (error: Error) => void
   }
   const calls: Call[] = []
   return {
     calls,
-    request: (config: AxiosRequestConfig) =>
+    request: (config: RequestConfig) =>
       new Promise((resolve, reject) => {
         calls.push({ config, resolve, reject })
       }),

@@ -3,7 +3,7 @@ import { act, StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { afterAll, afterEach, describe, expect, it, vi } from "vite-plus/test"
-import type { AxiosRequestConfig } from "axios"
+import type { RequestConfig } from "./lib/http-client"
 import App from "./App"
 import { ApiError } from "./lib/http-client"
 import { sampleProject } from "./features/studio/data"
@@ -15,19 +15,28 @@ vi.mock("./lib/use-media-query", () => ({
   useMediaQuery: () => viewport.mobile,
 }))
 
+/** The project writes under test all send a revision with the furniture or room they change. */
+type WriteBody = { expectedRevision: number } & Required<
+  Pick<Project, "furniture" | "room">
+>
+
 const http = vi.hoisted(() => {
   vi.stubEnv("VITE_API_MODE", "server")
   type Call = {
-    config: AxiosRequestConfig
+    config: RequestConfig & { data: WriteBody }
     resolve: (value: Project) => void
     reject: (error: Error) => void
   }
   const calls: Call[] = []
   return {
     calls,
-    request: (config: AxiosRequestConfig) =>
+    request: (config: RequestConfig) =>
       new Promise<Project>((resolve, reject) => {
-        calls.push({ config, resolve, reject })
+        calls.push({
+          config: { ...config, data: config.data as WriteBody },
+          resolve,
+          reject,
+        })
       }),
   }
 })

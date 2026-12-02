@@ -4,7 +4,7 @@ import { Icon } from "@seed-design/react"
 
 const dismissedKey = "kokoro-pan-tip-v1"
 
-export function PanOnboarding() {
+export function PanOnboarding({ mode }: { mode: "2d" | "3d" }) {
   const [open, setOpen] = useState(() => {
     try {
       return localStorage.getItem(dismissedKey) !== "1"
@@ -36,8 +36,14 @@ export function PanOnboarding() {
   return (
     <aside className="pan-onboarding" role="note" aria-label="화면 이동 안내">
       <p className="pan-onboarding-mouse">
-        화면은 <kbd aria-label="Command">⌘</kbd> 또는 <kbd>Shift</kbd>를 누른 채
-        드래그하세요.
+        <kbd aria-label="Command">⌘</kbd> 또는 <kbd>Shift</kbd>를 누르고 끌면
+        화면이 이동해요.
+        {mode === "3d" && (
+          <>
+            <br />
+            <kbd>Ctrl</kbd>을 누르고 끌면 시점이 회전해요.
+          </>
+        )}
       </p>
       <p className="pan-onboarding-touch">
         화면을 옮기려면 ‘화면 이동’을 고르고 한 손가락으로 끌어보세요.

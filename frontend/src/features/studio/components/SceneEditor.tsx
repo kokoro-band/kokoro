@@ -633,7 +633,7 @@ export function SceneEditor({
         {mode !== "vr" && (
           <SnackbarAvoidOverlap>
             <div className="viewport-overlay viewport-cursor-dock">
-              <PanOnboarding />
+              <PanOnboarding mode={mode} />
               <div className="viewport-cursor-tools">
                 <ToolbarChoice
                   items={cursorTools.map((item) => ({

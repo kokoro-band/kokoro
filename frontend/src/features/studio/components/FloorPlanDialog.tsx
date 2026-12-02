@@ -6,12 +6,12 @@ import {
 } from "@karrotmarket/react-monochrome-icon"
 import {
   ActionButton,
-  Badge,
-  ContentDialog,
+  Dialog,
   Icon,
   PrefixIcon,
   ResponsivePair,
 } from "@seed-design/react"
+import { Badge } from "seed-design/ui/badge"
 import { Callout } from "seed-design/ui/callout"
 import { ProgressCircle } from "seed-design/ui/progress-circle"
 
@@ -69,23 +69,23 @@ export function FloorPlanDialog({
         : "예제 집을 준비하고 있어요"
 
   return (
-    <ContentDialog.Root open={open} onOpenChange={onOpenChange}>
-      <ContentDialog.Backdrop />
-      <ContentDialog.Positioner>
-        <ContentDialog.Content className="floor-plan-dialog">
-          <ContentDialog.Header>
-            <ContentDialog.Title>도면 파일</ContentDialog.Title>
-            <ContentDialog.Description>
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Backdrop />
+      <Dialog.Positioner>
+        <Dialog.Content className="floor-plan-dialog">
+          <Dialog.Header>
+            <Dialog.Title>도면 파일</Dialog.Title>
+            <Dialog.Description>
               프로젝트에 원본 도면을 함께 보관해요.
               {isServerMode
                 ? " 서버가 파일 형식과 크기를 확인해요."
                 : " 로컬 데모에서는 올리면 예제 집 구조를 보여 드려요."}
-            </ContentDialog.Description>
-            <ContentDialog.CloseButton aria-label="닫기">
+            </Dialog.Description>
+            <Dialog.CloseButton aria-label="닫기">
               <Icon svg={<IconXmarkLine />} size="x5" />
-            </ContentDialog.CloseButton>
-          </ContentDialog.Header>
-          <ContentDialog.Body className="floor-plan-body">
+            </Dialog.CloseButton>
+          </Dialog.Header>
+          <Dialog.Body className="floor-plan-body">
             <div className="floor-plan-file">
               <span className="floor-plan-file-icon" aria-hidden="true">
                 {status === "PROCESSING" ? (
@@ -160,8 +160,8 @@ export function FloorPlanDialog({
                 </Type>
               </div>
             </dl>
-          </ContentDialog.Body>
-          <ContentDialog.Footer>
+          </Dialog.Body>
+          <Dialog.Footer>
             <ResponsivePair gap="x2">
               {status === "FAILED" && uploadAttempt?.retryable && (
                 <ActionButton
@@ -184,9 +184,9 @@ export function FloorPlanDialog({
                 {file.fileName ? "다른 파일 올리기" : "도면 파일 올리기"}
               </ActionButton>
             </ResponsivePair>
-          </ContentDialog.Footer>
-        </ContentDialog.Content>
-      </ContentDialog.Positioner>
-    </ContentDialog.Root>
+          </Dialog.Footer>
+        </Dialog.Content>
+      </Dialog.Positioner>
+    </Dialog.Root>
   )
 }

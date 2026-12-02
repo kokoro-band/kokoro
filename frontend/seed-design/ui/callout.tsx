@@ -1,7 +1,6 @@
 /**
  * @file ui:callout
- * @requires @seed-design/react@^2.0.0
- * @requires @seed-design/css@^2.0.0
+ * @requires @seed-design/react@^2.0.0 || ^3.0.0
  **/
 
 import { PrefixIcon, Callout as SeedCallout, SuffixIcon } from "@seed-design/react";

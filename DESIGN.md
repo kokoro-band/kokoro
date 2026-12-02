@@ -1,6 +1,6 @@
 # Kokoro SEED Design Rules
 
-The web UI uses [SEED Design v2](https://seed-design.io/components). Keep the Three.js canvas as a rendering surface and apply SEED to DOM overlays and panels.
+The web UI uses [SEED Design v3](https://seed-design.io/components). Keep the Three.js canvas as a rendering surface and apply SEED to DOM overlays and panels.
 
 ## Core rules
 
@@ -32,12 +32,12 @@ Do not set `font-size` or `font-weight` in CSS. Pass a semantic role to `Type` i
 - Use `ToolbarChoice` (ghost Action Button) in the 48px toolbar and top navigation instead of pill-shaped `Segmented Control`. Below `820px`, the layout switches to the mobile bottom dock and `Bottom Sheet`.
 - Register shortcuts centrally in `frontend/src/features/studio/shortcuts.ts` and bind them with `useShortcut`. Match by `event.code` so shortcuts work with Korean IME active, and ignore events when an input, dialog, or menu is open.
 
-## SEED v2 gotchas
+## SEED v3 gotchas
 
 - **Recipe CSS.** `frontend/src/index.css` imports only the SEED recipe CSS files in use. Adding a new SEED component requires adding its recipe import to `index.css`.
 - **Snackbar.** Never render declaratively; use `SnackbarProvider` and `useSnackbarAdapter().create()`. Do not mount `SnackbarAvoidOverlap` inside hidden views or its measured offset breaks.
 - **Loading Indicator.** Works only inside a pending button. Use `Progress Circle` outside buttons.
 - **Result Section.** Its default button variant is `neutralWeak`, so place it on `bg.layerDefault`.
-- **Content Dialog.** SEED sets `word-break: break-all`; keep the app override back to `keep-all`.
+- **Dialog.** SEED sets `word-break: normal`, which still breaks Korean mid-word; keep the app override back to `keep-all`.
 - **Slider.** `onValuesCommit` fires only on pointer release; commit keyboard adjustments in `onKeyUp`.
 - **Wrapper boundary.** Keep wrappers in `frontend/src/components/kokoro/` thin (layout and labels only, no API calls, owned state, or 3D logic).

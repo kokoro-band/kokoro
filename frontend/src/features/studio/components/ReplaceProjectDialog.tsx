@@ -1,4 +1,4 @@
-import { ActionButton, ContentDialog, ResponsivePair } from "@seed-design/react"
+import { ActionButton, Dialog, ResponsivePair } from "@seed-design/react"
 import { Type } from "@/components/kokoro/Type"
 
 /** 로컬 데모는 프로젝트를 하나만 저장하므로 덮어쓰기 전에 내보낼 기회를 줍니다. */
@@ -18,22 +18,22 @@ export function ReplaceProjectDialog({
   onConfirm: () => void
 }) {
   return (
-    <ContentDialog.Root
+    <Dialog.Root
       open={open}
       onOpenChange={(next) => {
         if (!next) onCancel()
       }}
     >
-      <ContentDialog.Backdrop />
-      <ContentDialog.Positioner>
-        <ContentDialog.Content>
-          <ContentDialog.Header>
-            <ContentDialog.Title>지금 프로젝트를 바꿀까요?</ContentDialog.Title>
-            <ContentDialog.Description>
+      <Dialog.Backdrop />
+      <Dialog.Positioner>
+        <Dialog.Content>
+          <Dialog.Header>
+            <Dialog.Title>지금 프로젝트를 바꿀까요?</Dialog.Title>
+            <Dialog.Description>
               이 브라우저에는 프로젝트를 하나만 저장해요.
-            </ContentDialog.Description>
-          </ContentDialog.Header>
-          <ContentDialog.Body>
+            </Dialog.Description>
+          </Dialog.Header>
+          <Dialog.Body>
             <div className="replace-project-body">
               <Type variant="body" as="p">
                 {`계속하면 ‘${projectName}’ 대신 ${target === "sample" ? "예제 집" : "새 프로젝트"}이 저장되고, 되돌리기로 돌아올 수 없어요. 배치 기록을 남기려면 먼저 JSON으로 내보내 두세요. 내보낸 파일은 아직 이 앱에서 다시 열 수 없어요.`}
@@ -46,8 +46,8 @@ export function ReplaceProjectDialog({
                 JSON으로 내보내기
               </ActionButton>
             </div>
-          </ContentDialog.Body>
-          <ContentDialog.Footer>
+          </Dialog.Body>
+          <Dialog.Footer>
             <ResponsivePair gap="x2">
               <ActionButton
                 variant="neutralWeak"
@@ -64,9 +64,9 @@ export function ReplaceProjectDialog({
                 바꾸기
               </ActionButton>
             </ResponsivePair>
-          </ContentDialog.Footer>
-        </ContentDialog.Content>
-      </ContentDialog.Positioner>
-    </ContentDialog.Root>
+          </Dialog.Footer>
+        </Dialog.Content>
+      </Dialog.Positioner>
+    </Dialog.Root>
   )
 }

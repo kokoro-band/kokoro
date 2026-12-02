@@ -223,13 +223,28 @@ export function SceneEditor({
   useEffect(
     function closeMinimapOnEscape() {
       if (!isMobile || !isMinimapOpen) return
+      // 문서의 캡처 단계에서 먼저 받아 미니맵만 닫습니다. 배치 화면의 Esc 단축키
+      // (선택 해제, 집 전체로 나가기)는 같은 키를 문서의 버블 단계에서 듣기 때문에 넘기지 않습니다.
       const closeOnEscape = (event: KeyboardEvent) => {
-        if (event.key !== "Escape") return
+        if (event.key !== "Escape" || event.isComposing) return
+        // 열린 대화상자와 메뉴가 Esc를 먼저 씁니다.
+        if (document.querySelector('[aria-modal="true"]')) return
+        const target = event.target instanceof Element ? event.target : null
+        if (
+          target?.closest(
+            '[role="dialog"], [role="alertdialog"], [role="menu"]'
+          )
+        )
+          return
+        event.stopPropagation()
         setIsMinimapOpen(false)
         minimapButtonRef.current?.focus()
       }
-      document.addEventListener("keydown", closeOnEscape)
-      return () => document.removeEventListener("keydown", closeOnEscape)
+      document.addEventListener("keydown", closeOnEscape, { capture: true })
+      return () =>
+        document.removeEventListener("keydown", closeOnEscape, {
+          capture: true,
+        })
     },
     [isMobile, isMinimapOpen]
   )
@@ -437,7 +452,6 @@ export function SceneEditor({
             aria-label={
               isFullscreen ? "전체 화면 끝내기" : "전체 화면으로 보기"
             }
-            aria-pressed={isFullscreen}
             title={`${isFullscreen ? "전체 화면 끝내기" : "전체 화면으로 보기"} (${shortcutText("fullscreen")})`}
             onClick={toggleFullscreen}
           >
@@ -621,7 +635,6 @@ export function SceneEditor({
               className="viewport-minimap-toggle"
               variant="neutralWeak"
               size="medium"
-              aria-label={isMinimapOpen ? "미니맵 닫기" : "미니맵 열기"}
               aria-expanded={isMinimapOpen}
               aria-controls={
                 isMinimapOpen ? "viewport-minimap-panel" : undefined
@@ -658,10 +671,6 @@ export function SceneEditor({
                           ? " 오른쪽 버튼을 누르고 끌면 회전해요."
                           : "")
                       }
-                      positionerProps={{
-                        role: "presentation",
-                        "aria-hidden": hintTool !== item.value,
-                      }}
                       contentProps={{
                         id: item["aria-describedby"],
                         role: "tooltip",

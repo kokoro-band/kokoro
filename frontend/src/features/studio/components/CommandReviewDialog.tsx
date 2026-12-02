@@ -1,4 +1,4 @@
-import { ActionButton, ContentDialog, ResponsivePair } from "@seed-design/react"
+import { ActionButton, Dialog, ResponsivePair } from "@seed-design/react"
 import { Type } from "@/components/kokoro/Type"
 import { commandLayoutKey } from "../command-review"
 import { catalog } from "../data"
@@ -76,7 +76,7 @@ export function CommandReviewDialog({
   const choosing =
     candidates.length > 0 && !review?.response.requiresConfirmation
   return (
-    <ContentDialog.Root
+    <Dialog.Root
       open={Boolean(review)}
       onOpenChange={(open) => {
         if (!open && !unresolved) onCancel()
@@ -84,20 +84,20 @@ export function CommandReviewDialog({
       closeOnEscape={!unresolved}
       closeOnInteractOutside={!unresolved}
     >
-      <ContentDialog.Backdrop />
-      <ContentDialog.Positioner>
-        <ContentDialog.Content>
-          <ContentDialog.Header>
-            <ContentDialog.Title>
+      <Dialog.Backdrop />
+      <Dialog.Positioner>
+        <Dialog.Content>
+          <Dialog.Header>
+            <Dialog.Title>
               {choosing ? "대상 가구 선택" : "배치 변경 확인"}
-            </ContentDialog.Title>
-            <ContentDialog.Description>
+            </Dialog.Title>
+            <Dialog.Description>
               {choosing
                 ? "같은 종류의 가구가 있어요. 위치를 보고 하나를 골라 주세요."
                 : "아래 변경을 적용할까요? 적용 전에는 배치가 바뀌지 않아요."}
-            </ContentDialog.Description>
-          </ContentDialog.Header>
-          <ContentDialog.Body>
+            </Dialog.Description>
+          </Dialog.Header>
+          <Dialog.Body>
             <div className="command-review-body" aria-busy={applying}>
               <Type variant="body" as="p">
                 {review?.message}
@@ -147,8 +147,8 @@ export function CommandReviewDialog({
                 </Type>
               )}
             </div>
-          </ContentDialog.Body>
-          <ContentDialog.Footer>
+          </Dialog.Body>
+          <Dialog.Footer>
             <ResponsivePair gap="x2">
               <ActionButton
                 variant="neutralWeak"
@@ -183,9 +183,9 @@ export function CommandReviewDialog({
                 )
               )}
             </ResponsivePair>
-          </ContentDialog.Footer>
-        </ContentDialog.Content>
-      </ContentDialog.Positioner>
-    </ContentDialog.Root>
+          </Dialog.Footer>
+        </Dialog.Content>
+      </Dialog.Positioner>
+    </Dialog.Root>
   )
 }

@@ -1,7 +1,6 @@
 /**
  * @file ui:help-bubble
- * @requires @seed-design/react@^2.0.0
- * @requires @seed-design/css@^2.0.0
+ * @requires @seed-design/react@^2.0.0 || ^3.0.0
  **/
 
 import IconXmarkLine from "@karrotmarket/react-monochrome-icon/IconXmarkLine";
@@ -18,7 +17,7 @@ export interface HelpBubbleTriggerProps extends Omit<SeedHelpBubble.RootProps, "
 
   children?: React.ReactNode;
 
-  contentProps?: SeedHelpBubble.ContentProps;
+  contentProps?: Omit<SeedHelpBubble.ContentProps, "children" | "asChild">;
 
   zIndexOffset?: number;
 }
@@ -77,9 +76,7 @@ export interface HelpBubbleAnchorProps extends Omit<SeedHelpBubble.RootProps, "c
 
   children?: React.ReactNode;
 
-  contentProps?: SeedHelpBubble.ContentProps;
-
-  positionerProps?: Pick<SeedHelpBubble.PositionerProps, "role" | "aria-hidden">;
+  contentProps?: Omit<SeedHelpBubble.ContentProps, "children" | "asChild">;
 
   zIndexOffset?: number;
 }
@@ -91,7 +88,6 @@ export const HelpBubbleAnchor = forwardRef<HTMLDivElement, HelpBubbleAnchorProps
       title,
       description,
       contentProps,
-      positionerProps,
       zIndexOffset,
       children,
       ...otherProps
@@ -104,7 +100,6 @@ export const HelpBubbleAnchor = forwardRef<HTMLDivElement, HelpBubbleAnchorProps
           {children}
         </SeedHelpBubble.Anchor>
         <SeedHelpBubble.Positioner
-          {...positionerProps}
           style={{ "--z-index-offset": zIndexOffset } as React.CSSProperties}
         >
           <SeedHelpBubble.Content {...contentProps}>

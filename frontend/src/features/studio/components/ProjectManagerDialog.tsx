@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { useRef, useState } from "react"
-import { ActionButton, ContentDialog, ResponsivePair } from "@seed-design/react"
+import { ActionButton, Dialog, ResponsivePair } from "@seed-design/react"
 import { TextField, TextFieldInput } from "seed-design/ui/text-field"
 import { maxProjectNameLength, projectNameError } from "../input-limits"
 import { projectKeys } from "../project-queries"
@@ -68,15 +68,15 @@ export function ProjectManagerDialog({
     }
   }
   return (
-    <ContentDialog.Root
+    <Dialog.Root
       open
       onOpenChange={(open) => {
         if (!open && !submitting.current) onClose()
       }}
     >
-      <ContentDialog.Backdrop />
-      <ContentDialog.Positioner>
-        <ContentDialog.Content className="project-manager">
+      <Dialog.Backdrop />
+      <Dialog.Positioner>
+        <Dialog.Content className="project-manager">
           <form
             onSubmit={(event) => {
               event.preventDefault()
@@ -86,17 +86,17 @@ export function ProjectManagerDialog({
               )
             }}
           >
-            <ContentDialog.Header>
-              <ContentDialog.Title>{titles[mode]}</ContentDialog.Title>
-              <ContentDialog.Description>
+            <Dialog.Header>
+              <Dialog.Title>{titles[mode]}</Dialog.Title>
+              <Dialog.Description>
                 {mode === "list"
                   ? "최근 수정한 프로젝트부터 표시해요."
                   : mode === "rename"
                     ? `현재 이름은 ‘${project?.name}’이에요.`
                     : "원래 방과 가구를 복사해 새 배치안에서 작업을 이어가요."}
-              </ContentDialog.Description>
-            </ContentDialog.Header>
-            <ContentDialog.Body>
+              </Dialog.Description>
+            </Dialog.Header>
+            <Dialog.Body>
               {mode === "list" ? (
                 <div className="managed-projects">
                   {projects.isPending && (
@@ -124,7 +124,6 @@ export function ProjectManagerDialog({
                         key={item.id}
                         type="button"
                         className="managed-project"
-                        aria-label={item.name + " 열기"}
                         disabled={busy || item.id === project?.id}
                         onClick={() => void submit(() => onOpen(item.id))}
                       >
@@ -184,8 +183,8 @@ export function ProjectManagerDialog({
                   </ActionButton>
                 </div>
               )}
-            </ContentDialog.Body>
-            <ContentDialog.Footer>
+            </Dialog.Body>
+            <Dialog.Footer>
               <ResponsivePair gap="x2">
                 <ActionButton
                   type="button"
@@ -208,10 +207,10 @@ export function ProjectManagerDialog({
                   </ActionButton>
                 )}
               </ResponsivePair>
-            </ContentDialog.Footer>
+            </Dialog.Footer>
           </form>
-        </ContentDialog.Content>
-      </ContentDialog.Positioner>
-    </ContentDialog.Root>
+        </Dialog.Content>
+      </Dialog.Positioner>
+    </Dialog.Root>
   )
 }

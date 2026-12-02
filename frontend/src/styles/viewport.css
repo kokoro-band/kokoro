@@ -40,7 +40,7 @@
 .viewport-toolbar-arrange > .toolbar-choice {
   padding: var(--seed-dimension-x0_5);
   border-radius: var(--seed-radius-r3);
-  background: var(--seed-color-bg-layer-fill);
+  background: var(--seed-color-bg-neutral-muted);
 }
 
 .viewport-toolbar-arrange > .toolbar-choice .choice-button {
@@ -107,7 +107,7 @@
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  background: var(--seed-color-bg-layer-fill);
+  background: var(--seed-color-bg-neutral-muted);
 }
 
 .viewport-loading {
@@ -181,7 +181,7 @@
   align-items: center;
   gap: 10px;
   width: max-content;
-  max-width: min(25rem, calc(100vw - 24px));
+  max-width: min(25rem, calc(100dvw - 24px));
   padding: 10px 8px 10px 14px;
   border-radius: var(--seed-radius-r3);
   background: var(--seed-color-bg-layer-floating);
@@ -284,6 +284,7 @@
   width: min(14rem, 100%);
   max-height: min(14rem, 40dvh);
   overflow: auto;
+  overscroll-behavior: contain;
 }
 
 .viewport-minimap-mobile .seed-action-button.viewport-minimap-toggle {
@@ -336,6 +337,7 @@
   width: min(20rem, 100%);
   padding: var(--seed-dimension-x4);
   overflow: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--seed-color-stroke-neutral-weak);
   border-radius: var(--seed-radius-r4);
   background: var(--seed-color-bg-layer-floating);
@@ -404,7 +406,7 @@
   border: 0;
   border-radius: var(--seed-radius-r2_5);
   background: var(--seed-color-bg-brand-solid);
-  color: var(--seed-color-fg-neutral-inverted);
+  color: var(--seed-color-fg-on-brand-solid);
   font: inherit;
   font-weight: var(--seed-font-weight-bold);
   text-decoration: none;
@@ -425,7 +427,8 @@
 
 .map-room polygon {
   outline: none;
-  fill: var(--seed-color-bg-layer-default);
+  /* 바닥 마감을 고른 방은 HouseMap이 --room-fill로 그 색을 넘깁니다. */
+  fill: var(--room-fill, var(--seed-color-bg-layer-default));
   stroke: var(--seed-color-stroke-neutral-weak);
   stroke-width: 0.06;
   stroke-linejoin: round;
@@ -588,6 +591,15 @@
   background: var(--seed-color-bg-neutral-weak);
 }
 
+/* 손가락으로 누르는 기기에서는 화면 위 카메라와 선택 도구도 44px로 키웁니다. */
+@media (pointer: coarse) {
+  .viewport-camera-tools button,
+  .selection-tools button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
 .catalog-drop-hint {
   position: absolute;
   z-index: 1;
@@ -596,8 +608,8 @@
   transform: translateX(-50%);
   border-radius: var(--seed-radius-full);
   padding: var(--seed-dimension-x2) var(--seed-dimension-x3);
-  background: var(--seed-color-bg-neutral-inverted);
-  color: var(--seed-color-fg-neutral-inverted);
+  background: var(--seed-color-bg-neutral-solid);
+  color: var(--seed-color-fg-on-neutral-solid);
   font-size: var(--seed-font-size-t4);
   white-space: nowrap;
   pointer-events: none;

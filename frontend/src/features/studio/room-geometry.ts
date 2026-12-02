@@ -58,7 +58,7 @@ function sliceWall(
   height: number,
   openings: Opening[]
 ): WallPiece[] {
-  const sorted = [...openings]
+  const sorted = openings
     .map((opening) => ({
       ...opening,
       from: THREE.MathUtils.clamp(opening.from, 0, length),
@@ -696,6 +696,7 @@ export function animateDoors(
   person: THREE.Vector3 | null,
   deltaSeconds: number
 ) {
+  let moved = false
   for (const door of doors) {
     if (door.manualOpen !== null) {
       door.openTarget = door.manualOpen ? -doorOpenAngle : null
@@ -715,9 +716,13 @@ export function animateDoors(
     }
     const target = door.openTarget ?? door.restAngle
     const maxStep = doorSwingSpeed * deltaSeconds
-    door.angle += THREE.MathUtils.clamp(target - door.angle, -maxStep, maxStep)
+    const step = THREE.MathUtils.clamp(target - door.angle, -maxStep, maxStep)
+    if (step === 0) continue
+    door.angle += step
     door.hinge.rotation.y = door.angle
+    moved = true
   }
+  return moved
 }
 
 export function roomSpawnPoint(model: RoomModel) {

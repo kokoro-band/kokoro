@@ -63,6 +63,16 @@ function leafSide(model: RoomModel, mode: ViewMode) {
   return (tip.x - leaf.x) * planSide.x + (tip.z - leaf.z) * planSide.z
 }
 
+it("reports whether any door moved so shadows refresh only then", () => {
+  const doors = buildRoomGroup(roomWithDoor([0, 2], [4, 2]), "3d").userData
+    .doors as DoorState[]
+  expect(animateDoors(doors, null, 1)).toBe(false)
+  setManualDoorStates(doors, { door: true })
+  expect(animateDoors(doors, null, 1)).toBe(true)
+  for (let i = 0; i < 20; i++) animateDoors(doors, null, 1)
+  expect(animateDoors(doors, null, 1)).toBe(false)
+})
+
 describe("manual door swing direction", () => {
   it("opens to the same side the structure editor draws the swing", () => {
     expect(leafSide(roomWithDoor([0, 2], [4, 2]), "3d")).toBeGreaterThan(0)

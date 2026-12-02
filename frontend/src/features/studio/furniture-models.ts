@@ -6,6 +6,14 @@ import type { CatalogItem } from "./types"
 const loader = new GLTFLoader()
 const templates = new Map<string, Promise<THREE.Group>>()
 
+async function loadTemplate(assetUrl: string) {
+  const gltf = await loader.loadAsync(assetUrl)
+  const template = gltf.scene
+  template.updateMatrixWorld(true)
+  template.userData.bounds = new THREE.Box3().setFromObject(template)
+  return template
+}
+
 function loadFurnitureModel(url: string) {
   // Catalog paths remain deployment-independent in the shared API contract.
   const assetUrl =
@@ -14,23 +22,10 @@ function loadFurnitureModel(url: string) {
       : url
   let pending = templates.get(assetUrl)
   if (!pending) {
-    pending = new Promise<THREE.Group>((resolve, reject) => {
-      loader.load(
-        assetUrl,
-        (gltf) => {
-          const template = gltf.scene
-          template.updateMatrixWorld(true)
-          template.userData.bounds = new THREE.Box3().setFromObject(template)
-          resolve(template)
-        },
-        undefined,
-        (error) => {
-          templates.delete(assetUrl)
-          reject(error)
-        }
-      )
-    })
+    pending = loadTemplate(assetUrl)
     templates.set(assetUrl, pending)
+    // Forget a failed load so the next placement can retry it.
+    pending.catch(() => templates.delete(assetUrl))
   }
   return pending
 }

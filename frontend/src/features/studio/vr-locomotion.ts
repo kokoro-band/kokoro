@@ -36,9 +36,9 @@ type Haptics = {
 const snapTurnAngle = THREE.MathUtils.degToRad(30)
 const walkSpeed = 1.6
 const walkDeadZone = 0.15
-const rayColor = "#326C50"
-const blockedColor = "#777471"
-const holdColor = "#FF6F0F"
+const rayColor = new THREE.Color("#326C50")
+const blockedColor = new THREE.Color("#777471")
+const holdColor = new THREE.Color("#FF6F0F")
 const upAxis = new THREE.Vector3(0, 1, 0)
 
 export function createVrLocomotion(options: Options) {
@@ -101,7 +101,7 @@ export function createVrLocomotion(options: Options) {
   function readHeadPosition() {
     const eyes = renderer.xr.getCamera().cameras
     if (!eyes.length) return camera.getWorldPosition(headPosition)
-    // Three shifts the combined culling camera behind the tracked eyes.
+    // Three poses the combined XR camera at the left eye, so average the eyes.
     headPosition.set(0, 0, 0)
     for (const eye of eyes) headPosition.add(eye.position)
     return rig.localToWorld(headPosition.divideScalar(eyes.length))
@@ -295,7 +295,6 @@ export function createVrLocomotion(options: Options) {
   renderer.xr.addEventListener("sessionstart", moveToSpawn)
   renderer.xr.addEventListener("sessionend", resetRig)
 
-  const clock = new THREE.Clock()
   const headDirection = new THREE.Vector3()
   const sideDirection = new THREE.Vector3()
   const step = new THREE.Vector3()
@@ -324,9 +323,9 @@ export function createVrLocomotion(options: Options) {
     rig.position.z += step.z
   }
 
-  function update() {
+  /** Call once per frame with the clamped time since the previous frame. */
+  function update(deltaSeconds: number) {
     const session = renderer.xr.getSession()
-    const deltaSeconds = Math.min(clock.getDelta(), 0.1)
     if (!session) return
 
     const activeHand = controllers.find((state) => state.holding)
@@ -342,12 +341,12 @@ export function createVrLocomotion(options: Options) {
           : target?.kind === "floor"
             ? rayColor
             : blockedColor
-      state.line.material.color.set(color)
+      state.line.material.color.copy(color)
       state.marker.visible =
         !state.holding && !!target && target.kind !== "blocked"
       if (target && state.marker.visible) {
         state.marker.geometry = actionable ? objectDot : floorRing
-        state.marker.material.color.set(color)
+        state.marker.material.color.copy(color)
         state.marker.position.copy(target.point)
         if (actionable)
           state.marker.position.addScaledVector(ray.direction, -0.006)

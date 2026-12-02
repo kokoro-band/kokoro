@@ -40,15 +40,26 @@ function png(canvas: HTMLCanvasElement) {
     )
   )
 }
+function withResolvers<T>() {
+  if (typeof Promise.withResolvers === "function") {
+    return Promise.withResolvers<T>()
+  }
+  let resolve!: (value: T | PromiseLike<T>) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
 async function whileActive<T>(
   work: Promise<T>,
   signal: AbortSignal
 ): Promise<T> {
   signal.throwIfAborted()
-  let cancel!: () => void
-  const cancelled = new Promise<never>((_, reject) => {
-    cancel = () => reject(signal.reason)
-  })
+  const { promise: cancelled, reject } = withResolvers<never>()
+  const cancel = () => reject(signal.reason)
   signal.addEventListener("abort", cancel, { once: true })
   try {
     return await Promise.race([work, cancelled])
@@ -234,9 +245,10 @@ export async function captureShot(
       antialias: settings.quality === "high",
       preserveDrawingBuffer: true,
     })
-  } catch {
+  } catch (cause) {
     throw new Error(
-      "WebGL을 시작할 수 없어요. 브라우저의 그래픽 가속을 확인하고 다시 촬영해 주세요."
+      "WebGL을 시작할 수 없어요. 브라우저의 그래픽 가속을 확인하고 다시 촬영해 주세요.",
+      { cause }
     )
   }
   const stage = new THREE.Group()

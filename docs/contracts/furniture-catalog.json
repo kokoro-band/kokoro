@@ -19,7 +19,7 @@
         "priceKind": "example",
         "modelAsset": "loungeSofa.glb",
         "modelSha256": "1886b811c0d3ad0d8525a4fd43adf4112c497c8e0ed906f06877ca3517f4c7dd",
-        "publishedModelSha256": "349f1a32da480dc20c98beb3170923603949615b415f60c0b93c1812a7cf8c9e",
+        "publishedModelSha256": "23fadc92f695cd4a88221d35cdcff1d4299de2769723a464585a9f3bd0741da2",
         "license": "CC0-1.0",
         "sourceUrl": "https://kenney.nl/assets/furniture-kit"
       }
@@ -39,7 +39,7 @@
         "priceKind": "example",
         "modelAsset": "loungeDesignSofa.glb",
         "modelSha256": "b4f4e6850118e409da301df678228c703b6ac02e94fbb9dbde61543af817fa53",
-        "publishedModelSha256": "6a3b703c253874da45234ff2b1ba2ff81853f2ad41aa289b4d4dbdd17f59b482",
+        "publishedModelSha256": "9fc58d724e807b39a9aba9d522e702c0c7bbceb5705524ddd6b13bd8264771b0",
         "license": "CC0-1.0",
         "sourceUrl": "https://kenney.nl/assets/furniture-kit"
       }
@@ -59,7 +59,7 @@
         "priceKind": "example",
         "modelAsset": "table.glb",
         "modelSha256": "ff1a94498d023957f4bc3ff6f55a7a82977d336dbf01a573b3364f03afe5ff61",
-        "publishedModelSha256": "d865ea1c0dff79848ac361003a932c57d5e43c4b13bc977be34bd8f4871ab3b5",
+        "publishedModelSha256": "deb2f14293f5cdeead07f1e7488e9c22e77845ceb82e1187e53f7c82fa7d4d38",
         "license": "CC0-1.0",
         "sourceUrl": "https://kenney.nl/assets/furniture-kit"
       }
@@ -99,7 +99,7 @@
         "priceKind": "example",
         "modelAsset": "loungeChair.glb",
         "modelSha256": "ddfe6bc4b3451bca61666d7b614552d6ed2a03d82fc76244b72ae3155874dc6c",
-        "publishedModelSha256": "3745de3147b8b4dd95137ce7bed97ce1ca34f1676e9a9bf99de551b74e129422",
+        "publishedModelSha256": "8c6a43821d15757fa114709f00a6c77588e6ab7387d67774f93d5fa21fa4b908",
         "license": "CC0-1.0",
         "sourceUrl": "https://kenney.nl/assets/furniture-kit"
       }
@@ -119,7 +119,7 @@
         "priceKind": "example",
         "modelAsset": "chairCushion.glb",
         "modelSha256": "33544228984857f2cb502b58452fed72157335f9b1caf29e96da5c9094c53fdc",
-        "publishedModelSha256": "7847ae11b4c0ea5608c9ed7bddc1950b578449227baffb1ffa2b62bd47ae59a5",
+        "publishedModelSha256": "94125e1328837fa6e19af32bd96c065f60db8d1416fbe2e8b1b8457fc2d79cfd",
         "license": "CC0-1.0",
         "sourceUrl": "https://kenney.nl/assets/furniture-kit"
       }
@@ -159,7 +159,7 @@
         "priceKind": "example",
         "modelAsset": "lampRoundFloor.glb",
         "modelSha256": "50fe1b5b588edf15bfa9cc880f71a02a4fda6036350b24733d0ef4de5cc5e908",
-        "publishedModelSha256": "ca603ab8cd272b37d85eb8744870b73063cd5b340860fde8e36d3031a5df8720",
+        "publishedModelSha256": "a8d341009a5417b1ea09ed5d15f067a25bb2ade619bb1088ddf7763aafe6f9ba",
         "license": "CC0-1.0",
         "sourceUrl": "https://kenney.nl/assets/furniture-kit"
       }
@@ -179,7 +179,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "bed-linen.glb",
-        "modelSha256": "72c41cce7704037eef7806d1b75b0a463608d68af159b5bce651e543bb6535b4"
+        "modelSha256": "068fdae7dfcc9303225f8098780988c62dce004c64b8983b1f126a0991cc9fae"
       }
     },
     {
@@ -197,7 +197,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "bed-day.glb",
-        "modelSha256": "555d9eac01626942d0bc77db38381eef3dce8b642f9389108370901132daab81"
+        "modelSha256": "44151ae17541890e36a100f5eeeaade2c0c78c86b5404702246b3f462d6ec9cb"
       }
     },
     {
@@ -215,7 +215,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "storage-reed.glb",
-        "modelSha256": "e302537ed817c68a6db8c5c49907ce72052b660612d1c4a4909b31efba8b489e"
+        "modelSha256": "86f5ba1641db0e200b5c9735b784ba1ced972fbba10a7f0cb2b2a14b18a89e44"
       }
     },
     {
@@ -233,7 +233,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "storage-open.glb",
-        "modelSha256": "6aaf08c3b43dbbf33c1fa197252a377701ad92e0e993366e3720ff67d5b039d4"
+        "modelSha256": "2c168594ce09d6e4d94f714294ccf9b9f7c0625d77704416daf5d3399e95afd5"
       }
     },
     {
@@ -251,7 +251,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "storage-drawer.glb",
-        "modelSha256": "dc1a48c122f29d94c37473180e0ef2a74c5373c2ad2210e218db443fd1554d2b"
+        "modelSha256": "cd97864f8cc966d758f37e3ec71212d7d896656b5998864b3eea7126df32600d"
       }
     },
     {
@@ -269,7 +269,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "storage-media.glb",
-        "modelSha256": "8c5743bc1ebcad7a80cb4516ad315ff5ed00c7df36b8ba7ef428293c9d8c58d9"
+        "modelSha256": "3d0504b39977f8d9ef707856717524fb56aab389c57a531c0482f6c4dc4cda8b"
       }
     },
     {
@@ -287,7 +287,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "table-dining.glb",
-        "modelSha256": "4ef1ebb3f71cf1807c7bcdee1b95bbba28b1f0eb1696125bb57146540d7cc9a7"
+        "modelSha256": "9da4f3e7253545d8efb62f1f35b481b8e9ff283b6a2d5032eaa59fa9e9d5d0dc"
       }
     },
     {
@@ -305,7 +305,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "table-writing.glb",
-        "modelSha256": "dc190d4efd130472bcafde14bcb58133bd668adc77510d61da100aba8956addb"
+        "modelSha256": "7f67ab12d4f9fe8d5c7ca910a10d49dd8ce768344e29cf5d1967b41eb62a4026"
       }
     },
     {
@@ -323,7 +323,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "table-side.glb",
-        "modelSha256": "25a16ca46209870e03616d123612253a2772a8d961409bca4d89c02d6f76ba46"
+        "modelSha256": "e1f38f1bc640cf9b772e4b630ac44fc0819d50d0d384743f271dc35f7d081a2a"
       }
     },
     {
@@ -341,7 +341,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "chair-bench.glb",
-        "modelSha256": "25f8b552e09fb871b5b6911b010ac5b095c6075d70234886b5b3d74eec580726"
+        "modelSha256": "7041459dc601034042ddb20a131381966d50548c8fc5b3edeb8bfa4447dc71a6"
       }
     },
     {
@@ -359,7 +359,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "chair-stool.glb",
-        "modelSha256": "228a767c7dc99ea4cd644a73783ac74a0bbfcfb15c343e783612f7086ca74223"
+        "modelSha256": "042c598d45181dcda66102b5f8ab7a3f5f95e852896e8c23f88f33211c41606e"
       }
     },
     {
@@ -377,7 +377,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "sofa-reading.glb",
-        "modelSha256": "05a875851556a1b6ee4a4d2ad8b8b7eac6fb9ec68f853c935cacc56aae8b06ce"
+        "modelSha256": "cbc5868188faa504154f38f44fd853eb5fcc8f0b9bba7e07fa264cdba81bcec0"
       }
     },
     {
@@ -395,7 +395,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "table-island.glb",
-        "modelSha256": "06b2ebea20cdb6b1baf105637cbb798c0cf2f55bb9535e28182f4e403b2918ec"
+        "modelSha256": "97317b408476bb9b1113f7d7fa760e2dd266ecae1e37abf9dffc297b216d13a5"
       }
     },
     {
@@ -413,7 +413,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "storage-cart.glb",
-        "modelSha256": "bf800e3671cb5562869270d3a296cd138082e01c4fff053e825da553c108f00c"
+        "modelSha256": "a93a23e44932846a00153c9ef17faeac33aded7343b08b1320fda57f1da8f70c"
       }
     },
     {
@@ -431,7 +431,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "storage-linen.glb",
-        "modelSha256": "9e42acda2e5ba515d48187657e8ad4b9c1b534ef434e1747860e1077d75f163d"
+        "modelSha256": "2ee776671cce644308a1e6a93c9ae84bbc9685c5fd548c6d75f3d2738a014cf1"
       }
     },
     {
@@ -449,7 +449,7 @@
         "dimensionKind": "example",
         "priceKind": "example",
         "modelAsset": "storage-vanity.glb",
-        "modelSha256": "013a3ccfee6f7078afc0372bcee7976d45ee68ce53397f7172ed0bc42bf3e529"
+        "modelSha256": "b4ca3dba8c086731c8f1f215ae62547f65b58ac443726ada101a8f8c6820916e"
       }
     },
     {
@@ -678,6 +678,332 @@
         "priceKind": "example",
         "modelAsset": "kitchen-sink-unit.glb",
         "modelSha256": "5676f2b2ad8d325f300158a784476ee4c9fe76a82fa8b8cf1007f5081def1b65"
+      }
+    },
+    {
+      "id": "kitchen-fridge",
+      "name": "슬림 냉장고",
+      "category": "설비",
+      "description": "높이 172cm의 은은한 회녹색 냉장고. 상단 냉장실과 하단 냉동실을 나눈 코코로 예제 가전",
+      "price": 619000,
+      "width": 0.59,
+      "depth": 0.62,
+      "color": "#BECAC4",
+      "modelUrl": "/models/kitchen-fridge.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "kitchen-fridge.glb",
+        "modelSha256": "eccd0dfe68296954d1c0df4c120278f3703d4603ee55abbc01689abb57e08db4"
+      }
+    },
+    {
+      "id": "bath-slim-vanity",
+      "name": "슬림 서랍 세면대",
+      "category": "설비",
+      "description": "좁은 욕실에 놓는 폭 55cm, 깊이 40cm의 세면 하부장. 매립 세면볼과 서랍 두 개, 높이 98cm의 수전이 있는 코코로 예제 설비",
+      "price": 329000,
+      "width": 0.55,
+      "depth": 0.4,
+      "color": "#B89070",
+      "modelUrl": "/models/bath-slim-vanity.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "bath-slim-vanity.glb",
+        "modelSha256": "0adb1a5d342dddc433c319ac9a26f6c16d9d4749551808b49edce25fc83a1eaf"
+      }
+    },
+    {
+      "id": "bath-glass-shower",
+      "name": "소형 유리 샤워부스",
+      "category": "설비",
+      "description": "80cm 정사각 트레이에 투명 여닫이 유리문과 레인 샤워기, 바닥 배수구를 갖춘 높이 202cm의 코코로 예제 설비",
+      "price": 489000,
+      "width": 0.8,
+      "depth": 0.8,
+      "color": "#A5D9D4",
+      "modelUrl": "/models/bath-glass-shower.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "bath-glass-shower.glb",
+        "modelSha256": "eb5e978f7d937714b353e4dfea9848677e1da9ff1ebba792f9c3dd41c4483a3e"
+      }
+    },
+    {
+      "id": "kitchen-induction-base",
+      "name": "3구 인덕션 하부장",
+      "category": "설비",
+      "description": "폭 90cm 상판에 3구 인덕션과 수납 서랍을 갖춘 높이 90cm의 코코로 예제 주방 설비",
+      "price": 569000,
+      "width": 0.9,
+      "depth": 0.6,
+      "color": "#889388",
+      "modelUrl": "/models/kitchen-induction-base.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "kitchen-induction-base.glb",
+        "modelSha256": "d1b9ca96f2b030d4761c979b191f8741138ac7b0e2151876f0ad0f011ceb0a86"
+      }
+    },
+    {
+      "id": "laundry-drum-washer",
+      "name": "소형 드럼세탁기",
+      "category": "설비",
+      "description": "폭 54cm에 원형 유리문과 손잡이를 갖춘 높이 80cm의 코코로 예제 세탁기. 상단 앞쪽에서 코스를 고릅니다.",
+      "price": 459000,
+      "width": 0.54,
+      "depth": 0.55,
+      "color": "#DCE3DF",
+      "modelUrl": "/models/laundry-drum-washer.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "laundry-drum-washer.glb",
+        "modelSha256": "87a7d3ab019a7d9c6f6e6452c8f75a38bdecb01ab3a210d07dc78ef6b73d79d9"
+      }
+    },
+    {
+      "id": "laundry-woven-basket",
+      "name": "직조 빨래 바구니",
+      "category": "설비",
+      "description": "폭 40cm의 바구니. 띠를 번갈아 엮은 옆면과 손잡이 두 개가 있는 높이 52cm의 코코로 예제 빨래통",
+      "price": 39000,
+      "width": 0.4,
+      "depth": 0.34,
+      "color": "#B18B66",
+      "modelUrl": "/models/laundry-woven-basket.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "laundry-woven-basket.glb",
+        "modelSha256": "793d8d955248ede3ee814bfb2ffcb7cab2931474f998595fe7968f6f6ddfb9c4"
+      }
+    },
+    {
+      "id": "laundry-drying-rack",
+      "name": "접이식 빨래 건조대",
+      "category": "설비",
+      "description": "날개를 펼치면 폭 124cm, 깊이 54cm인 코코로 예제 건조대. 높이 95cm의 양 날개 아래에 교차 다리가 있습니다.",
+      "price": 59000,
+      "width": 1.24,
+      "depth": 0.54,
+      "color": "#6E8780",
+      "modelUrl": "/models/laundry-drying-rack.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "laundry-drying-rack.glb",
+        "modelSha256": "68643ff111fffb9e25db5cdccec7018a645a9accaeb9abb51b96c6d96333e508"
+      }
+    },
+    {
+      "id": "rug-stripe",
+      "name": "직조 스트라이프 러그",
+      "category": "장식",
+      "description": "200×140cm 오트밀 바탕에 테라코타 줄과 짧은 술을 짠 코코로 예제 러그",
+      "price": 129000,
+      "width": 2,
+      "depth": 1.4,
+      "color": "#CDBA99",
+      "floorCovering": "rectangular",
+      "modelUrl": "/models/rug-stripe.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "rug-stripe.glb",
+        "modelSha256": "03e748296159c87974f4f83b3a72c0b35b260b19bcd62f88a1265af86919c70e"
+      }
+    },
+    {
+      "id": "rug-round",
+      "name": "세이지 원형 러그",
+      "category": "장식",
+      "description": "지름 140cm의 세이지 바탕에 크림색 원을 두른 코코로 예제 러그",
+      "price": 89000,
+      "width": 1.4,
+      "depth": 1.4,
+      "color": "#899884",
+      "floorCovering": "round",
+      "modelUrl": "/models/rug-round.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "rug-round.glb",
+        "modelSha256": "873fc89e55b08faf945f83dd5a070df1f1f20348f47342de3be9c275c1b41666"
+      }
+    },
+    {
+      "id": "air-floor-ac",
+      "name": "스탠드 에어컨",
+      "category": "설비",
+      "description": "높이 174cm의 슬림 냉방기. 세로 송풍구와 하단 흡기구가 있는 코코로 예제 가전",
+      "price": 799000,
+      "width": 0.42,
+      "depth": 0.32,
+      "color": "#CAD5C8",
+      "modelUrl": "/models/air-floor-ac.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "air-floor-ac.glb",
+        "modelSha256": "ce13b087b97bf2a943c4ac253cd158558c132f22190653f56c4c6896a7991bef"
+      }
+    },
+    {
+      "id": "air-cylinder-purifier",
+      "name": "원통형 공기청정기",
+      "category": "설비",
+      "description": "높이 56cm의 세이지 공기청정기. 하부 필터 흡기구와 상단 토출구가 있는 코코로 예제 가전",
+      "price": 179000,
+      "width": 0.32,
+      "depth": 0.32,
+      "color": "#9BAF99",
+      "modelUrl": "/models/air-cylinder-purifier.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "air-cylinder-purifier.glb",
+        "modelSha256": "7c5f8473a5739143f7b1cba1b06b6e070fbb833eeee4590dea6b5da9e938e8c3"
+      }
+    },
+    {
+      "id": "air-pedestal-fan",
+      "name": "스탠드 선풍기",
+      "category": "설비",
+      "description": "높이 112cm의 받침형 선풍기. 보호망 안쪽의 다섯 날개와 금속 지지대를 갖춘 코코로 예제 가전",
+      "price": 89000,
+      "width": 0.4,
+      "depth": 0.36,
+      "color": "#D2DACA",
+      "modelUrl": "/models/air-pedestal-fan.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "air-pedestal-fan.glb",
+        "modelSha256": "5c5fdec371dfe79bbcf9443f764995f39efb87cfc600a00198ad8781e3c5fbac"
+      }
+    },
+    {
+      "id": "bed-single-storage",
+      "name": "수납형 싱글 침대",
+      "category": "침대",
+      "description": "높이 90cm의 1인용 수납 침대. 오크 헤드보드와 옆 서랍 두 개에 테라코타색 이불을 갖춘 코코로 예제 가구",
+      "price": 349000,
+      "width": 1.06,
+      "depth": 2.04,
+      "color": "#C7755C",
+      "modelUrl": "/models/bed-single-storage.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "bed-single-storage.glb",
+        "modelSha256": "e17347e25efd8ff72b2b79351557b1078e1d60a92c34ce57e54d4b387285a3c6"
+      }
+    },
+    {
+      "id": "table-reading-nightstand",
+      "name": "독서등 협탁",
+      "category": "테이블",
+      "description": "높이 104cm의 침대 옆 협탁. 하부 선반과 서랍과 황동 독서등을 한곳에 담은 코코로 예제 가구",
+      "price": 129000,
+      "width": 0.4,
+      "depth": 0.38,
+      "color": "#AD8B68",
+      "modelUrl": "/models/table-reading-nightstand.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "table-reading-nightstand.glb",
+        "modelSha256": "b7dadb1c9e02e6794d4c84910a615afdedc05aa1c11005b0e16f7a3ed6b2766a"
+      }
+    },
+    {
+      "id": "decor-standing-mirror",
+      "name": "자립형 전신 거울",
+      "category": "장식",
+      "description": "높이 166cm의 아치형 전신 거울. 뒤쪽 지지대로 세우며 은빛 무광 거울면을 갖춘 코코로 예제 가구",
+      "price": 99000,
+      "width": 0.5,
+      "depth": 0.4,
+      "color": "#A17852",
+      "modelUrl": "/models/decor-standing-mirror.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "decor-standing-mirror.glb",
+        "modelSha256": "52292a47e902c0426cd52933ca5c9b82e58146cb22dc81194ca387cf2beb6bb8"
+      }
+    },
+    {
+      "id": "storage-entry-shoe-cabinet",
+      "name": "슬림 틸트 신발장",
+      "category": "수납",
+      "description": "깊이 24cm와 높이 99cm의 바닥형 신발장. 두 개의 틸트 도어와 오크 상판을 갖춘 코코로 예제 가구",
+      "price": 139000,
+      "width": 0.64,
+      "depth": 0.24,
+      "color": "#82927F",
+      "modelUrl": "/models/storage-entry-shoe-cabinet.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "storage-entry-shoe-cabinet.glb",
+        "modelSha256": "359969295cfb267e539fc7cd47ac9e6801a1834f3629cb39ebaaacd3ba3e60fc"
+      }
+    },
+    {
+      "id": "chair-entry-shoe-bench",
+      "name": "신발 선반 벤치",
+      "category": "의자",
+      "description": "높이 46cm의 현관 벤치. 원목 좌판 아래에 신발을 놓는 열린 선반을 갖춘 코코로 예제 가구",
+      "price": 89000,
+      "width": 0.76,
+      "depth": 0.31,
+      "color": "#C59B70",
+      "modelUrl": "/models/chair-entry-shoe-bench.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "chair-entry-shoe-bench.glb",
+        "modelSha256": "fbe93490667ef46692743b311877cac1ce0ae1e981a425488326ff3fe78fd2d2"
+      }
+    },
+    {
+      "id": "storage-entry-coat-rack",
+      "name": "가지형 자립 옷걸이",
+      "category": "수납",
+      "description": "높이 167cm의 자립형 옷걸이. 높이가 다른 가지 후크와 십자형 받침을 갖춘 코코로 예제 가구",
+      "price": 69000,
+      "width": 0.4,
+      "depth": 0.4,
+      "color": "#42645A",
+      "modelUrl": "/models/storage-entry-coat-rack.glb",
+      "provenance": {
+        "kind": "kokoro-blender",
+        "dimensionKind": "example",
+        "priceKind": "example",
+        "modelAsset": "storage-entry-coat-rack.glb",
+        "modelSha256": "8cedaefaccbf11e8e2a84490a750f49466b70b15d85ecedd2a09308cef196f21"
       }
     }
   ],

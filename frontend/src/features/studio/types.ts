@@ -41,6 +41,7 @@ export type CatalogItem = {
   width: number
   depth: number
   color: string
+  floorCovering?: "rectangular" | "round"
   commerce?: RetailProduct
   modelUrl?: string
 }

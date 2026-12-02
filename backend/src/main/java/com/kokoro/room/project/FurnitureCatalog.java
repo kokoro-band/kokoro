@@ -44,7 +44,13 @@ public final class FurnitureCatalog {
                 throw invalid("표시 정보가 올바르지 않습니다: " + id);
             }
             if (item.has("commerce")) validateProduct(item, products);
-            result.put(id, new Size(positive(item, "width"), positive(item, "depth")));
+            Size size = new Size(positive(item, "width"), positive(item, "depth"));
+            if (item.has("floorCovering")) {
+                String shape = text(item, "floorCovering");
+                if (!Set.of("round", "rectangular").contains(shape) || ("round".equals(shape) && size.width() != size.depth()))
+                    throw invalid("러그 규격이 올바르지 않습니다: " + id);
+            }
+            result.put(id, size);
         }
         return Map.copyOf(result);
     }

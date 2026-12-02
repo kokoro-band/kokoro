@@ -691,6 +691,8 @@ export function StructureView({
             onPointerCancel={gesture.cancelPointer}
             onLostPointerCapture={gesture.cancelPointer}
             onPointerLeave={() => setPreview(null)}
+            // img 역할은 안의 방 버튼을 보조 기기에서 감추므로 group으로 묶습니다.
+            role="group"
             aria-label="방 배치 편집기"
           >
             <defs>
@@ -784,6 +786,7 @@ export function StructureView({
             {selected?.notch && tool === "select" && (
               <circle
                 className="plan-notch-handle"
+                aria-hidden="true"
                 cx={notchHandle(selected).x}
                 cy={notchHandle(selected).z}
                 r={0.22}
@@ -878,6 +881,7 @@ export function StructureView({
                           <g
                             key={handle}
                             className="plan-resize-handle"
+                            aria-hidden="true"
                             transform={`translate(${point.x} ${point.z})`}
                             onPointerDown={(event) => {
                               event.stopPropagation()
@@ -930,7 +934,9 @@ export function StructureView({
                     <g
                       key={handle}
                       className="plan-resize-handle"
-                      aria-label={`${selected.name} ${handle} 크기 조절`}
+                      // 포인터로만 끄는 손잡이입니다. 키보드와 보조 기기는 오른쪽 치수 입력을 씁니다.
+                      aria-hidden="true"
+                      data-handle={handle}
                       style={{ cursor: `${handle}-resize` }}
                       transform={`translate(${x} ${z})`}
                       onPointerDown={(event) => startResize(event, handle)}

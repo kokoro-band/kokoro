@@ -1,6 +1,7 @@
 .managed-projects {
-  max-height: min(49vh, 26rem);
+  max-height: min(49dvh, 26rem);
   overflow: auto;
+  overscroll-behavior: contain;
 }
 .managed-project {
   display: flex;
@@ -32,7 +33,7 @@
 }
 .managed-project small,
 .managed-project > span:nth-child(2) {
-  color: var(--seed-color-fg-neutral-subtle);
+  color: var(--seed-color-fg-neutral-muted);
   font-size: 0.77rem;
   white-space: nowrap;
 }

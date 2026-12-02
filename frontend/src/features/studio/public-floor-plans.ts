@@ -25,10 +25,38 @@ const mandeok = {
 }
 
 export const publicFloorPlans = [
-  { complex: gijang, type: "55A", areaM2: 55.99, imageUrl: gijang55A },
-  { complex: gijang, type: "59A", areaM2: 59.99, imageUrl: gijang59A },
-  { complex: mandeok, type: "39", areaM2: 39.7393, imageUrl: mandeok39 },
-  { complex: mandeok, type: "51", areaM2: 51.5837, imageUrl: mandeok51 },
+  {
+    complex: gijang,
+    type: "55A",
+    areaM2: 55.99,
+    imageUrl: gijang55A,
+    imageWidth: 850,
+    imageHeight: 787,
+  },
+  {
+    complex: gijang,
+    type: "59A",
+    areaM2: 59.99,
+    imageUrl: gijang59A,
+    imageWidth: 850,
+    imageHeight: 770,
+  },
+  {
+    complex: mandeok,
+    type: "39",
+    areaM2: 39.7393,
+    imageUrl: mandeok39,
+    imageWidth: 714,
+    imageHeight: 1200,
+  },
+  {
+    complex: mandeok,
+    type: "51",
+    areaM2: 51.5837,
+    imageUrl: mandeok51,
+    imageWidth: 954,
+    imageHeight: 1200,
+  },
 ]
 
 export type PublicFloorPlan = (typeof publicFloorPlans)[number]

@@ -63,7 +63,11 @@ async function key(
   })
   await flush()
 }
-async function setup(initialRoom: number | null = null, selected = false) {
+async function setup(
+  initialRoom: number | null = null,
+  selected = false,
+  isMobile = false
+) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true)
   const project = structuredClone(sampleProject)
   const doors = project
@@ -73,6 +77,8 @@ async function setup(initialRoom: number | null = null, selected = false) {
   const actions = { rotate: vi.fn(), duplicate: vi.fn() }
   const undo = vi.fn()
   const redo = vi.fn()
+  // ArrangeView처럼 같은 Esc를 문서에서 듣는 배치 화면의 단축키입니다.
+  const arrangeEscape = vi.fn()
   function Harness() {
     const [mode, setMode] = useState<ViewMode>("3d")
     const [roomIndex, setRoomIndex] = useState(initialRoom)
@@ -80,6 +86,7 @@ async function setup(initialRoom: number | null = null, selected = false) {
     const [view, setView] = useState("arrange")
     useShortcut("viewStructure", () => setView("structure"))
     useShortcut("viewArrange", () => setView("arrange"))
+    useShortcut("arrangeEscape", arrangeEscape)
     return (
       <SnackbarProvider>
         <button onClick={() => setDialog(true)}>새 프로젝트 열기</button>
@@ -94,6 +101,7 @@ async function setup(initialRoom: number | null = null, selected = false) {
           onShowHouse={() => setRoomIndex(null)}
           selectedId={selected ? project.furniture[0].id : null}
           selectionActions={actions}
+          isMobile={isMobile}
           mode={mode}
           canUndo
           canRedo
@@ -157,6 +165,7 @@ async function setup(initialRoom: number | null = null, selected = false) {
     doors,
     undo,
     redo,
+    arrangeEscape,
   }
 }
 
@@ -274,6 +283,25 @@ describe("scene tools wired to actual keyboard controls", () => {
     expect(
       room.container.querySelector('[aria-label="집 미니맵"]')
     ).not.toBeNull()
+  })
+  it("closes the open compact minimap on Escape before the arrange Escape clears the selection or room", async () => {
+    const app = await setup(0, true, true)
+    const minimap = () =>
+      app.container.querySelector('[aria-label="집 미니맵"]')
+    const toggle = app.button("미니맵")
+    expect(toggle.getAttribute("aria-expanded")).toBe("false")
+    await app.click("미니맵")
+    expect(toggle.getAttribute("aria-expanded")).toBe("true")
+    expect(minimap()).not.toBeNull()
+
+    await key(toggle, "Escape", "Escape")
+    expect(minimap()).toBeNull()
+    expect(toggle.getAttribute("aria-expanded")).toBe("false")
+    expect(document.activeElement).toBe(toggle)
+    expect(app.arrangeEscape).not.toHaveBeenCalled()
+
+    await key(toggle, "Escape", "Escape")
+    expect(app.arrangeEscape).toHaveBeenCalledOnce()
   })
   it("shows the VR starting room, explains controller actions and returns directly to the same room in 3D", async () => {
     const app = await setup(0)

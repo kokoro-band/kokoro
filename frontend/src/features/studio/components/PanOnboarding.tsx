@@ -33,13 +33,13 @@ export function PanOnboarding() {
 
   if (!open) return null
   return (
-    <aside className="pan-onboarding" role="note" aria-label="화면 이동 안내">
+    <div className="pan-onboarding" role="note" aria-label="화면 이동 안내">
       <Move size={18} aria-hidden="true" />
       <div>
         <strong>가구를 끌어 배치해 보세요</strong>
         <p className="pan-onboarding-mouse">
-          화면은 <kbd aria-label="Command">⌘</kbd> 또는 <kbd>Shift</kbd>를 누른
-          채 드래그하세요.
+          화면은 <kbd>⌘ Command</kbd> 또는 <kbd>Shift</kbd>를 누른 채
+          드래그하세요.
         </p>
         <p className="pan-onboarding-touch">
           화면을 옮기려면 ‘화면 이동’을 고르고 한 손가락으로 끌어보세요.
@@ -53,6 +53,6 @@ export function PanOnboarding() {
       >
         <X size={16} aria-hidden="true" />
       </button>
-    </aside>
+    </div>
   )
 }

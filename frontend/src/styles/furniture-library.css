@@ -46,6 +46,13 @@
   border-radius: var(--seed-radius-full);
 }
 
+@media (pointer: coarse) {
+  .library-search button {
+    width: 44px;
+    height: 44px;
+  }
+}
+
 .furniture-library .library-categories {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -187,7 +194,7 @@
 .library-product:is(:hover, :focus-visible) .library-product-add {
   background: var(--seed-color-bg-brand-solid);
   border-color: transparent;
-  color: var(--seed-color-fg-neutral-inverted);
+  color: var(--seed-color-fg-on-brand-solid);
 }
 
 .library-empty {

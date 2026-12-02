@@ -106,7 +106,8 @@ async function setup(overrides: Partial<Project> = {}, isMobile = false) {
       (item) =>
         item.getAttribute("aria-label") === name ||
         document.getElementById(item.getAttribute("aria-labelledby") ?? "")
-          ?.textContent === name
+          ?.textContent === name ||
+        item.closest("label")?.textContent?.trim() === name
     )
     expect(target, `Input ${name} must be available`).toBeDefined()
     return target!
@@ -680,9 +681,7 @@ describe("moving furniture between rooms", () => {
     expect(ui.saved().furniture).toEqual(before)
     expect(ui.controller.current!.canUndo).toBe(false)
     await ui.click("배열 취소")
-    expect(
-      ui.container.querySelector('[aria-label="가구 사이 여백 (cm)"]')
-    ).toBeNull()
+    expect(ui.container.querySelector('input[name="gap"]')).toBeNull()
     expect(ui.saved().furniture).toEqual(before)
     expect(ui.controller.current!.selectedId).toBe(chair.id)
   })

@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react"
 import { finishCatalog, finishId } from "../room-finishes"
 import type { Furniture, RoomModel } from "@/features/studio/types"
 import {
@@ -42,13 +43,15 @@ export function HouseMap({
           >
             <polygon
               points={label.polygon.map(([x, z]) => `${x},${z}`).join(" ")}
+              // 바닥 마감 색은 변수로만 넘겨 CSS의 hover와 선택 색이 그 위에 올라가게 합니다.
               style={
                 label.floorFinish
-                  ? {
-                      fill: finishCatalog.floorFinish[
-                        finishId(label, "floorFinish")
-                      ].color,
-                    }
+                  ? ({
+                      "--room-fill":
+                        finishCatalog.floorFinish[
+                          finishId(label, "floorFinish")
+                        ].color,
+                    } as CSSProperties)
                   : undefined
               }
               role="button"

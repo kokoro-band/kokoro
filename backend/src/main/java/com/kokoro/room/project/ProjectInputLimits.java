@@ -54,8 +54,10 @@ public final class ProjectInputLimits {
             text(item.color(), 20, "가구 색상은 공백이 아닌 20자 이내 값이어야 합니다.");
             if (RESERVED_IDS.contains(item.id()) || RESERVED_IDS.contains(item.catalogId()))
                 throw new ResponseStatusException(BAD_REQUEST, "사용할 수 없는 가구 식별자입니다.");
-            if (item.category() == null || !FurnitureCatalog.CATEGORIES.contains(item.category()))
-                throw new ResponseStatusException(BAD_REQUEST, "카탈로그에서 지원하는 가구 종류를 선택해 주세요.");
+            if (!FurnitureCatalog.validCategory(item.category()))
+                throw new ResponseStatusException(BAD_REQUEST, "카탈로그에 있는 가구 종류를 사용해 주세요.");
+            if (item.variantId() != null && !FurnitureCatalog.validVariantId(item.variantId()))
+                throw new ResponseStatusException(BAD_REQUEST, "가구 색상 옵션 식별자를 확인해 주세요.");
             if (!between(item.x(), -MAX_SAFE_COORDINATE, MAX_SAFE_COORDINATE)
                     || !between(item.z(), -MAX_SAFE_COORDINATE, MAX_SAFE_COORDINATE))
                 throw new ResponseStatusException(BAD_REQUEST, "가구 위치는 브라우저에서 처리할 수 있는 유한한 숫자여야 합니다.");

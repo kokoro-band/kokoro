@@ -30,6 +30,7 @@ public class FurnitureRegistry {
         FurnitureCatalog.parse(catalog.toString());
         JsonNode sources = resource("furniture-source-assets.json");
         for (JsonNode item : catalog.path("items")) {
+            if (!item.has("modelUrl") && !item.has("provenance")) continue;
             JsonNode provenance = item.path("provenance");
             boolean exampleWithSource = "example".equals(provenance.path("dimensionKind").asString())
                     && "example".equals(provenance.path("priceKind").asString());

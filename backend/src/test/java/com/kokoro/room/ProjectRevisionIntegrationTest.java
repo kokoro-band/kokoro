@@ -64,6 +64,33 @@ class ProjectRevisionIntegrationTest {
     @MockitoBean FloorPlanJobDispatcher dispatcher;
 
     @Test
+    void roundTripsFurnitureLockAndKeepsLockedFurnitureOnClear() throws Exception {
+        String id = create();
+        var item = new java.util.HashMap<>(furniture("locked").get(0));
+        item.put("locked", true);
+        assertEquals(200, layout(id, Map.of("furniture", List.of(item))).getResponse().getStatus());
+        assertTrue(read(id).path("furniture").get(0).path("locked").asBoolean());
+        mvc.perform(post("/api/projects/{id}/layout/commands", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"message\":\"의자를 90도 회전해줘\"}"))
+                .andExpect(status().isBadRequest());
+        String proposal = propose(id);
+        assertFalse(proposal.isBlank());
+        mvc.perform(post("/api/projects/{id}/layout/commands/confirm", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("proposalId", proposal))))
+                .andExpect(status().isOk());
+        assertTrue(read(id).path("furniture").get(0).path("locked").asBoolean());
+        item.put("locked", false);
+        assertEquals(200, layout(id, Map.of("furniture", List.of(item))).getResponse().getStatus());
+        assertTrue(read(id).path("furniture").get(0).path("locked").isBoolean());
+        assertFalse(read(id).path("furniture").get(0).path("locked").asBoolean());
+        item.remove("locked");
+        assertEquals(200, layout(id, Map.of("furniture", List.of(item))).getResponse().getStatus());
+        assertFalse(read(id).path("furniture").get(0).has("locked"));
+    }
+
+    @Test
     void creationAndLegacyWritesExposeIncreasingRevision() throws Exception {
         String id = create();
         assertRevision(read(id), 0);
@@ -154,6 +181,24 @@ class ProjectRevisionIntegrationTest {
     private ResultActions duplicate(String id, Map<String, ?> body) throws Exception {
         return mvc.perform(post("/api/projects/{id}/duplicate", id).contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsString(body)));
+    }
+
+    @Test
+    void savesRoomAndFurnitureInOneRevision() throws Exception {
+        String id = create();
+        mvc.perform(put("/api/projects/{id}/room", id).contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of("room", room(),
+                                "furniture", furniture("turned"), "expectedRevision", 0))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.furniture[0].id").value("turned"));
+        JsonNode saved = read(id);
+        assertRevision(saved, 1);
+        assertEquals("turned", saved.path("furniture").get(0).path("id").asText());
+        mvc.perform(put("/api/projects/{id}/room", id).contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of("room", room(),
+                                "furniture", List.of(Map.of("id", "invalid")), "expectedRevision", 1))))
+                .andExpect(status().isBadRequest());
+        assertEquals(saved, read(id));
     }
 
     @Test

@@ -34,13 +34,15 @@ public class RuleBasedLayoutCommandInterpreter implements LayoutCommandInterpret
                     at(bounds.depth(), normalized.contains("창가") ? 0.24 : 0.5), null));
         } else {
             if (normalized.contains("소파")) commands.add(add("sofa-cloud", bounds, 0.24, 0.67));
-            if (normalized.contains("테이블") || normalized.contains("책상")) commands.add(add("table-oak", bounds, 0.54, 0.48));
+            if (normalized.contains("테이블")) commands.add(add("table-oak", bounds, 0.54, 0.48));
+            if (normalized.contains("침대")) commands.add(add("bed-linen", bounds, 0.28, 0.35));
+            if (normalized.contains("책상")) commands.add(add("table-writing", bounds, 0.7, 0.3));
             if (normalized.contains("의자")) commands.add(add("chair-shell", bounds, 0.68, 0.34));
             if (normalized.contains("식물") || normalized.contains("화분")) commands.add(add("plant-olive", bounds, 0.84, 0.74));
         }
 
         if (commands.isEmpty()) {
-            return new Interpretation("소파, 테이블, 의자, 화분 중 원하는 가구와 위치를 함께 말해 주세요.", List.of(), false);
+            return new Interpretation("소파, 테이블, 의자, 화분, 침대, 책상 중 원하는 가구와 위치를 함께 말해 주세요.", List.of(), false);
         }
         return new Interpretation("요청한 가구를 배치할게요.", commands, false);
     }
@@ -56,7 +58,9 @@ public class RuleBasedLayoutCommandInterpreter implements LayoutCommandInterpret
 
     private static String target(String normalized) {
         if (normalized.contains("소파")) return "sofa-cloud";
-        if (normalized.contains("테이블") || normalized.contains("책상")) return "table-oak";
+        if (normalized.contains("테이블")) return "table-oak";
+        if (normalized.contains("침대")) return "bed-linen";
+        if (normalized.contains("책상")) return "table-writing";
         if (normalized.contains("의자")) return "chair-shell";
         if (normalized.contains("식물") || normalized.contains("화분")) return "plant-olive";
         return null;

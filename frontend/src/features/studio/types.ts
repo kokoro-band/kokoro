@@ -11,7 +11,11 @@ export const catalogCategories = [
   "설비",
 ] as const
 export const furnitureCategories = ["기타", ...catalogCategories] as const
-export type Category = "전체" | (typeof furnitureCategories)[number]
+export type FurnitureCategory = (typeof furnitureCategories)[number]
+export type Category = "전체" | FurnitureCategory
+
+export const furniturePlacements = ["floor", "wall", "ceiling"] as const
+export type FurniturePlacement = (typeof furniturePlacements)[number]
 
 /** 사진으로 잰 가구처럼 카탈로그에 없는 가구의 예약 카탈로그 ID입니다. */
 export const customFurnitureId = "custom-box"
@@ -27,11 +31,13 @@ export type Furniture = {
   id: string
   catalogId: string
   name: string
-  category: Exclude<Category, "전체">
+  category: FurnitureCategory
   x: number
   z: number
   rotation: number
   color: string
+  locked?: boolean
+  variantId?: string
   size?: FurnitureSize
 }
 
@@ -47,7 +53,7 @@ export type RetailProduct = {
 export type CatalogItem = {
   id: string
   name: string
-  category: Exclude<Category, "전체">
+  category: FurnitureCategory
   description: string
   price: number
   width: number
@@ -56,6 +62,10 @@ export type CatalogItem = {
   floorCovering?: "rectangular" | "round"
   commerce?: RetailProduct
   modelUrl?: string
+  height?: number
+  placement?: FurniturePlacement
+  tags?: string[]
+  variants?: { id: string; name: string; color: string }[]
 }
 
 export type Point2 = [x: number, z: number]
@@ -106,6 +116,22 @@ export type RoomSource = {
   preset: string
 }
 
+/**
+ * One storey of a multi-floor project. See docs/contracts/room-model.md.
+ * The first entry describes the floor stored in `Project.room` and
+ * `Project.furniture`, so it never carries its own room or furniture there.
+ */
+export type ProjectFloor = {
+  id: string
+  name: string
+  /** Height of this floor's base above the lowest floor, in meters. */
+  elevation: number
+  /** Floor-to-floor height in meters. Equals `room.wallHeight` when a room exists. */
+  height: number
+  room?: RoomModel
+  furniture?: Furniture[]
+}
+
 export type Project = {
   id: string
   /** Present only for server snapshots. Local projects have no server revision. */
@@ -122,6 +148,12 @@ export type Project = {
     uploadedAt: string | null
   }
   furniture: Furniture[]
+  floors?: ProjectFloor[]
+  /**
+   * Client only, never stored: the floor whose room and furniture are in
+   * `room` and `furniture` right now. Missing means the first floor.
+   */
+  activeFloorId?: string
   updatedAt: string
 }
 

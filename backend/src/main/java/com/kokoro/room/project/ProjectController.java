@@ -9,6 +9,7 @@ import com.kokoro.room.project.ProjectModels.DuplicateProjectRequest;
 import com.kokoro.room.project.ProjectModels.RenameProjectRequest;
 import com.kokoro.room.project.ProjectModels.RenovationProject;
 import com.kokoro.room.project.ProjectModels.FloorPlanJob;
+import com.kokoro.room.project.ProjectModels.SaveFloorsRequest;
 import com.kokoro.room.project.ProjectModels.SaveLayoutRequest;
 import com.kokoro.room.project.ProjectModels.SaveRoomRequest;
 import jakarta.validation.Valid;
@@ -90,7 +91,16 @@ public class ProjectController {
             @PathVariable String projectId,
             @Valid @RequestBody SaveRoomRequest request
     ) {
-        return projectService.saveRoom(projectId, request.room(), request.expectedRevision());
+        return projectService.saveRoom(projectId, request.room(), request.expectedRevision(), request.furniture());
+    }
+
+    @PutMapping("/{projectId}/floors")
+    public RenovationProject saveFloors(
+            @PathVariable String projectId,
+            @Valid @RequestBody SaveFloorsRequest request
+    ) {
+        return projectService.saveFloors(projectId, request.room(), request.furniture(), request.floors(),
+                request.expectedRevision());
     }
 
     @PutMapping("/{projectId}/layout")
@@ -106,7 +116,8 @@ public class ProjectController {
             @PathVariable String projectId,
             @Valid @RequestBody ChatCommandRequest request
     ) {
-        return projectService.applyCommand(projectId, request.message(), request.furnitureId(), request.expectedRevision());
+        return projectService.applyCommand(projectId, request.message(), request.furnitureId(), request.expectedRevision(),
+                request.floorId());
     }
 
     @PostMapping("/{projectId}/layout/intents")
@@ -114,7 +125,8 @@ public class ProjectController {
             @PathVariable String projectId,
             @Valid @RequestBody LayoutIntentRequest request
     ) {
-        return projectService.proposeIntents(projectId, request.intent(), request.selections(), request.expectedRevision());
+        return projectService.proposeIntents(projectId, request.intent(), request.selections(), request.expectedRevision(),
+                request.floorId());
     }
 
     @PostMapping("/{projectId}/layout/commands/confirm")

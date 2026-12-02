@@ -1,4 +1,5 @@
 import * as THREE from "three"
+import { hasAuthoredPlanParts, makeFurnitureFromParts } from "./furniture-parts"
 import type { CatalogItem, Furniture, Point2, RoomLabel } from "./types"
 import { insideRoom, overlaps, type Box } from "./placement-issues"
 import { labelPoint } from "./room-builder"
@@ -77,9 +78,38 @@ export function planLabelAnchor(
 
 /** Layered plan symbols lie flat in the same local X/Z coordinates as the GLB footprint. */
 export function planFurnitureSymbol(item: Furniture, entry?: CatalogItem) {
-  const width = entry?.width ?? 0.6
-  const depth = entry?.depth ?? 0.6
+  const { width, depth } = entry ?? { width: 0.6, depth: 0.6 }
+  const rug =
+    entry?.floorCovering && makeFurnitureFromParts(entry.id, item.color)
+  if (rug) {
+    rug.position.y = 0.006
+    rug.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return
+      const material = object.material as THREE.MeshStandardMaterial
+      object.material = new THREE.MeshBasicMaterial({ color: material.color })
+      material.dispose()
+    })
+    return rug
+  }
   const group = new THREE.Group()
+  if (
+    entry &&
+    (item.catalogId.startsWith("air-") || hasAuthoredPlanParts(item.catalogId))
+  ) {
+    const model = makeFurnitureFromParts(entry.id, item.color)
+    if (model) {
+      model.scale.y = 0.008
+      model.position.y = 0.035
+      model.traverse((part) => {
+        if (!(part instanceof THREE.Mesh)) return
+        const surface = part.material as THREE.MeshStandardMaterial
+        part.material = new THREE.MeshBasicMaterial({ color: surface.color })
+        surface.dispose()
+      })
+      group.add(model)
+      return group
+    }
+  }
   const ink = new THREE.Color(item.color).lerp(new THREE.Color("#283931"), 0.64)
   const fill = new THREE.Color(item.color).lerp(new THREE.Color("#fbf7ee"), 0.4)
   const light = new THREE.Color(item.color).lerp(
@@ -131,10 +161,61 @@ export function planFurnitureSymbol(item: Furniture, entry?: CatalogItem) {
   }
   const r = Math.min(width, depth)
   const id = item.catalogId
-  if (id === "bath-compact-toilet") {
+  if (id === "laundry-drum-washer") {
+    edged(0, -0.018, width, depth - 0.036, light, 0.013)
+    panel(0, 0.183, 0.505, 0.09, fill, 0.008)
+    panel(0.163, 0.179, 0.056, 0.056, ink, 0.028)
+    panel(0.057, 0.175, 0.127, 0.038, ink, 0.004)
+    panel(0, 0.247, 0.34, 0.045, ink, 0.021)
+    panel(0.173, 0.259, 0.027, 0.032, ink, 0.007)
+  } else if (id === "laundry-woven-basket") {
+    edged(0, 0, width, depth, fill, 0.025)
+    edged(0, 0, width - 0.039, depth - 0.037, light, 0.018)
+    for (const x of [-0.13, -0.065, 0, 0.065, 0.13])
+      panel(x, 0, 0.01, 0.292, fill, 0.004)
+    for (const x of [-0.19, 0.19]) panel(x, 0, 0.013, 0.12, ink, 0.004)
+  } else if (id === "laundry-drying-rack") {
+    for (const z of [-0.2625, 0.2625]) panel(0, z, width, 0.015, ink, 0.006)
+    for (const x of [-0.61, 0.61]) panel(x, 0, 0.02, depth, ink, 0.007)
+    for (const x of [
+      -0.5, -0.42, -0.34, -0.25, -0.165, -0.082, 0, 0.082, 0.165, 0.25, 0.34,
+      0.42, 0.5,
+    ])
+      panel(x, 0, 0.014, 0.516, fill, 0.006)
+  } else if (id === "bath-slim-vanity") {
+    edged(0, 0, width, depth, light, 0.012)
+    edged(0, 0.028, width * 0.69, depth * 0.58, fill, 0.027)
+    panel(0, -0.122, 0.025, 0.078, ink, 0.008)
+    panel(0, 0.012, 0.03, 0.03, ink, 0.015)
+  } else if (id === "bath-glass-shower") {
+    edged(0, 0, width, depth, light, 0.025)
+    panel(0.117, -0.259, 0.174, 0.05, ink, 0.008)
+    panel(0.375, -0.01, 0.016, 0.74, ink, 0.004)
+    panel(0, 0.357, 0.76, 0.016, ink, 0.004)
+    panel(-0.138, 0.377, 0.024, 0.042, ink, 0.006)
+    panel(-0.15, -0.23, 0.025, 0.26, ink, 0.008)
+    edged(-0.15, -0.12, 0.174, 0.174, fill, 0.087)
+  } else if (id === "kitchen-induction-base") {
+    edged(0, 0, width, depth, light, 0.01)
+    panel(0, -0.004, 0.677, 0.464, ink, 0.008)
+    for (const [x, z, radius] of [
+      [-0.15, 0, 0.126],
+      [0.15, -0.1, 0.083],
+      [0.15, 0.1, 0.065],
+    ]) {
+      const diameter = radius * 2
+      panel(x, z, diameter + 0.008, diameter + 0.008, light, radius + 0.004)
+      panel(x, z, diameter - 0.008, diameter - 0.008, ink, radius - 0.004)
+    }
+  } else if (id === "bath-compact-toilet") {
     edged(0, depth * 0.125, width * 0.98, depth * 0.75, light, width / 2)
     edged(0, depth * 0.13, width * 0.63, depth * 0.5, fill, width * 0.32)
     edged(0, -depth * 0.36, width, depth * 0.28, light, width * 0.08)
+  } else if (id === "kitchen-fridge") {
+    // The door and its protruding grip show which side must remain accessible.
+    edged(0, -0.035, width, depth - 0.07, fill, 0.02)
+    edged(0, 0.247, width - 0.01, 0.035, light, 0.012)
+    edged(-0.224, 0.286, 0.026, 0.048, light, 0.005)
   } else if (id === "kitchen-sink-unit") {
     edged(0, 0, width, depth, fill, r * 0.04)
     edged(

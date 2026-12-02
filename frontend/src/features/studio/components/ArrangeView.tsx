@@ -11,7 +11,7 @@ import {
   IconHouseLine,
   IconPlusLine,
   IconSlider2HorizontalLine,
-  IconSparkle2Line,
+  IconDot3HorizontalChatbubbleLeftLine,
   IconSquare2StackedLine,
   IconTrashcanLine,
   IconXmarkLine,
@@ -608,7 +608,7 @@ export function ArrangeView({
               size="medium"
               onClick={openAssistant}
             >
-              <PrefixIcon svg={<IconSparkle2Line />} />
+              <PrefixIcon svg={<IconDot3HorizontalChatbubbleLeftLine />} />
               AI 배치
             </ActionButton>
             {selected && (

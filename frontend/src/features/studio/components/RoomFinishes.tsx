@@ -1,5 +1,5 @@
 import { useMemo } from "react"
-import { floorTextureUrl } from "../floor-patterns"
+import { floorTextureUrl } from "../floor-texture-url"
 import { formatPrice } from "../format"
 import {
   finishCatalog,

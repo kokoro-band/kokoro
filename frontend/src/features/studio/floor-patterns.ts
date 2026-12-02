@@ -1,4 +1,5 @@
 import * as THREE from "three"
+import { floorTextureUrl } from "./floor-texture-url"
 import { finishId } from "./room-finishes"
 import type { RoomLabel } from "./types"
 
@@ -7,10 +8,6 @@ const patternSize: Record<string, [number, number]> = {
   oak: [2.4, 1.2],
   walnut: [2.4, 1.2],
   stone: [1.2, 1.2],
-}
-
-export function floorTextureUrl(id: string) {
-  return `${import.meta.env.BASE_URL}models/finishes/${id}-floor.webp`
 }
 
 export function loadFloorMaps(

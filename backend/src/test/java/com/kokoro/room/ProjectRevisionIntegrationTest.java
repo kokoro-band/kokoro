@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentMatchers;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -70,7 +71,7 @@ class ProjectRevisionIntegrationTest {
         assertRevision(json(layout(id, Map.of("furniture", furniture("a")))), 1);
         assertRevision(json(layout(id, Map.of("furniture", furniture("a")))), 2);
         JsonNode listed = json(mvc.perform(get("/api/projects")).andExpect(status().isOk()).andReturn());
-        for (JsonNode project : listed) if (project.path("id").asText().equals(id)) assertRevision(project, 2);
+        for (JsonNode project : listed) if (project.path("id").asString().equals(id)) assertRevision(project, 2);
     }
 
     @Test
@@ -268,7 +269,7 @@ class ProjectRevisionIntegrationTest {
         assertEquals(before, read(id));
         recovery.run(new DefaultApplicationArguments());
         assertRevision(read(id), 6);
-        assertEquals("FAILED", read(id).path("floorPlan").path("status").asText());
+        assertEquals("FAILED", read(id).path("floorPlan").path("status").asString());
         assertEquals("FAILED", jdbc.queryForObject("SELECT status FROM floor_plan_jobs WHERE job_id=?", String.class, next));
         assertEquals("READY", jdbc.queryForObject("SELECT status FROM floor_plan_jobs WHERE job_id=?", String.class, job));
         assertEquals(25.25, read(id).path("furniture").get(0).path("rotation").doubleValue());
@@ -330,7 +331,7 @@ class ProjectRevisionIntegrationTest {
                 recovering.get(10, TimeUnit.SECONDS);
                 assertEquals("FAILED", jdbc.queryForObject("SELECT status FROM floor_plan_jobs WHERE job_id=?", String.class, oldJob));
                 assertEquals("PROCESSING", jdbc.queryForObject("SELECT status FROM floor_plan_jobs WHERE job_id=?", String.class, newJob));
-                assertEquals("PROCESSING", read(newId).path("floorPlan").path("status").asText());
+                assertEquals("PROCESSING", read(newId).path("floorPlan").path("status").asString());
                 assertRevision(read(newId), 1);
                 assertRevision(read(oldId), 2);
             } finally { blocker.rollback(); }
@@ -343,7 +344,7 @@ class ProjectRevisionIntegrationTest {
         // V2 introduced nullable job IDs without backfilling older PROCESSING rows.
         jdbc.update("UPDATE projects SET floor_plan_status='PROCESSING',floor_plan_job_id=NULL WHERE id=?", id);
         recovery.run(new DefaultApplicationArguments());
-        assertEquals("FAILED", read(id).path("floorPlan").path("status").asText());
+        assertEquals("FAILED", read(id).path("floorPlan").path("status").asString());
         assertRevision(read(id), 1);
         assertFalse(upload(id).isBlank());
         assertRevision(read(id), 2);
@@ -358,7 +359,7 @@ class ProjectRevisionIntegrationTest {
         jdbc.update("UPDATE projects SET floor_plan_status='PROCESSING' WHERE id=?", id);
         recovery.run(new DefaultApplicationArguments());
         assertEquals(terminal, jdbc.queryForMap("SELECT * FROM floor_plan_jobs WHERE job_id=?", job));
-        assertEquals("FAILED", read(id).path("floorPlan").path("status").asText());
+        assertEquals("FAILED", read(id).path("floorPlan").path("status").asString());
         assertRevision(read(id), 3);
     }
 
@@ -401,7 +402,7 @@ class ProjectRevisionIntegrationTest {
             return rows;
         };
         String queryKey = list ? "local-user" : id;
-        doAnswer(pauseAfterProjectRead).when(jdbc).query(anyString(), any(RowMapper.class), eq(queryKey));
+        doAnswer(pauseAfterProjectRead).when(jdbc).query(anyString(), ArgumentMatchers.<RowMapper<?>>any(), eq(queryKey));
         var executor = Executors.newSingleThreadExecutor();
         try {
             var reading = executor.submit(() -> json(mvc.perform(get(list ? "/api/projects" : "/api/projects/" + id))
@@ -413,13 +414,13 @@ class ProjectRevisionIntegrationTest {
             JsonNode snapshot = response;
             if (list) {
                 snapshot = null;
-                for (JsonNode project : response) if (project.path("id").asText().equals(id)) snapshot = project;
+                for (JsonNode project : response) if (project.path("id").asString().equals(id)) snapshot = project;
                 assertNotNull(snapshot);
             }
             assertRevision(snapshot, 1);
-            assertEquals("a", snapshot.path("furniture").get(0).path("id").asText());
+            assertEquals("a", snapshot.path("furniture").get(0).path("id").asString());
             assertRevision(read(id), 2);
-            assertEquals("b", read(id).path("furniture").get(0).path("id").asText());
+            assertEquals("b", read(id).path("furniture").get(0).path("id").asString());
         } finally { writerFinished.countDown(); executor.shutdownNow(); }
     }
 
@@ -441,11 +442,11 @@ class ProjectRevisionIntegrationTest {
     private String upload(String id) throws Exception {
         var file = new MockMultipartFile("file", "plan.pdf", "application/pdf", "%PDF-1.7\n".getBytes());
         return json(mvc.perform(multipart("/api/projects/{id}/floor-plan", id).file(file))
-                .andExpect(status().isOk()).andReturn()).path("floorPlan").path("jobId").asText();
+                .andExpect(status().isOk()).andReturn()).path("floorPlan").path("jobId").asString();
     }
     private String propose(String id) throws Exception {
         return json(mvc.perform(post("/api/projects/{id}/layout/commands", id).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"message\":\"가구를 모두 비워줘\"}")).andExpect(status().isOk()).andReturn()).path("proposalId").asText();
+                .content("{\"message\":\"가구를 모두 비워줘\"}")).andExpect(status().isOk()).andReturn()).path("proposalId").asString();
     }
     private List<Map<String, Object>> furniture(String id) {
         return List.of(Map.of("id", id, "catalogId", "chair-shell", "name", "의자", "category", "의자",
@@ -463,7 +464,7 @@ class ProjectRevisionIntegrationTest {
     private String create() throws Exception {
         return json(mvc.perform(post("/api/projects").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"버전 검사\",\"roomType\":\"거실\",\"dimensions\":{\"width\":6,\"depth\":6,\"height\":2.4}}"))
-                .andExpect(status().isCreated()).andReturn()).path("id").asText();
+                .andExpect(status().isCreated()).andReturn()).path("id").asString();
     }
     private JsonNode read(String id) throws Exception {
         return json(mvc.perform(get("/api/projects/{id}", id)).andExpect(status().isOk()).andReturn());

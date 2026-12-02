@@ -240,7 +240,7 @@ class ProjectApiTest {
                                 {"name":"겹침 초안","roomType":"거실","dimensions":{"width":6,"depth":5,"height":2.4}}
                                 """))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-        String id = mapper.readTree(created).path("id").asText();
+        String id = mapper.readTree(created).path("id").asString();
 
         mockMvc.perform(put("/api/projects/{id}/layout", id)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -262,7 +262,7 @@ class ProjectApiTest {
                                 """))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.furniture", hasSize(0)))
                 .andReturn().getResponse().getContentAsString();
-        String id = mapper.readTree(created).path("id").asText();
+        String id = mapper.readTree(created).path("id").asString();
         var furniture = mapper.readTree("""
                 [{"id":"a","catalogId":"chair-shell","name":"의자 A","category":"의자","x":15,"z":15,"rotation":0,"color":"#000000"},
                  {"id":"b","catalogId":"chair-shell","name":"의자 B","category":"의자","x":18,"z":18,"rotation":0,"color":"#000000"}]
@@ -310,7 +310,7 @@ class ProjectApiTest {
                                 {"name":"데이터 검증","roomType":"거실","dimensions":{"width":5,"depth":4,"height":2.4}}
                                 """))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-        String id = mapper.readTree(created).path("id").asText();
+        String id = mapper.readTree(created).path("id").asString();
         String valid = """
                 {"id":"a","catalogId":"chair-shell","name":"의자","category":"의자","x":1,"z":1,"rotation":0,"color":"#000000"}
                 """;

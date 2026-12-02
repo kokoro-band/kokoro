@@ -47,7 +47,7 @@ class FurnitureRotationTest {
                 JsonNode listed = mapper.readTree(mvc.perform(get("/api/projects")).andExpect(status().isOk())
                         .andReturn().getResponse().getContentAsString());
                 JsonNode listedProject = null;
-                for (JsonNode project : listed) if (project.path("id").asText().equals(id)) listedProject = project;
+                for (JsonNode project : listed) if (project.path("id").asString().equals(id)) listedProject = project;
                 assertNotNull(listedProject);
                 assertEquals(expected, listedProject.path("furniture").get(0).path("rotation").doubleValue());
                 mvc.perform(put("/api/projects/{id}/room", id).contentType(MediaType.APPLICATION_JSON)
@@ -141,7 +141,7 @@ class FurnitureRotationTest {
     private String createProject() throws Exception {
         return mapper.readTree(mvc.perform(post("/api/projects").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"회전\",\"roomType\":\"거실\",\"dimensions\":{\"width\":6,\"depth\":6,\"height\":2.4}}"))
-                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).path("id").asText();
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).path("id").asString();
     }
     private JsonNode fixture() throws Exception {
         try (var input = getClass().getResourceAsStream("/contracts/furniture-rotation.json")) { return mapper.readTree(input); }

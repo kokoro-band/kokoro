@@ -41,10 +41,10 @@ class ProjectInputBoundaryTest {
     List<DynamicTest> sharedStringBoundaries() throws Exception {
         var tests = new ArrayList<DynamicTest>();
         for (JsonNode fixture : fixtures().path("strings")) {
-            tests.add(DynamicTest.dynamicTest(fixture.path("id").asText(), () -> {
-                String field = fixture.path("field").asText();
-                String value = fixture.path("prefix").asText("")
-                        + fixture.path("unit").asText().repeat(fixture.path("repeat").asInt());
+            tests.add(DynamicTest.dynamicTest(fixture.path("id").asString(), () -> {
+                String field = fixture.path("field").asString();
+                String value = fixture.path("prefix").asString("")
+                        + fixture.path("unit").asString().repeat(fixture.path("repeat").asInt());
                 boolean accepted = fixture.path("server").asBoolean();
                 if (field.equals("message")) {
                     String id = createProject();
@@ -67,7 +67,7 @@ class ProjectInputBoundaryTest {
                             .andExpect(status().is(accepted ? 201 : 400));
                     if (accepted) {
                         JsonNode result = mapper.readTree(response.andReturn().getResponse().getContentAsString());
-                        assertEquals(value, read(result.path("id").asText()).path(field).asText());
+                        assertEquals(value, read(result.path("id").asString()).path(field).asString());
                     } else {
                         response.andExpect(jsonPath("$.detail").isString());
                         assertEquals(before, count("projects"));
@@ -121,7 +121,7 @@ class ProjectInputBoundaryTest {
         JsonNode source = furnitureFixtures();
         for (String group : List.of("strings", "numbers")) {
             for (JsonNode fixture : source.path(group)) {
-                tests.add(DynamicTest.dynamicTest(fixture.path("id").asText(), () -> {
+                tests.add(DynamicTest.dynamicTest(fixture.path("id").asString(), () -> {
                     String id = createProject();
                     mvc.perform(put("/api/projects/{id}/layout", id).contentType(MediaType.APPLICATION_JSON)
                                     .content(mapper.writeValueAsString(Map.of("furniture", furniture(1)))))
@@ -129,8 +129,8 @@ class ProjectInputBoundaryTest {
                     JsonNode before = read(id);
                     var item = mapper.valueToTree(furniture(1).get(0));
                     var body = (tools.jackson.databind.node.ObjectNode) item;
-                    String field = fixture.path("field").asText();
-                    if (group.equals("strings")) body.put(field, fixture.path("unit").asText().repeat(fixture.path("repeat").asInt()));
+                    String field = fixture.path("field").asString();
+                    if (group.equals("strings")) body.put(field, fixture.path("unit").asString().repeat(fixture.path("repeat").asInt()));
                     else body.set(field, fixture.path("value"));
                     boolean accepted = fixture.path("accepted").asBoolean();
                     var result = mvc.perform(put("/api/projects/{id}/layout", id).contentType(MediaType.APPLICATION_JSON)
@@ -154,7 +154,7 @@ class ProjectInputBoundaryTest {
         for (JsonNode fixture : furnitureFixtures().path("dimensions")) {
             tests.add(DynamicTest.dynamicTest(fixture.toString(), () -> {
                 var dimensions = mapper.createObjectNode().put("width", 6).put("depth", 5).put("height", 2.4);
-                dimensions.set(fixture.path("field").asText(), fixture.path("value"));
+                dimensions.set(fixture.path("field").asString(), fixture.path("value"));
                 int before = count("projects");
                 boolean accepted = fixture.path("accepted").asBoolean();
                 mvc.perform(post("/api/projects").contentType(MediaType.APPLICATION_JSON)
@@ -232,7 +232,7 @@ class ProjectInputBoundaryTest {
         String body = mvc.perform(post("/api/projects").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"경계 테스트\",\"roomType\":\"거실\",\"dimensions\":{\"width\":6,\"depth\":5,\"height\":2.4}}"))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-        return mapper.readTree(body).path("id").asText();
+        return mapper.readTree(body).path("id").asString();
     }
 
     private JsonNode read(String id) throws Exception {

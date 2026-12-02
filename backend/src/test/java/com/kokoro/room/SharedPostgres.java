@@ -1,27 +1,19 @@
 package com.kokoro.room;
 
 import org.springframework.test.context.DynamicPropertyRegistry;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.sql.DriverManager;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Supplier;
 
 final class SharedPostgres {
-    private static final PostgreSQLContainer<?> CONTAINER = new PostgreSQLContainer<>("postgres:16-alpine")
+    private static final PostgreSQLContainer CONTAINER = new PostgreSQLContainer("postgres:16-alpine")
             .withDatabaseName("postgres")
             .withUsername("kokoro")
             .withPassword("kokoro")
             .withCommand("postgres", "-c", "max_connections=200");
     private static final Set<String> CREATED = ConcurrentHashMap.newKeySet();
-
-    private record Value(Object value) implements Supplier<Object> {
-        @Override
-        public Object get() {
-            return value;
-        }
-    }
 
     static {
         CONTAINER.start();
@@ -30,10 +22,11 @@ final class SharedPostgres {
     private SharedPostgres() {}
 
     static void register(DynamicPropertyRegistry registry, String database) {
-        registry.add("spring.datasource.url", new Value(jdbcUrl(database)));
-        registry.add("spring.datasource.username", new Value(CONTAINER.getUsername()));
-        registry.add("spring.datasource.password", new Value(CONTAINER.getPassword()));
-        registry.add("spring.datasource.hikari.maximum-pool-size", new Value(5));
+        String url = jdbcUrl(database);
+        registry.add("spring.datasource.url", () -> url);
+        registry.add("spring.datasource.username", CONTAINER::getUsername);
+        registry.add("spring.datasource.password", CONTAINER::getPassword);
+        registry.add("spring.datasource.hikari.maximum-pool-size", () -> 5);
     }
 
     static String jdbcUrl(String database) {

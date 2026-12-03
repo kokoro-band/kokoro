@@ -31,18 +31,19 @@ export function PublicPlanFinder({
   })
   return (
     <section className="public-plan-finder" aria-label="공개 도면 찾기">
-      <label>
-        <Type variant="label">단지명, 주소, 주택형</Type>
-        <input
-          type="search"
-          aria-label="단지명, 주소, 주택형 검색"
-          placeholder="예: 대변로 43"
-          autoFocus
-          value={query}
-          maxLength={100}
-          onChange={(event) => setQuery(event.currentTarget.value)}
-        />
-      </label>
+      <search>
+        <label>
+          <Type variant="label">단지명, 주소, 주택형</Type>
+          <input
+            type="search"
+            placeholder="예: 대변로 43"
+            autoFocus
+            value={query}
+            maxLength={100}
+            onChange={(event) => setQuery(event.currentTarget.value)}
+          />
+        </label>
+      </search>
       <Type variant="caption" role="status">
         {matches.length
           ? `검색된 도면 ${matches.length}개`
@@ -57,7 +58,14 @@ export function PublicPlanFinder({
                 aria-label={publicPlanName(plan)}
                 onClick={() => onChoose(plan)}
               >
-                <img src={plan.imageUrl} alt="" />
+                <img
+                  src={plan.imageUrl}
+                  alt=""
+                  width={plan.imageWidth}
+                  height={plan.imageHeight}
+                  loading="lazy"
+                  decoding="async"
+                />
                 <span>
                   <Type variant="label">{publicPlanName(plan)}</Type>
                   <Type variant="caption">전용 {plan.areaM2}㎡</Type>

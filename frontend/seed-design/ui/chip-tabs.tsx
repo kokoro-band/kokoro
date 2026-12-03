@@ -1,7 +1,6 @@
 /**
  * @file ui:chip-tabs
- * @requires @seed-design/react@^2.0.0
- * @requires @seed-design/css@^2.0.0
+ * @requires @seed-design/react@^2.0.0 || ^3.0.0
  **/
 
 import { HStack, NotificationBadge, ChipTabs as SeedChipTabs } from "@seed-design/react";

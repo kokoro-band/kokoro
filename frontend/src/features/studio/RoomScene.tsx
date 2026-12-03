@@ -214,6 +214,16 @@ export function RoomScene({
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
       renderer.shadowMap.enabled = showFinishes
       renderer.shadowMap.type = THREE.PCFShadowMap
+      // Shadows are redrawn only when a caster moves; see refreshShadows.
+      renderer.shadowMap.autoUpdate = false
+      renderer.shadowMap.needsUpdate = true
+      const refreshShadows = () => {
+        renderer.shadowMap.needsUpdate = true
+      }
+      renderer.domElement.addEventListener(
+        "webglcontextrestored",
+        refreshShadows
+      )
       renderer.xr.enabled = mode === "vr"
       renderer.setClearColor(mode === "2d" ? "#F7F8F8" : lighting.background, 1)
       if (showFinishes) renderer.toneMapping = THREE.ACESFilmicToneMapping
@@ -606,6 +616,7 @@ export function RoomScene({
         if (!model) return
         placeFurnitureModel(model.group, item, bounds)
         if (runtime.outline?.object === model.group) runtime.outline.update()
+        refreshShadows()
       }
       function grabInVr(ray: THREE.Ray, hand: VrHand) {
         const hit = hand.target
@@ -813,22 +824,24 @@ export function RoomScene({
           },
         })
       }
-      const doorClock = new THREE.Clock()
+      const timer = new THREE.Timer()
       const headPosition = new THREE.Vector3()
       renderer.setAnimationLoop(function renderRoomFrame() {
         if (pausedRef.current && !renderer.xr.isPresenting) return
-        const deltaSeconds = Math.min(doorClock.getDelta(), 0.1)
+        timer.update()
+        const deltaSeconds = Math.min(timer.getDelta(), 0.1)
         if (renderer.xr.isPresenting) {
-          locomotion?.update()
+          locomotion?.update(deltaSeconds)
           camera.getWorldPosition(headPosition)
         } else if (controls.enabled) {
           controls.update()
         }
-        animateDoors(
+        const doorsMoved = animateDoors(
           doors,
           renderer.xr.isPresenting ? headPosition : null,
           deltaSeconds
         )
+        if (doorsMoved) refreshShadows()
         for (const helper of doorHighlights.values()) {
           if (helper.visible) helper.update()
         }
@@ -868,9 +881,27 @@ export function RoomScene({
           helper.geometry.dispose()
           helper.material.dispose()
         }
-        disposeVrEntry?.()
+        // Ending XR still uses the context; listen before teardown and avoid double-ending.
+        const xrSession = renderer.xr.getSession()
+        if (xrSession) {
+          xrSession.addEventListener("end", () => renderer.forceContextLoss(), {
+            once: true,
+          })
+        }
+        const endedByEntry = disposeVrEntry?.() ?? false
+        timer.dispose()
+        renderer.domElement.removeEventListener(
+          "webglcontextrestored",
+          refreshShadows
+        )
+        sun.shadow.dispose()
         renderer.dispose()
         renderer.domElement.remove()
+        if (xrSession) {
+          if (!endedByEntry) void xrSession.end().catch(() => {})
+        } else {
+          renderer.forceContextLoss()
+        }
         runtimeRef.current = null
       }
     },
@@ -966,7 +997,7 @@ export function RoomScene({
     function synchronizeFurnitureModels() {
       const runtime = runtimeRef.current
       if (!runtime) return
-      const { models, furnitureGroup, bounds } = runtime
+      const { models, furnitureGroup, bounds, renderer } = runtime
       runtime.refreshPlanLabels(furniture)
 
       function removeOutline() {
@@ -1005,13 +1036,18 @@ export function RoomScene({
           catalogItem,
           () => group.parent === furnitureGroup,
           disposeGroup,
-          () => runtime.outline?.update()
+          () => {
+            runtime.outline?.update()
+            renderer.shadowMap.needsUpdate = true
+          }
         )
       }
       for (const item of plan.place) {
         const model = models.get(item.id)
         if (model) placeFurnitureModel(model.group, item, bounds)
       }
+      if (models.size || plan.remove.length)
+        renderer.shadowMap.needsUpdate = true
 
       const selected = selectedId ? models.get(selectedId)?.group : undefined
       if (runtime.outline && runtime.outline.object !== selected)

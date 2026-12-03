@@ -1,7 +1,8 @@
 import {
+  useEffect,
   useState,
   useSyncExternalStore,
-  type FormEvent,
+  type SubmitEvent,
   type ReactNode,
 } from "react"
 import { QueryClientProvider } from "@tanstack/react-query"
@@ -60,18 +61,27 @@ function LoginScreen({ hint }: { hint?: DemoHint }) {
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
   const [confirm, setConfirm] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const signingUp = mode === "signup"
+
+  useEffect(
+    function updateAuthTitle() {
+      document.title = `${signingUp ? "회원가입" : "로그인"} | 코코로`
+    },
+    [signingUp]
+  )
 
   function switchMode() {
     setMode(signingUp ? "login" : "signup")
     setPassword("")
     setConfirm("")
+    setShowPassword(false)
     setError(null)
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
     if (signingUp) {
@@ -109,6 +119,9 @@ function LoginScreen({ hint }: { hint?: DemoHint }) {
         <TextField
           label="아이디"
           size="medium"
+          description={
+            signingUp ? "영문과 숫자, 밑줄(_), 하이픈(-)으로 3~32자" : undefined
+          }
           value={username}
           onValueChange={({ value }) => setUsername(value)}
           required
@@ -116,6 +129,9 @@ function LoginScreen({ hint }: { hint?: DemoHint }) {
           <TextFieldInput
             name="username"
             autoComplete="username"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
             autoFocus
             maxLength={64}
             placeholder={signingUp ? undefined : hint?.username}
@@ -124,13 +140,14 @@ function LoginScreen({ hint }: { hint?: DemoHint }) {
         <TextField
           label="비밀번호"
           size="medium"
+          description={signingUp ? "8자 이상" : undefined}
           value={password}
           onValueChange={({ value }) => setPassword(value)}
           required
         >
           <TextFieldInput
             name="password"
-            type="password"
+            type={showPassword ? "text" : "password"}
             autoComplete={signingUp ? "new-password" : "current-password"}
             maxLength={128}
             placeholder={signingUp ? undefined : hint?.password}
@@ -146,12 +163,22 @@ function LoginScreen({ hint }: { hint?: DemoHint }) {
           >
             <TextFieldInput
               name="password-confirm"
-              type="password"
+              type={showPassword ? "text" : "password"}
               autoComplete="new-password"
               maxLength={128}
             />
           </TextField>
         )}
+        <ActionButton
+          type="button"
+          variant="ghost"
+          size="small"
+          className="auth-password-toggle"
+          aria-pressed={showPassword}
+          onClick={() => setShowPassword((shown) => !shown)}
+        >
+          비밀번호 보기
+        </ActionButton>
         {error && (
           <Type variant="body" as="p" role="alert" color="fg.critical">
             {error}

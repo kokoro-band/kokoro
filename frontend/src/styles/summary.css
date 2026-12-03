@@ -25,7 +25,16 @@
 
 .summary-heading > * {
   margin: 0;
+}
+
+/* 짧은 제목은 줄 길이를 고르게, 설명 문단은 마지막 줄에 한 어절만 남지 않게 합니다. */
+.summary :is(h1, h2) {
   text-wrap: balance;
+}
+
+.summary-heading > p,
+.summary-note {
+  text-wrap: pretty;
 }
 
 .summary-total {

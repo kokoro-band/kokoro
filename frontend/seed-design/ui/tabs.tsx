@@ -1,7 +1,6 @@
 /**
  * @file ui:tabs
- * @requires @seed-design/react@^2.0.0
- * @requires @seed-design/css@^2.0.0
+ * @requires @seed-design/react@^2.0.0 || ^3.0.0
  **/
 
 import {
@@ -24,7 +23,7 @@ export const TabsRoot = forwardRef<HTMLDivElement, TabsRootProps>((props, ref) =
 });
 TabsRoot.displayName = "TabsRoot";
 
-export interface TabsListProps extends SeedTabs.ListProps {}
+export interface TabsListProps extends Omit<SeedTabs.ListProps, "asChild"> {}
 
 export const TabsList = forwardRef<HTMLDivElement, TabsListProps>((props, ref) => {
   const { children, ...otherProps } = props;

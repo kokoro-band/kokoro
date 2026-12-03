@@ -34,10 +34,10 @@ export function PanOnboarding({ mode }: { mode: "2d" | "3d" }) {
 
   if (!open) return null
   return (
-    <aside className="pan-onboarding" role="note" aria-label="화면 이동 안내">
+    <div className="pan-onboarding" role="note" aria-label="화면 이동 안내">
       <p className="pan-onboarding-mouse">
-        <kbd aria-label="Command">⌘</kbd> 또는 <kbd>Shift</kbd>를 누르고 끌면
-        화면이 이동해요.
+        <kbd>⌘ Command</kbd> 또는 <kbd>Shift</kbd>를 누르고 끌면 화면이
+        이동해요.
         {mode === "3d" && (
           <>
             <br />
@@ -56,6 +56,6 @@ export function PanOnboarding({ mode }: { mode: "2d" | "3d" }) {
       >
         <Icon svg={<IconXmarkLine />} size="x4" aria-hidden />
       </button>
-    </aside>
+    </div>
   )
 }

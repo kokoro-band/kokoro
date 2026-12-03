@@ -9,7 +9,6 @@ afterEach(() => {
 })
 
 function setup(wall?: THREE.Mesh) {
-  vi.spyOn(THREE.Clock.prototype, "getDelta").mockReturnValue(0.1)
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera()
   camera.position.set(0, 1.6, 0)
@@ -70,7 +69,7 @@ function setup(wall?: THREE.Mesh) {
   cleanups.push(dispose)
   const update = () => {
     scene.updateMatrixWorld(true)
-    locomotion.update()
+    locomotion.update(0.1)
   }
   const session = (active: boolean) => {
     presenting = active

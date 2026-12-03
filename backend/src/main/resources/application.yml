@@ -8,8 +8,6 @@ spring:
     username: ${DB_USERNAME:kokoro}
     password: ${DB_PASSWORD:kokoro}
     driver-class-name: org.postgresql.Driver
-  flyway:
-    enabled: true
   servlet:
     multipart:
       max-file-size: 15MB

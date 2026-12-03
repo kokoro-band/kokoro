@@ -1,5 +1,9 @@
 {
   "extends": "./tsconfig.node.json",
-  "compilerOptions": { "allowJs": true, "lib": ["ES2023", "DOM"] },
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.e2e.tsbuildinfo",
+    "allowJs": true,
+    "lib": ["ES2023", "DOM"]
+  },
   "include": ["playwright*.config.ts", "e2e/**/*.ts", "e2e/**/*.mjs"]
 }

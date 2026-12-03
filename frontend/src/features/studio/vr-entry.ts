@@ -154,14 +154,16 @@ export function mountVrEntry(
     show("이 브라우저는 WebXR을 지원하지 않아요")
   }
   return () => {
-    if (!active) return
+    if (!active) return false
     active = false
     xr?.removeEventListener("devicechange", checkDevice)
     session?.removeEventListener("end", ended)
+    const ending = session !== null
     void session?.end().catch(() => {})
     button.onclick = null
     button.remove()
     status.remove()
     secureLink?.remove()
+    return ending
   }
 }

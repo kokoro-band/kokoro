@@ -57,6 +57,40 @@ it("shows a correctable length error and preserves the controlled chat value on 
   expect(textarea.value).toBe(input)
 })
 
+it("ignores the Enter that confirms Korean IME composition (keyCode 229) and sends on the next Enter", async () => {
+  const onSend = vi.fn()
+  const container = await mount(
+    <AssistantPanel
+      messages={[]}
+      input="소파"
+      roomName={null}
+      busy={false}
+      chatBusy={false}
+      onInputChange={() => {}}
+      onSend={onSend}
+    />
+  )
+  const textarea = container.querySelector("textarea")!
+  const confirming = new KeyboardEvent("keydown", {
+    key: "Enter",
+    bubbles: true,
+    cancelable: true,
+  })
+  Object.defineProperty(confirming, "keyCode", { value: 229 })
+  await act(async () => textarea.dispatchEvent(confirming))
+  expect(confirming.defaultPrevented).toBe(false)
+  expect(onSend).not.toHaveBeenCalled()
+
+  const submitEnter = new KeyboardEvent("keydown", {
+    key: "Enter",
+    bubbles: true,
+    cancelable: true,
+  })
+  await act(async () => textarea.dispatchEvent(submitEnter))
+  expect(submitEnter.defaultPrevented).toBe(true)
+  expect(onSend).toHaveBeenCalledExactlyOnceWith("소파")
+})
+
 it("sends exactly 1000 UTF-16 units without truncation", async () => {
   const onSend = vi.fn()
   const input = "😀".repeat(500)

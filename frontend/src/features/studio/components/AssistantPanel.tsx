@@ -1,9 +1,9 @@
 import {
   useEffect,
   useRef,
-  type FormEvent,
   type KeyboardEvent,
   type Ref,
+  type SubmitEvent,
 } from "react"
 import { IconPaperplaneTiltedLine } from "@karrotmarket/react-monochrome-icon"
 import { ActionButton, Chip, Icon, ScrollFog } from "@seed-design/react"
@@ -67,20 +67,17 @@ export function AssistantPanel({
     [messages.length, chatBusy]
   )
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!busy && !error) onSend(input)
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (
-      event.key === "Enter" &&
-      !event.shiftKey &&
-      !event.nativeEvent.isComposing
-    ) {
-      event.preventDefault()
-      if (!busy && !error) onSend(input)
-    }
+    if (event.key !== "Enter" || event.shiftKey) return
+    // 한글 IME가 글자를 확정하는 Enter는 브라우저에 넘기고 보내지 않습니다. Safari는 isComposing 대신 229를 줍니다.
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return
+    event.preventDefault()
+    if (!busy && !error) onSend(input)
   }
 
   return (
@@ -151,20 +148,23 @@ export function AssistantPanel({
           </ActionButton>
         </div>
       )}
-      <div className="assistant-log" ref={logRef} aria-live="polite">
-        {messages.map((message) => (
-          <div
-            key={message.id}
-            className={`assistant-message is-${message.role}`}
-          >
-            <Type variant="body" as="p">
-              {message.text}
-            </Type>
-          </div>
-        ))}
+      <div className="assistant-log" ref={logRef}>
+        <div className="assistant-messages" role="log" aria-label="배치 대화">
+          {messages.map((message) => (
+            <div
+              key={message.id}
+              className={`assistant-message is-${message.role}`}
+            >
+              <Type variant="body" as="p">
+                {message.text}
+              </Type>
+            </div>
+          ))}
+        </div>
+        {/* 진행 표시는 대화 기록 밖에 두어 읽기 프로그램이 대기 문구를 대화로 읽지 않게 합니다. */}
         {chatBusy && (
           <div className="assistant-message is-assistant loading-row">
-            <ProgressCircle size="24" />
+            <ProgressCircle size="24" aria-label="배치 요청 처리 중" />
             <Type variant="description">
               {browserAiStatus || "배치를 고민하고 있어요"}
             </Type>
@@ -176,10 +176,14 @@ export function AssistantPanel({
         hideScrollBar
         className="assistant-suggestions"
       >
-        <div className="assistant-suggestions-row" aria-label="요청 예시">
+        <div
+          className="assistant-suggestions-row"
+          role="group"
+          aria-label="요청 예시"
+        >
           {(engine !== "rules" ? webGpuSuggestions : ruleSuggestions).map(
             (text) => (
-              <Chip.Root
+              <Chip.Button
                 key={text}
                 variant="outlineWeak"
                 size="small"
@@ -187,7 +191,7 @@ export function AssistantPanel({
                 onClick={() => onSend(text)}
               >
                 <Chip.Label>{text}</Chip.Label>
-              </Chip.Root>
+              </Chip.Button>
             )
           )}
         </div>

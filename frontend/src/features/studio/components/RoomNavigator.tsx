@@ -4,7 +4,12 @@ import { useState } from "react"
 import { IconChevronLeftLine } from "@karrotmarket/react-monochrome-icon"
 import { ActionButton, Icon } from "@seed-design/react"
 import { List, ListButtonItem } from "seed-design/ui/list"
-import { TabsList, TabsRoot, TabsTrigger } from "seed-design/ui/tabs"
+import {
+  TabsContent,
+  TabsList,
+  TabsRoot,
+  TabsTrigger,
+} from "seed-design/ui/tabs"
 
 import { Type } from "@/components/kokoro/Type"
 import { formatMeters, formatPrice } from "@/features/studio/format"
@@ -90,6 +95,13 @@ export function RoomNavigator({
   const placeName = (item: Furniture) =>
     rooms[roomForFurniture(rooms, item)]?.name ?? "방 밖"
   const activeTab = room ? tab : houseTab
+  const tabValue = finishesOpen ? "finishes" : activeTab
+  const tabValues = [
+    ...(room ? [] : ["rooms"]),
+    "furniture",
+    ...(onSetFinish && rooms.length > 0 ? ["finishes"] : []),
+    "placed",
+  ]
   const changeTab = (value: typeof houseTab) => {
     if (!room) setHouseTab(value)
     else if (value !== "rooms") onTabChange(value)
@@ -130,8 +142,8 @@ export function RoomNavigator({
         </header>
       )}
       <TabsRoot
-        className="panel-tabs"
-        value={finishesOpen ? "finishes" : activeTab}
+        className="panel-tabs navigator-tabs"
+        value={tabValue}
         onValueChange={(value) => {
           setFinishesOpen(value === "finishes")
           if (value !== "finishes") changeTab(value as typeof houseTab)
@@ -149,97 +161,107 @@ export function RoomNavigator({
             배치한 가구 {roomFurniture.length}
           </TabsTrigger>
         </TabsList>
-      </TabsRoot>
-      {finishesOpen && project.room && onSetFinish ? (
-        <FinishPalette
-          model={project.room}
-          index={room ? roomIndex : null}
-          onSelect={onSetFinish}
-        />
-      ) : activeTab === "rooms" ? (
-        <div className="panel-body">
-          {issueList}
-          <Type variant="description" as="p" className="panel-intro">
-            꾸밀 방을 고르세요. 평면도에서 방을 눌러도 돼요.
-          </Type>
-          {project.room && (
-            <RoomChoices
-              model={project.room}
-              furniture={project.furniture}
-              onEnter={onRoomChange}
-            />
-          )}
-        </div>
-      ) : activeTab === "furniture" ? (
-        <div className="panel-body">
-          {issueList}
-          <FurnitureLibrary
-            allowDrag={allowCatalogDrag}
-            roomName={room?.name ?? "집"}
-            query={query}
-            sort={sort}
-            category={category}
-            onQueryChange={setQuery}
-            onSortChange={setSort}
-            onCategoryChange={onCategoryChange}
-            onAddFromPhoto={onAddFromPhoto}
-            onAddFurniture={onAddFurniture}
-          />
-        </div>
-      ) : roomFurniture.length === 0 ? (
-        <div className="panel-body panel-empty">
-          {issueList}
-          <Type variant="heading" as="p">
-            {room
-              ? "아직 이 방에 놓은 가구가 없어요"
-              : "아직 놓은 가구가 없어요"}
-          </Type>
-          <Type variant="description" as="p">
-            가구 추가에서 고르거나 AI 배치에 원하는 모습을 적어 보세요.
-          </Type>
-          <ActionButton
-            variant="neutralWeak"
-            size="small"
-            onClick={() => changeTab("furniture")}
+        {/* 탭마다 패널을 두어 탭의 aria-controls가 실제 tabpanel을 가리키게 합니다. 내용은 고른 탭에만 그립니다. */}
+        {tabValues.map((value) => (
+          <TabsContent
+            key={value}
+            value={value}
+            className="navigator-tab-panel"
           >
-            가구 고르기
-          </ActionButton>
-        </div>
-      ) : (
-        <div className="panel-body">
-          {issueList}
-          <List className="catalog-list">
-            {roomFurniture.map((item) => (
-              <ListButtonItem
-                key={item.id}
-                data-furniture-id={item.id}
-                highlighted={selectedId === item.id}
-                aria-pressed={selectedId === item.id}
-                // 집 전체에서는 가구가 어느 방에 있는지도 알려 줍니다. 접미 글자는
-                // 버튼 밖에 그려지므로 보조기기에는 설명으로 따로 전합니다.
-                aria-description={room ? undefined : placeName(item)}
-                suffix={
-                  !room && (
-                    <Type variant="caption" maxLines={1}>
-                      {placeName(item)}
-                    </Type>
-                  )
-                }
-                prefix={
-                  <FurnitureThumb
-                    catalogId={item.catalogId}
-                    category={item.category}
-                    color={item.color}
+            {value === tabValue &&
+              (finishesOpen && project.room && onSetFinish ? (
+                <FinishPalette
+                  model={project.room}
+                  index={room ? roomIndex : null}
+                  onSelect={onSetFinish}
+                />
+              ) : activeTab === "rooms" ? (
+                <div className="panel-body">
+                  {issueList}
+                  <Type variant="description" as="p" className="panel-intro">
+                    꾸밀 방을 고르세요. 평면도에서 방을 눌러도 돼요.
+                  </Type>
+                  {project.room && (
+                    <RoomChoices
+                      model={project.room}
+                      furniture={project.furniture}
+                      onEnter={onRoomChange}
+                    />
+                  )}
+                </div>
+              ) : activeTab === "furniture" ? (
+                <div className="panel-body">
+                  {issueList}
+                  <FurnitureLibrary
+                    allowDrag={allowCatalogDrag}
+                    roomName={room?.name ?? "집"}
+                    query={query}
+                    sort={sort}
+                    category={category}
+                    onQueryChange={setQuery}
+                    onSortChange={setSort}
+                    onCategoryChange={onCategoryChange}
+                    onAddFromPhoto={onAddFromPhoto}
+                    onAddFurniture={onAddFurniture}
                   />
-                }
-                title={item.name}
-                detail={`위치 가로 ${formatMeters(item.x)} · 세로 ${formatMeters(item.z)} · ${item.rotation}°`}
-                onClick={() => onSelectFurniture(item.id)}
-              />
-            ))}
-          </List>
-        </div>
-      )}
+                </div>
+              ) : roomFurniture.length === 0 ? (
+                <div className="panel-body panel-empty">
+                  {issueList}
+                  <Type variant="heading" as="p">
+                    {room
+                      ? "아직 이 방에 놓은 가구가 없어요"
+                      : "아직 놓은 가구가 없어요"}
+                  </Type>
+                  <Type variant="description" as="p">
+                    가구 추가에서 고르거나 AI 배치에 원하는 모습을 적어 보세요.
+                  </Type>
+                  <ActionButton
+                    variant="neutralWeak"
+                    size="small"
+                    onClick={() => changeTab("furniture")}
+                  >
+                    가구 고르기
+                  </ActionButton>
+                </div>
+              ) : (
+                <div className="panel-body">
+                  {issueList}
+                  <List className="catalog-list">
+                    {roomFurniture.map((item) => (
+                      <ListButtonItem
+                        key={item.id}
+                        data-furniture-id={item.id}
+                        highlighted={selectedId === item.id}
+                        aria-pressed={selectedId === item.id}
+                        // 집 전체에서는 가구가 어느 방에 있는지도 알려 줍니다. 접미 글자는
+                        // 버튼 밖에 그려지므로 보조기기에는 설명으로 따로 전합니다.
+                        aria-description={room ? undefined : placeName(item)}
+                        suffix={
+                          !room && (
+                            <Type variant="caption" maxLines={1}>
+                              {placeName(item)}
+                            </Type>
+                          )
+                        }
+                        prefix={
+                          <FurnitureThumb
+                            catalogId={item.catalogId}
+                            category={item.category}
+                            color={item.color}
+                          />
+                        }
+                        title={item.name}
+                        detail={`위치 가로 ${formatMeters(item.x)} · 세로 ${formatMeters(item.z)} · ${item.rotation}°`}
+                        onClick={() => onSelectFurniture(item.id)}
+                      />
+                    ))}
+                  </List>
+                </div>
+              ))}
+          </TabsContent>
+        ))}
+      </TabsRoot>
       {!room && (
         <footer className="panel-footer panel-total">
           <Type variant="caption">예상 가구 비용</Type>

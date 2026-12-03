@@ -1,5 +1,5 @@
 import { IconXmarkLine } from "@karrotmarket/react-monochrome-icon"
-import { ContentDialog, Icon } from "@seed-design/react"
+import { Dialog, Icon } from "@seed-design/react"
 
 import { Type } from "@/components/kokoro/Type"
 import {
@@ -19,7 +19,7 @@ const shortcutIds = Object.keys(shortcuts) as ShortcutId[]
 function orderedGroups(view: StudioView) {
   const current: ShortcutGroup | null =
     view === "structure" ? "structure" : view === "arrange" ? "arrange" : null
-  return [...shortcutGroups].sort(
+  return shortcutGroups.toSorted(
     (a, b) =>
       Number(b.id === "app") - Number(a.id === "app") ||
       Number(b.id === current) - Number(a.id === current)
@@ -36,21 +36,21 @@ export function ShortcutGuide({
   onOpenChange: (open: boolean) => void
 }) {
   return (
-    <ContentDialog.Root open={open} onOpenChange={onOpenChange} size="large">
-      <ContentDialog.Backdrop />
-      <ContentDialog.Positioner>
-        <ContentDialog.Content className="shortcut-guide">
-          <ContentDialog.Header>
-            <ContentDialog.Title>단축키</ContentDialog.Title>
-            <ContentDialog.Description>
+    <Dialog.Root open={open} onOpenChange={onOpenChange} size="large">
+      <Dialog.Backdrop />
+      <Dialog.Positioner>
+        <Dialog.Content className="shortcut-guide">
+          <Dialog.Header>
+            <Dialog.Title>단축키</Dialog.Title>
+            <Dialog.Description>
               글을 쓰는 중에는 단축키가 동작하지 않아요. 언제든{" "}
               {shortcutText("guide")} 키로 이 안내를 다시 열 수 있어요.
-            </ContentDialog.Description>
-            <ContentDialog.CloseButton aria-label="닫기">
+            </Dialog.Description>
+            <Dialog.CloseButton aria-label="닫기">
               <Icon svg={<IconXmarkLine />} size="x5" />
-            </ContentDialog.CloseButton>
-          </ContentDialog.Header>
-          <ContentDialog.Body className="shortcut-guide-body">
+            </Dialog.CloseButton>
+          </Dialog.Header>
+          <Dialog.Body className="shortcut-guide-body">
             {orderedGroups(view).map((group) => (
               <section
                 key={group.id}
@@ -95,9 +95,9 @@ export function ShortcutGuide({
                 </dl>
               </section>
             ))}
-          </ContentDialog.Body>
-        </ContentDialog.Content>
-      </ContentDialog.Positioner>
-    </ContentDialog.Root>
+          </Dialog.Body>
+        </Dialog.Content>
+      </Dialog.Positioner>
+    </Dialog.Root>
   )
 }

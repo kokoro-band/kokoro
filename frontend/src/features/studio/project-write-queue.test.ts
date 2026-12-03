@@ -256,6 +256,27 @@ describe("ClosingWrites", () => {
     expect(reopened).toBe(true)
     expect(closing.for(base.id)).toBeUndefined()
   })
+
+  it("invokes onSaved only after a confirmed persistence result", async () => {
+    const savedEvents: string[] = []
+    const queue = new ProjectWriteQueue(base, {
+      saveLayout: async (saved) => ({ ...saved, updatedAt: "t1" }),
+      onSaved: (project) => savedEvents.push(project.updatedAt),
+    })
+
+    await expect(
+      queue.run("rename", async () => {
+        throw new ApiError("invalid", 422, false)
+      })
+    ).rejects.toBeInstanceOf(ApiError)
+    expect(savedEvents).toEqual([])
+
+    await queue.run("rename", async (saved) => {
+      const next = { ...saved, name: "새 이름", updatedAt: "t2" }
+      return { project: next, result: next }
+    })
+    expect(savedEvents).toEqual(["t2"])
+  })
 })
 
 describe("mergeFurniture", () => {

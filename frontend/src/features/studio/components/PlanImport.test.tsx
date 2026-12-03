@@ -255,7 +255,7 @@ describe("PlanImport file recovery with real SEED and analysis", () => {
     const ui = setup()
     ui.click("공개 도면 찾기")
     const input = document.querySelector<HTMLInputElement>(
-      'input[aria-label="단지명, 주소, 주택형 검색"]'
+      'input[type="search"]'
     )!
     const search = (value: string) =>
       act(() => {

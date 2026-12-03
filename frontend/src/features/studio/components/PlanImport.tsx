@@ -3,12 +3,7 @@ import {
   IconPictureLine,
   IconXmarkLine,
 } from "@karrotmarket/react-monochrome-icon"
-import {
-  ActionButton,
-  ContentDialog,
-  Icon,
-  PrefixIcon,
-} from "@seed-design/react"
+import { ActionButton, Dialog, Icon, PrefixIcon } from "@seed-design/react"
 import { Callout } from "seed-design/ui/callout"
 import { ProgressCircle } from "seed-design/ui/progress-circle"
 
@@ -464,7 +459,7 @@ export function PlanImport({
             : ""
 
   return (
-    <ContentDialog.Root
+    <Dialog.Root
       open
       size="large"
       onOpenChange={(open) => {
@@ -476,9 +471,9 @@ export function PlanImport({
         }
       }}
     >
-      <ContentDialog.Backdrop />
-      <ContentDialog.Positioner>
-        <ContentDialog.Content
+      <Dialog.Backdrop />
+      <Dialog.Positioner>
+        <Dialog.Content
           className="plan-import"
           onFocus={(event) => {
             if (finderOpen && event.target === event.currentTarget) {
@@ -488,20 +483,20 @@ export function PlanImport({
             }
           }}
         >
-          <ContentDialog.Header>
-            <ContentDialog.Title>
+          <Dialog.Header>
+            <Dialog.Title>
               {finderOpen ? "공개 도면 찾기" : "도면 이미지로 시작"}
-            </ContentDialog.Title>
-            <ContentDialog.Description>
+            </Dialog.Title>
+            <Dialog.Description>
               {finderOpen
                 ? "LH가 공개한 부산 단지의 평면도를 골라 방 배치 초안을 만들어요."
                 : "도면을 읽어 방 배치 초안을 만들어요. 초안은 구조에서 바로 고칠 수 있어요."}
-            </ContentDialog.Description>
-            <ContentDialog.CloseButton aria-label="닫기">
+            </Dialog.Description>
+            <Dialog.CloseButton aria-label="닫기">
               <Icon svg={<IconXmarkLine />} size="x5" />
-            </ContentDialog.CloseButton>
-          </ContentDialog.Header>
-          <ContentDialog.Body className="plan-import-body">
+            </Dialog.CloseButton>
+          </Dialog.Header>
+          <Dialog.Body className="plan-import-body">
             {finderOpen && (
               <PublicPlanFinder
                 onChoose={(plan) => {
@@ -598,10 +593,9 @@ export function PlanImport({
               </ActionButton>
               <input
                 ref={fileRef}
-                className="sr-only"
                 type="file"
+                hidden
                 accept={acceptedTypes.join(",")}
-                tabIndex={-1}
                 onChange={(event) => {
                   void chooseFile(event.target.files?.[0])
                   event.target.value = ""
@@ -662,9 +656,9 @@ export function PlanImport({
                 </ul>
               </div>
             </div>
-          </ContentDialog.Body>
+          </Dialog.Body>
           {finderOpen ? (
-            <ContentDialog.Footer>
+            <Dialog.Footer>
               <ActionButton
                 size="medium"
                 variant="neutralWeak"
@@ -672,9 +666,9 @@ export function PlanImport({
               >
                 {source ? "도면 미리보기로" : "파일 가져오기로"}
               </ActionButton>
-            </ContentDialog.Footer>
+            </Dialog.Footer>
           ) : (
-            <ContentDialog.Footer className="plan-import-footer">
+            <Dialog.Footer className="plan-import-footer">
               <Type
                 variant="caption"
                 aria-live="polite"
@@ -723,10 +717,10 @@ export function PlanImport({
                   이 배치로 시작
                 </ActionButton>
               </div>
-            </ContentDialog.Footer>
+            </Dialog.Footer>
           )}
-        </ContentDialog.Content>
-      </ContentDialog.Positioner>
-    </ContentDialog.Root>
+        </Dialog.Content>
+      </Dialog.Positioner>
+    </Dialog.Root>
   )
 }

@@ -42,7 +42,20 @@ function untilAborted(signal: AbortSignal | null | undefined) {
 
 afterEach(() => {
   vi.useRealTimers()
+  vi.restoreAllMocks()
 })
+
+/** AbortSignal.timeout is not driven by fake timers, so the deadline is fired by hand. */
+function controlledDeadline() {
+  const deadline = new AbortController()
+  const timeout = vi
+    .spyOn(AbortSignal, "timeout")
+    .mockReturnValue(deadline.signal)
+  return Object.assign(
+    () => deadline.abort(new DOMException("Timed out", "TimeoutError")),
+    { timeout }
+  )
+}
 
 const moveIntent = {
   version: 1,
@@ -246,6 +259,7 @@ describe("requestLocalLayoutIntent", () => {
     expect(url).toBe("http://127.0.0.1:11434/api/chat")
     expect(init?.method).toBe("POST")
     expect(init?.credentials).toBe("omit")
+    expect(init).toMatchObject({ targetAddressSpace: "loopback" })
     expect(new Headers(init?.headers).has("Authorization")).toBe(false)
     const body = JSON.parse(init?.body as string)
     expect(body).toMatchObject({ model: "qwen3:4b", stream: false })
@@ -359,7 +373,7 @@ describe("requestLocalLayoutIntent", () => {
   })
 
   it("keeps the deadline when the caller passes its own signal", async () => {
-    vi.useFakeTimers()
+    const expire = controlledDeadline()
     const fetch = vi.fn<typeof globalThis.fetch>((_url, init) =>
       untilAborted(init?.signal)
     )
@@ -370,12 +384,14 @@ describe("requestLocalLayoutIntent", () => {
       signal: new AbortController().signal,
     })
     const settled = expect(result).rejects.toMatchObject({ kind: "timeout" })
-    await vi.advanceTimersByTimeAsync(60_000)
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled())
+    expire()
     await settled
+    expect(expire.timeout).toHaveBeenCalledWith(60_000)
   })
 
   it("reports a deadline hit while reading the reply body as a timeout", async () => {
-    vi.useFakeTimers()
+    const expire = controlledDeadline()
     const fetch = vi.fn<typeof globalThis.fetch>(
       async (_url, init) =>
         new Response(
@@ -392,7 +408,8 @@ describe("requestLocalLayoutIntent", () => {
 
     const result = requestLocalLayoutIntent("의자를 치워줘", { catalog, fetch })
     const settled = expect(result).rejects.toMatchObject({ kind: "timeout" })
-    await vi.advanceTimersByTimeAsync(60_000)
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled())
+    expire()
     await settled
   })
 

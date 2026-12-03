@@ -14,8 +14,11 @@
   align-items: center;
   gap: var(--seed-dimension-x4);
   flex: none;
-  height: var(--layout-app-bar);
-  padding: 0 var(--seed-dimension-x3) 0 var(--seed-dimension-x4);
+  /* viewport-fit=cover로 화면 끝까지 그리므로 노치와 상태 표시줄만큼 비켜 둡니다. */
+  height: calc(var(--layout-app-bar) + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px)
+    max(var(--seed-dimension-x3), env(safe-area-inset-right, 0px)) 0
+    max(var(--seed-dimension-x4), env(safe-area-inset-left, 0px));
   background: var(--seed-color-bg-layer-default);
   border-bottom: 1px solid var(--line);
 }
@@ -118,11 +121,13 @@
   color: var(--seed-color-fg-warning);
 }
 
+/* 가로로 눕힌 휴대폰의 노치를 비켜 둡니다. 아래 도구 줄과 선택 막대는 이 안에 있어 좌우를 따로 띄우지 않습니다. */
 .workspace {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
 }
 
 .workspace-view {
@@ -134,6 +139,7 @@
 
 .workspace-scroll {
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 /* SEED Result Section은 기본 레이어 위에 두도록 만들어져 있어요. */
@@ -187,6 +193,7 @@
 /* 손가락으로 누르는 기기에서는 작은 아이콘 버튼도 44px 이상으로 키웁니다. */
 @media (pointer: coarse) {
   .viewport-toolbar .seed-action-button,
+  .seed-action-button--layout_iconOnly,
   .seed-bottom-sheet__closeButton {
     min-width: 44px;
     min-height: 44px;

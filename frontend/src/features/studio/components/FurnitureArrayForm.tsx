@@ -50,7 +50,6 @@ export function FurnitureArrayForm({
         <label>
           추가할 개수
           <input
-            aria-label="추가할 개수"
             name="count"
             type="number"
             min="1"
@@ -62,7 +61,6 @@ export function FurnitureArrayForm({
         <label>
           가구 사이 여백 (cm)
           <input
-            aria-label="가구 사이 여백 (cm)"
             name="gap"
             type="number"
             min="0"

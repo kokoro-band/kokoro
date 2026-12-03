@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.1</version>
+        <version>4.2.0</version>
         <relativePath/>
     </parent>
 
@@ -19,22 +19,10 @@
 
     <properties>
         <java.version>17</java.version>
-        <testcontainers.version>1.21.3</testcontainers.version>
-        <!-- #125: remove only after the Boot BOM meets the audited security baseline. -->
-        <tomcat.version>11.0.26</tomcat.version>
-        <commons-compress.version>1.28.0</commons-compress.version>
+        <!-- #125: Boot 4.2.0 ships Tomcat 11.0.27; 11.0.29 fixes CVE-2026-116830, CVE-2026-118233 and CVE-2026-118028.
+             Remove only after the Boot BOM meets the audited security baseline. -->
+        <tomcat.version>11.0.29</tomcat.version>
     </properties>
-
-    <dependencyManagement>
-        <dependencies>
-            <!-- Testcontainers transitively supplies this test-only dependency. -->
-            <dependency>
-                <groupId>org.apache.commons</groupId>
-                <artifactId>commons-compress</artifactId>
-                <version>${commons-compress.version}</version>
-            </dependency>
-        </dependencies>
-    </dependencyManagement>
 
     <dependencies>
         <dependency>
@@ -91,12 +79,12 @@
         </dependency>
         <dependency>
             <groupId>org.testcontainers</groupId>
-            <artifactId>junit-jupiter</artifactId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.testcontainers</groupId>
-            <artifactId>postgresql</artifactId>
+            <artifactId>testcontainers-postgresql</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

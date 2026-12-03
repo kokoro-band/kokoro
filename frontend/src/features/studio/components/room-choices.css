@@ -21,7 +21,7 @@
 }
 
 .room-choices button:is(:hover, :focus-visible) {
-  background: var(--seed-color-bg-layer-fill);
+  background: var(--seed-color-bg-neutral-muted);
 }
 
 .room-outline-thumb {
@@ -32,7 +32,7 @@
   height: var(--seed-dimension-x12);
   padding: var(--seed-dimension-x1_5);
   border-radius: var(--seed-radius-r2);
-  background: var(--seed-color-bg-layer-fill);
+  background: var(--seed-color-bg-neutral-muted);
 }
 
 .room-outline-thumb svg {

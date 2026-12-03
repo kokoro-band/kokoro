@@ -1,6 +1,4 @@
-import { AxiosError } from "axios"
-
-import { ApiError, request } from "./http-client"
+import { ApiError, HttpStatusError, request } from "./http-client"
 import { saveSession, type AuthSession } from "./auth-session"
 
 export {
@@ -96,11 +94,13 @@ export async function signup(
 
 // The generic message for some statuses (429) hides why sign-up was refused, so prefer the server's reason.
 function withServerReason(error: unknown) {
-  if (!(error instanceof ApiError) || !(error.cause instanceof AxiosError))
+  if (!(error instanceof ApiError) || !(error.cause instanceof HttpStatusError))
     return error
-  const detail = (
-    error.cause.response?.data as { detail?: unknown } | undefined
-  )?.detail
+  const { data } = error.cause
+  const detail =
+    data && typeof data === "object" && "detail" in data
+      ? data.detail
+      : undefined
   return typeof detail === "string" && detail.trim()
     ? new ApiError(
         detail.trim().slice(0, 200),

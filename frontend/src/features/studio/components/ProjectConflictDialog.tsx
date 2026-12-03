@@ -1,4 +1,4 @@
-import { ActionButton, ContentDialog } from "@seed-design/react"
+import { ActionButton, Dialog } from "@seed-design/react"
 import { Type } from "@/components/kokoro/Type"
 import type { ProjectConflict } from "../hooks/useStudioController"
 
@@ -17,7 +17,7 @@ export function ProjectConflictDialog({
 }) {
   const busy = conflict?.status !== "idle"
   return (
-    <ContentDialog.Root
+    <Dialog.Root
       open={Boolean(conflict?.open)}
       onOpenChange={(open) => {
         if (!open && !busy) onDismiss()
@@ -25,17 +25,17 @@ export function ProjectConflictDialog({
       closeOnEscape={!busy}
       closeOnInteractOutside={!busy}
     >
-      <ContentDialog.Backdrop />
-      <ContentDialog.Positioner>
-        <ContentDialog.Content>
-          <ContentDialog.Header>
-            <ContentDialog.Title>서버 내용이 바뀌었어요</ContentDialog.Title>
-            <ContentDialog.Description>
+      <Dialog.Backdrop />
+      <Dialog.Positioner>
+        <Dialog.Content>
+          <Dialog.Header>
+            <Dialog.Title>서버 내용이 바뀌었어요</Dialog.Title>
+            <Dialog.Description>
               저장을 멈추고 내 초안을 보관하고 있어요. 최신 내용을 확인한 뒤
               어떻게 이어갈지 골라 주세요.
-            </ContentDialog.Description>
-          </ContentDialog.Header>
-          <ContentDialog.Body>
+            </Dialog.Description>
+          </Dialog.Header>
+          <Dialog.Body>
             <div className="command-review-body" aria-busy={busy}>
               {conflict?.latest && (
                 <Type as="p" variant="body">
@@ -90,8 +90,8 @@ export function ProjectConflictDialog({
                 </>
               )}
             </div>
-          </ContentDialog.Body>
-          <ContentDialog.Footer>
+          </Dialog.Body>
+          <Dialog.Footer>
             <ActionButton
               variant="ghost"
               size="medium"
@@ -100,9 +100,9 @@ export function ProjectConflictDialog({
             >
               나중에 해결
             </ActionButton>
-          </ContentDialog.Footer>
-        </ContentDialog.Content>
-      </ContentDialog.Positioner>
-    </ContentDialog.Root>
+          </Dialog.Footer>
+        </Dialog.Content>
+      </Dialog.Positioner>
+    </Dialog.Root>
   )
 }

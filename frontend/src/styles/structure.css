@@ -32,7 +32,7 @@
   padding: var(--seed-dimension-x4);
   background: color-mix(
     in srgb,
-    var(--seed-color-bg-layer-fill) 80%,
+    var(--seed-color-bg-neutral-muted) 80%,
     transparent
   );
 }
@@ -45,8 +45,11 @@
   border-radius: var(--seed-radius-r5);
   background: var(--seed-color-bg-layer-floating);
   box-shadow: var(--seed-shadow-s3);
-  animation: structure-start-in var(--seed-duration-d6)
-    var(--seed-timing-function-enter-expressive);
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: structure-start-in var(--seed-duration-d6)
+      var(--seed-timing-function-enter-expressive);
+  }
 }
 
 @keyframes structure-start-in {
@@ -236,6 +239,7 @@
     display: flex;
     flex-direction: column;
     overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .structure > .viewport {

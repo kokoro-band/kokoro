@@ -1,14 +1,13 @@
 /**
  * @file ui:segmented-control
- * @requires @seed-design/react@^2.0.0
- * @requires @seed-design/css@^2.0.0
+ * @requires @seed-design/react@^2.0.0 || ^3.0.0
  **/
 
 import { HStack, SegmentedControl as SeedSegmentedControl } from "@seed-design/react";
 import { NotificationBadgePositioner, NotificationBadge } from "@seed-design/react";
 import * as React from "react";
 
-export interface SegmentedControlProps extends SeedSegmentedControl.RootProps {}
+export interface SegmentedControlProps extends Omit<SeedSegmentedControl.RootProps, "asChild"> {}
 
 /**
  * @see https://seed-design.io/react/components/segmented-control
@@ -37,7 +36,7 @@ export const SegmentedControl = React.forwardRef<HTMLDivElement, SegmentedContro
 );
 SegmentedControl.displayName = "SegmentedControl";
 
-export interface SegmentedControlItemProps extends SeedSegmentedControl.ItemProps {
+export interface SegmentedControlItemProps extends Omit<SeedSegmentedControl.ItemProps, "asChild"> {
   inputProps?: React.InputHTMLAttributes<HTMLInputElement>;
 
   rootRef?: React.Ref<HTMLLabelElement>;

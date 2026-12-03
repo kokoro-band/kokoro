@@ -120,7 +120,7 @@ export function FurnitureLibrary({
         </section>
       )}
       <div hidden={detail !== null}>
-        <div className="library-filters">
+        <search className="library-filters">
           <div className="library-search">
             <Search aria-hidden size={18} />
             <input
@@ -171,7 +171,7 @@ export function FurnitureLibrary({
               ))}
             </ChipTabsList>
           </ChipTabsRoot>
-        </div>
+        </search>
         {onAddFromPhoto && (
           <div className="photo-add">
             <ActionButton

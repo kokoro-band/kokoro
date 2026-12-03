@@ -49,7 +49,7 @@
 .finish-estimate small {
   display: block;
   font-size: 0.76rem;
-  color: var(--seed-color-fg-neutral-subtle);
+  color: var(--seed-color-fg-neutral-muted);
 }
 .finish-swatch {
   width: 2.6rem;

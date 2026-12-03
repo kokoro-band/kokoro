@@ -15,7 +15,7 @@
   gap: var(--seed-dimension-x3);
   padding: var(--seed-dimension-x3);
   border-radius: var(--seed-radius-r3);
-  background: var(--seed-color-bg-layer-fill);
+  background: var(--seed-color-bg-neutral-muted);
 }
 
 .floor-plan-file-icon {
@@ -53,7 +53,7 @@
   min-height: 22rem;
   overflow: hidden;
   border-radius: var(--seed-radius-r3);
-  background: var(--seed-color-bg-layer-fill);
+  background: var(--seed-color-bg-neutral-muted);
 }
 
 .plan-import-side[hidden],
@@ -94,7 +94,7 @@
   gap: var(--seed-dimension-x2);
 }
 
-@media (min-width: 821px) {
+@media (width > 820px) {
   .public-plan-finder ul {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -312,7 +312,7 @@
   min-width: var(--seed-dimension-x6);
   height: var(--seed-dimension-x6);
   padding-inline: var(--seed-dimension-x1_5);
-  background: var(--seed-color-bg-layer-fill);
+  background: var(--seed-color-bg-neutral-muted);
   border: 1px solid var(--seed-color-stroke-neutral-weak);
   border-radius: var(--seed-radius-r1_5);
 }
@@ -377,7 +377,10 @@
   display: grid;
   min-height: 100dvh;
   place-items: center;
-  padding: var(--seed-dimension-x8) var(--seed-dimension-x5);
+  padding: max(var(--seed-dimension-x8), env(safe-area-inset-top, 0px))
+    max(var(--seed-dimension-x5), env(safe-area-inset-right, 0px))
+    max(var(--seed-dimension-x8), env(safe-area-inset-bottom, 0px))
+    max(var(--seed-dimension-x5), env(safe-area-inset-left, 0px));
   background: var(--seed-color-bg-layer-default);
 }
 
@@ -394,4 +397,21 @@
 
 .auth-card > p {
   margin: 0;
+}
+
+.auth-card > .auth-password-toggle {
+  align-self: flex-start;
+}
+
+.auth-password-toggle[aria-pressed="true"] {
+  background: var(--seed-color-bg-transparent-selected);
+}
+
+/* 손가락으로 누르는 기기에서는 대화상자 닫기 단추의 누르는 영역을 44px로 넓힙니다. 모양과 자리는 그대로 둡니다. */
+@media (pointer: coarse) {
+  .seed-dialog__closeButton::after {
+    position: absolute;
+    inset: min(0px, calc((100% - 44px) / 2));
+    content: "";
+  }
 }

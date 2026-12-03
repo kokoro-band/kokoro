@@ -1,13 +1,13 @@
 /**
  * @file ui:content-placeholder
- * @requires @seed-design/react@^2.0.0
- * @requires @seed-design/css@^2.0.0
+ * @requires @seed-design/react@^2.0.0 || ^3.0.0
  **/
 
 import { ContentPlaceholder as SeedContentPlaceholder } from "@seed-design/react";
 import * as React from "react";
 
-export interface ContentPlaceholderProps extends SeedContentPlaceholder.RootProps {}
+export interface ContentPlaceholderProps
+  extends Omit<SeedContentPlaceholder.RootProps, "asChild"> {}
 
 /**
  * @see https://seed-design.io/react/components/content-placeholder

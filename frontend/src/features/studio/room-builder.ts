@@ -684,14 +684,21 @@ function polygonArea(points: Point2[]) {
   return Math.abs(area) / 2
 }
 
+function groupByMap<T, K>(items: Iterable<T>, keyFn: (item: T) => K) {
+  if (typeof Map.groupBy === "function") return Map.groupBy(items, keyFn)
+  const groups = new Map<K, T[]>()
+  for (const item of items) {
+    const key = keyFn(item)
+    const bucket = groups.get(key)
+    if (bucket) bucket.push(item)
+    else groups.set(key, [item])
+  }
+  return groups
+}
+
 function traceLoops(segments: Segment[]): Point2[][] {
   const key = (point: Point2) => `${point[0]},${point[1]}`
-  const starts = new Map<string, Segment[]>()
-  for (const segment of segments) {
-    const list = starts.get(key(segment.a)) ?? []
-    list.push(segment)
-    starts.set(key(segment.a), list)
-  }
+  const starts = groupByMap(segments, (segment) => key(segment.a))
 
   const used = new Set<Segment>()
   const loops: Point2[][] = []
@@ -747,15 +754,12 @@ function mergeSegments(segments: Segment[]): Segment[] {
     [horizontal, 1, 0],
     [vertical, 0, 1],
   ] as const) {
-    const lines = new Map<string, Segment[]>()
-    for (const segment of group) {
-      const lineKey = `${segment.a[fixedAxis]}:${segment.exterior}`
-      const list = lines.get(lineKey) ?? []
-      list.push(segment)
-      lines.set(lineKey, list)
-    }
+    const lines = groupByMap(
+      group,
+      (segment) => `${segment.a[fixedAxis]}:${segment.exterior}`
+    )
     for (const list of lines.values()) {
-      const sorted = [...list].sort(
+      const sorted = list.toSorted(
         (left, right) =>
           Math.min(left.a[movingAxis], left.b[movingAxis]) -
           Math.min(right.a[movingAxis], right.b[movingAxis])

@@ -24,8 +24,8 @@ class DependencySecurityTest {
         int[] version = releaseVersion(implementation);
         assertThat(version[0]).as("audited Tomcat major").isEqualTo(11);
         assertThat(version[1]).as("audited Tomcat minor").isZero();
-        assertThat(version[2]).as("Tomcat patch must include the 11.0.26 security fixes")
-                .isGreaterThanOrEqualTo(26);
+        assertThat(version[2]).as("Tomcat patch must include the 11.0.29 security fixes")
+                .isGreaterThanOrEqualTo(29);
     }
 
     @Test

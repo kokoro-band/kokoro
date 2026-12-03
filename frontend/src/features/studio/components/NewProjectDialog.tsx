@@ -1,11 +1,6 @@
-import { useState, type FormEvent } from "react"
+import { useState, type SubmitEvent } from "react"
 import { IconXmarkLine } from "@karrotmarket/react-monochrome-icon"
-import {
-  ActionButton,
-  ContentDialog,
-  Icon,
-  ResponsivePair,
-} from "@seed-design/react"
+import { ActionButton, Dialog, Icon, ResponsivePair } from "@seed-design/react"
 import { TextField, TextFieldInput } from "seed-design/ui/text-field"
 import {
   maxProjectNameGraphemes,
@@ -27,7 +22,7 @@ export function NewProjectDialog({
   const [name, setName] = useState("")
   const error = projectNameError(name.trim())
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy || error) return
     if (await onSubmit(name)) {
@@ -37,21 +32,21 @@ export function NewProjectDialog({
   }
 
   return (
-    <ContentDialog.Root open={open} onOpenChange={onOpenChange}>
-      <ContentDialog.Backdrop />
-      <ContentDialog.Positioner>
-        <ContentDialog.Content className="new-project-dialog">
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Backdrop />
+      <Dialog.Positioner>
+        <Dialog.Content className="new-project-dialog">
           <form onSubmit={(event) => void submit(event)}>
-            <ContentDialog.Header>
-              <ContentDialog.Title>새 프로젝트</ContentDialog.Title>
-              <ContentDialog.Description>
+            <Dialog.Header>
+              <Dialog.Title>새 프로젝트</Dialog.Title>
+              <Dialog.Description>
                 이름을 정하면 바로 집 구조를 잡을 수 있어요.
-              </ContentDialog.Description>
-              <ContentDialog.CloseButton aria-label="닫기">
+              </Dialog.Description>
+              <Dialog.CloseButton aria-label="닫기">
                 <Icon svg={<IconXmarkLine />} size="x5" />
-              </ContentDialog.CloseButton>
-            </ContentDialog.Header>
-            <ContentDialog.Body>
+              </Dialog.CloseButton>
+            </Dialog.Header>
+            <Dialog.Body>
               <TextField
                 label="프로젝트 이름"
                 size="medium"
@@ -69,10 +64,10 @@ export function NewProjectDialog({
                   autoFocus
                 />
               </TextField>
-            </ContentDialog.Body>
-            <ContentDialog.Footer>
+            </Dialog.Body>
+            <Dialog.Footer>
               <ResponsivePair gap="x2">
-                <ContentDialog.Action asChild>
+                <Dialog.Action asChild>
                   <ActionButton
                     type="button"
                     variant="neutralWeak"
@@ -80,7 +75,7 @@ export function NewProjectDialog({
                   >
                     취소
                   </ActionButton>
-                </ContentDialog.Action>
+                </Dialog.Action>
                 <ActionButton
                   type="submit"
                   variant="brandSolid"
@@ -91,10 +86,10 @@ export function NewProjectDialog({
                   만들기
                 </ActionButton>
               </ResponsivePair>
-            </ContentDialog.Footer>
+            </Dialog.Footer>
           </form>
-        </ContentDialog.Content>
-      </ContentDialog.Positioner>
-    </ContentDialog.Root>
+        </Dialog.Content>
+      </Dialog.Positioner>
+    </Dialog.Root>
   )
 }

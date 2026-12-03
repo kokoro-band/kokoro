@@ -46,6 +46,51 @@ import {
 } from "@/lib/auth"
 import { useMediaQuery } from "@/lib/use-media-query"
 
+const defaultDocumentTitle =
+  "코코로 | 나만의 공간을 미리 만드는 리모델링 스튜디오"
+
+const viewTitles: Record<StudioView, string> = {
+  structure: "구조",
+  arrange: "배치",
+  shop: "가구 상품",
+  summary: "내역",
+}
+
+/** 자동 저장이 잦아도 읽기 프로그램이 매번 말하지 않도록 이 간격 안의 저장 완료는 한 번만 알립니다. */
+const saveAnnounceQuietMs = 30_000
+
+/** 실제 저장이 성공했을 때만 보조 기기에 조용히 알립니다. */
+function SaveAnnouncer({ saveCount }: { saveCount: number }) {
+  const [message, setMessage] = useState("")
+  const lastCount = useRef(saveCount)
+  const lastAnnouncedAt = useRef(0)
+  useEffect(
+    function announceCompletedSave() {
+      const increased = saveCount > lastCount.current
+      lastCount.current = saveCount
+      if (!increased) return
+      const now = Date.now()
+      if (now - lastAnnouncedAt.current < saveAnnounceQuietMs) return
+      lastAnnouncedAt.current = now
+      setMessage("저장했어요.")
+    },
+    [saveCount]
+  )
+  useEffect(
+    function clearAnnouncement() {
+      if (!message) return
+      const clear = window.setTimeout(() => setMessage(""), 5_000)
+      return () => window.clearTimeout(clear)
+    },
+    [message]
+  )
+  return (
+    <div className="sr-only" role="status">
+      {message}
+    </div>
+  )
+}
+
 export default function App() {
   return (
     <SnackbarProvider>
@@ -140,6 +185,17 @@ function Studio() {
   const [applying, setApplying] = useState(false)
   const [guideOpen, setGuideOpen] = useState(false)
   const ready = studio.projectLoad.status === "ready"
+
+  useEffect(
+    function updateDocumentTitle() {
+      const page = ready ? viewTitles[view] : "프로젝트 여는 중"
+      document.title = `${page} · ${studio.project.name} | 코코로`
+      return () => {
+        document.title = defaultDocumentTitle
+      }
+    },
+    [ready, view, studio.project.name]
+  )
 
   useShortcut("guide", () => setGuideOpen(true))
   useShortcut("viewStructure", () => setView("structure"), { enabled: ready })
@@ -322,6 +378,7 @@ function Studio() {
           </>
         )}
       </main>
+      <SaveAnnouncer saveCount={studio.saveCount} />
       <NoticeSnackbar
         notice={studio.notice}
         onShown={studio.dismissNotice}
@@ -330,9 +387,8 @@ function Studio() {
       />
       <input
         ref={uploadRef}
-        className="sr-only"
         type="file"
-        tabIndex={-1}
+        hidden
         accept="application/pdf,image/png,image/jpeg"
         onChange={(event) => {
           studio.uploadFloorPlan(event.target.files?.[0])

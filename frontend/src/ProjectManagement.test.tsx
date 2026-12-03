@@ -69,19 +69,30 @@ it("lists the saved alternatives and keeps the original editor when loading a pr
     expect(node, name).toBeDefined()
     await act(async () => node!.click())
   }
+  // 프로젝트 줄은 이름과 수정일, 가구 수를 모두 이름으로 읽힙니다.
+  const projectRow = (name: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>(".managed-project")].find(
+      (node) => node.querySelector("strong")?.textContent === name
+    )
+  async function openProject(name: string) {
+    const row = projectRow(name)
+    expect(row, name).toBeDefined()
+    expect(row!.textContent).toMatch(/수정 · 가구 \d+개/)
+    await act(async () => row!.click())
+  }
   await vi.waitFor(() =>
     expect(byName(original.name + " 프로젝트 메뉴")).toBeDefined()
   )
   await click(original.name + " 프로젝트 메뉴")
   await click("내 프로젝트")
-  await vi.waitFor(() => expect(byName("사본 배치안 열기")).toBeDefined())
-  await click("사본 배치안 열기")
+  await vi.waitFor(() => expect(projectRow("사본 배치안")).toBeDefined())
+  await openProject("사본 배치안")
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
     "서버에 연결하지 못했어요."
   )
   expect(byName(original.name + " 프로젝트 메뉴")).toBeDefined()
   offline = false
-  await click("사본 배치안 열기")
+  await openProject("사본 배치안")
   expect(byName(alternative.name + " 프로젝트 메뉴")).toBeDefined()
   expect(localStorage.getItem("kokoro-active-server-project-v1")).toBe(
     alternative.id

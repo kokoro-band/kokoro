@@ -1,9 +1,4 @@
 // @vitest-environment happy-dom
-import {
-  AxiosError,
-  AxiosHeaders,
-  type InternalAxiosRequestConfig,
-} from "axios"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import {
@@ -15,18 +10,17 @@ import {
   subscribeSession,
   usernameError,
 } from "./auth"
-import { ApiError, httpClient } from "./http-client"
+import { ApiError, request } from "./http-client"
 
 const now = Date.parse("2026-11-01T00:00:00Z")
 const future = new Date(now + 3_600_000).toISOString()
 
+type Transport = (url: string, init: RequestInit) => Promise<Response>
+function transport(handler: Transport) {
+  vi.stubGlobal("fetch", vi.fn(handler))
+}
 function respond(status: number, data: unknown) {
-  httpClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
-    const response = { data, status, statusText: "", headers: {}, config }
-    if (status >= 400)
-      throw new AxiosError("failed", undefined, config, undefined, response)
-    return response
-  }
+  transport(async () => Response.json(data, { status }))
 }
 
 beforeEach(() => {
@@ -38,7 +32,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
   localStorage.clear()
-  httpClient.defaults.adapter = undefined
+  vi.unstubAllGlobals()
 })
 
 describe("demo login session", () => {
@@ -137,12 +131,12 @@ describe("http client authorization", () => {
     respond(200, { token: "t-1", username: "alice", expiresAt: future })
     await login("alice", "pw")
     let sent: string | undefined
-    httpClient.defaults.adapter = async (config) => {
-      sent = AxiosHeaders.from(config.headers).get("Authorization") as string
-      return { data: [], status: 200, statusText: "", headers: {}, config }
-    }
+    transport(async (_url, init) => {
+      sent = new Headers(init.headers).get("Authorization") ?? undefined
+      return Response.json([])
+    })
 
-    await httpClient.get("/projects")
+    await request({ url: "/projects" })
 
     expect(sent).toBe("Bearer t-1")
   })
@@ -159,7 +153,7 @@ describe("http client authorization", () => {
         await login("alice", "pw")
       }
 
-      httpClient.defaults.adapter = async (config) => {
+      transport(async () => {
         // Complete a fresh login while the original API call is in flight.
         respond(200, {
           token: "fresh-token",
@@ -167,16 +161,10 @@ describe("http client authorization", () => {
           expiresAt: future,
         })
         await login("alice", "pw")
-        throw new AxiosError("unauthorized", undefined, config, undefined, {
-          data: {},
-          status: 401,
-          statusText: "",
-          headers: {},
-          config,
-        })
-      }
+        return Response.json({}, { status: 401 })
+      })
 
-      await expect(httpClient.get("/projects")).rejects.toMatchObject({
+      await expect(request({ url: "/projects" })).rejects.toMatchObject({
         status: 401,
       })
       expect(currentSession()?.token).toBe("fresh-token")
@@ -188,7 +176,7 @@ describe("http client authorization", () => {
     await login("alice", "pw")
     respond(401, {})
 
-    await expect(httpClient.get("/projects")).rejects.toBeInstanceOf(ApiError)
+    await expect(request({ url: "/projects" })).rejects.toBeInstanceOf(ApiError)
 
     expect(currentSession()).toBeNull()
   })

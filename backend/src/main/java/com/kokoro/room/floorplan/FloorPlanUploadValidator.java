@@ -71,7 +71,7 @@ public final class FloorPlanUploadValidator {
                 int height = reader.getHeight(0);
                 if (width <= 0 || height <= 0) throw unsupported();
                 if ((long) width * height > MAX_PIXELS) {
-                    throw new ResponseStatusException(PAYLOAD_TOO_LARGE, "이미지는 1600만 픽셀 이하로 줄여서 올려 주세요.");
+                    throw new ResponseStatusException(CONTENT_TOO_LARGE, "이미지는 1600만 픽셀 이하로 줄여서 올려 주세요.");
                 }
             } finally {
                 reader.dispose();
@@ -88,7 +88,7 @@ public final class FloorPlanUploadValidator {
     }
 
     private static ResponseStatusException tooLarge() {
-        return new ResponseStatusException(PAYLOAD_TOO_LARGE, "도면은 15MiB 이하여야 합니다.");
+        return new ResponseStatusException(CONTENT_TOO_LARGE, "도면은 15MiB 이하여야 합니다.");
     }
 
     private static ResponseStatusException unsupported() {

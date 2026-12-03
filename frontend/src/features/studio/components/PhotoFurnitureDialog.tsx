@@ -5,12 +5,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react"
 import { IconXmarkLine } from "@karrotmarket/react-monochrome-icon"
-import {
-  ActionButton,
-  ContentDialog,
-  Icon,
-  ResponsivePair,
-} from "@seed-design/react"
+import { ActionButton, Dialog, Icon, ResponsivePair } from "@seed-design/react"
 import { Callout } from "seed-design/ui/callout"
 import {
   SelectContent,
@@ -213,24 +208,24 @@ export function PhotoFurnitureDialog({
   )
 
   return (
-    <ContentDialog.Root open={open} onOpenChange={close}>
-      <ContentDialog.Backdrop />
-      <ContentDialog.Positioner>
-        <ContentDialog.Content className="photo-furniture-dialog">
-          <ContentDialog.Header>
-            <ContentDialog.Title>사진으로 가구 추가</ContentDialog.Title>
-            <ContentDialog.Description>
+    <Dialog.Root open={open} onOpenChange={close}>
+      <Dialog.Backdrop />
+      <Dialog.Positioner>
+        <Dialog.Content className="photo-furniture-dialog">
+          <Dialog.Header>
+            <Dialog.Title>사진으로 가구 추가</Dialog.Title>
+            <Dialog.Description>
               {step === "result"
                 ? "사진으로 추정한 값이라 ±10% 정도 틀릴 수 있어요. 줄자로 잰 값이 있으면 고쳐 주세요."
                 : step === "pick"
                   ? "휴대폰으로 찍은 가구 사진을 PC로 옮겨 원본 그대로 골라 주세요."
                   : "사진 위를 끌어서 가구 전체를 감싸는 상자를 그려 주세요."}
-            </ContentDialog.Description>
-            <ContentDialog.CloseButton aria-label="닫기">
+            </Dialog.Description>
+            <Dialog.CloseButton aria-label="닫기">
               <Icon svg={<IconXmarkLine />} size="x5" />
-            </ContentDialog.CloseButton>
-          </ContentDialog.Header>
-          <ContentDialog.Body className="photo-furniture-body">
+            </Dialog.CloseButton>
+          </Dialog.Header>
+          <Dialog.Body className="photo-furniture-body">
             <input
               ref={fileRef}
               type="file"
@@ -343,8 +338,8 @@ export function PhotoFurnitureDialog({
               </div>
             )}
             {error && <Callout tone="critical" description={error} />}
-          </ContentDialog.Body>
-          <ContentDialog.Footer>
+          </Dialog.Body>
+          <Dialog.Footer>
             {step === "result" ? (
               <ResponsivePair gap="x2">
                 <ActionButton
@@ -381,9 +376,9 @@ export function PhotoFurnitureDialog({
             ) : (
               pickButton
             )}
-          </ContentDialog.Footer>
-        </ContentDialog.Content>
-      </ContentDialog.Positioner>
-    </ContentDialog.Root>
+          </Dialog.Footer>
+        </Dialog.Content>
+      </Dialog.Positioner>
+    </Dialog.Root>
   )
 }

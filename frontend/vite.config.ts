@@ -204,8 +204,6 @@ export default defineConfig({
       "coverage/",
       ".pnpm-store/",
       "pnpm-lock.yaml",
-      "package-lock.json",
-      "yarn.lock",
       "public/models/",
       "seed-design/",
       "playwright-report/",

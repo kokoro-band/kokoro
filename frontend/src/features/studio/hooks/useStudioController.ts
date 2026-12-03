@@ -221,6 +221,7 @@ export function useStudioController() {
   const [dirty, setDirty] = useState(false)
   const [editorEpoch, setEditorEpoch] = useState(0)
   const [saving, setSaving] = useState(false)
+  const [saveCount, setSaveCount] = useState(0)
   const [saveError, setSaveError] = useState<SaveError | null>(null)
   const [conflict, setConflictState] = useState<ProjectConflict | null>(null)
   const conflictRef = useRef<ProjectConflict | null>(null)
@@ -323,6 +324,9 @@ export function useStudioController() {
         },
         onChange: () => {
           if (queueRef.current === queue) syncSaveState()
+        },
+        onSaved: () => {
+          if (queueRef.current === queue) setSaveCount((count) => count + 1)
         },
       })
       return queue
@@ -1911,6 +1915,7 @@ export function useStudioController() {
     uploadAttempt,
     dirty,
     saving,
+    saveCount,
     conflict,
     loadConflictLatest,
     discardConflictDraft,

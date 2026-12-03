@@ -1,4 +1,3 @@
-import { AxiosHeaders, type InternalAxiosRequestConfig } from "axios"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 beforeEach(() => {
@@ -16,14 +15,10 @@ afterEach(() => {
 async function client() {
   // Import must succeed even when server configuration is invalid.
   const api = await import("./http-client")
-  const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => ({
-    data: { ok: true },
-    status: 200,
-    statusText: "OK",
-    headers: new AxiosHeaders(),
-    config,
-  }))
-  api.httpClient.defaults.adapter = adapter
+  const adapter = vi.fn(async (_url: string, _init: RequestInit) =>
+    Response.json({ ok: true })
+  )
+  vi.stubGlobal("fetch", adapter)
   return { ...api, adapter }
 }
 
@@ -88,6 +83,7 @@ describe("configured API URL", () => {
   ])("preserves the prefix for %s", async (base, expected) => {
     vi.stubEnv("VITE_API_BASE_URL", base)
     const api = await client()
+    const timeout = vi.spyOn(AbortSignal, "timeout")
     await expect(
       api.request({
         url: "/projects",
@@ -95,9 +91,8 @@ describe("configured API URL", () => {
         timeout: api.UPLOAD_TIMEOUT_MS,
       })
     ).resolves.toEqual({ ok: true })
-    const sent = api.adapter.mock.calls[0][0]
-    expect(api.httpClient.getUri(sent)).toBe(`${expected}?page=1`)
-    expect(sent.timeout).toBe(api.UPLOAD_TIMEOUT_MS)
+    expect(api.adapter.mock.calls[0][0]).toBe(`${expected}?page=1`)
+    expect(timeout).toHaveBeenCalledWith(api.UPLOAD_TIMEOUT_MS)
   })
 
   it.each([
@@ -112,7 +107,7 @@ describe("configured API URL", () => {
     const api = await client()
     await api.request({ url: "/projects" })
     expect(api.adapter).toHaveBeenCalledOnce()
-    expect(api.httpClient.getUri(api.adapter.mock.calls[0][0])).toBe(
+    expect(api.adapter.mock.calls[0][0]).toBe(
       `${base ?? "http://localhost:8080/api"}/projects`
     )
   })
@@ -163,28 +158,21 @@ describe("per-request URL cannot bypass the configured API", () => {
     "/projects#secret",
     "/projects\n",
     "/projects//other",
-  ])("rejects %s even through the exported Axios client", async (url) => {
+  ])("rejects %s before attaching credentials", async (url) => {
     const api = await client()
-    await expect(api.httpClient.request({ url })).rejects.toMatchObject({
+    await expect(api.request({ url: url as string })).rejects.toMatchObject({
       name: "ApiError",
       retryable: false,
     })
     expect(api.adapter).not.toHaveBeenCalled()
   })
 
-  it("rejects a per-request baseURL override", async () => {
+  it("ignores a per-request baseURL override", async () => {
     const api = await client()
-    await expect(
-      api.request({ url: "/projects", baseURL: "https://other.example/api" })
-    ).rejects.toMatchObject({ retryable: false })
-    expect(api.adapter).not.toHaveBeenCalled()
-  })
-  it("rejects a mutation of exported client defaults", async () => {
-    const api = await client()
-    api.httpClient.defaults.baseURL = "https://other.example/api"
-    await expect(api.request({ url: "/projects" })).rejects.toMatchObject({
-      retryable: false,
-    })
-    expect(api.adapter).not.toHaveBeenCalled()
+    const config = { url: "/projects", baseURL: "https://other.example/api" }
+    await api.request(config)
+    expect(api.adapter.mock.calls[0][0]).toBe(
+      "https://api.example.test/prefix/api/projects"
+    )
   })
 })

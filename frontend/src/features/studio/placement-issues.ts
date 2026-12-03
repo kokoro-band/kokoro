@@ -1,5 +1,5 @@
-import { catalog } from "./data"
-import type { Furniture, Point2, Project, Wall } from "./types"
+import { floorCoveringOf, furnitureSize } from "./data"
+import type { CatalogItem, Furniture, Point2, Project, Wall } from "./types"
 
 export type PlacementIssue = {
   furnitureId: string
@@ -7,6 +7,7 @@ export type PlacementIssue = {
 }
 
 export type Box = {
+  floorCovering?: CatalogItem["floorCovering"]
   center: Point2
   x: Point2
   z: Point2
@@ -23,11 +24,13 @@ const cross = (a: Point2, b: Point2, c: Point2) =>
   (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
 
 export function footprint(item: Furniture): Box | null {
-  const size = catalog.find((entry) => entry.id === item.catalogId)
+  const size = furnitureSize(item)
   if (!size || ![item.x, item.z, item.rotation].every(Number.isFinite))
     return null
-  const angle = (item.rotation * Math.PI) / 180
+  const floorCovering = floorCoveringOf(item)
+  const angle = floorCovering === "round" ? 0 : (item.rotation * Math.PI) / 180
   return {
+    floorCovering,
     center: [item.x, item.z],
     x: [Math.cos(angle), Math.sin(angle)],
     z: [-Math.sin(angle), Math.cos(angle)],
@@ -89,6 +92,15 @@ export function solidWalls(room: Project["room"]): Box[] {
 }
 
 export function overlaps(a: Box, b: Box) {
+  if (a.floorCovering === "round" || b.floorCovering === "round") {
+    const [circle, other] = a.floorCovering === "round" ? [a, b] : [b, a]
+    const delta = subtract(circle.center, other.center)
+    if (other.floorCovering === "round")
+      return Math.hypot(...delta) < circle.width + other.width - EPSILON
+    const dx = Math.max(0, Math.abs(dot(delta, other.x)) - other.width)
+    const dz = Math.max(0, Math.abs(dot(delta, other.z)) - other.depth)
+    return Math.hypot(dx, dz) < circle.width - EPSILON
+  }
   const radius = (box: Box, axis: Point2) =>
     Math.abs(dot(box.x, axis)) * box.width +
     Math.abs(dot(box.z, axis)) * box.depth
@@ -125,6 +137,21 @@ function contains(polygon: Point2[], point: Point2) {
 }
 
 export function insideRoom(polygon: Point2[], box: Box) {
+  if (box.floorCovering === "round") {
+    return (
+      contains(polygon, box.center) &&
+      polygon.every((a, i) => {
+        const edge = subtract(polygon[(i + 1) % polygon.length], a)
+        const d = subtract(box.center, a)
+        const length = dot(edge, edge)
+        const t = length ? Math.max(0, Math.min(1, dot(d, edge) / length)) : 0
+        return (
+          Math.hypot(d[0] - t * edge[0], d[1] - t * edge[1]) >=
+          box.width - EPSILON
+        )
+      })
+    )
+  }
   const corners: Point2[] = [
     [-1, -1],
     [1, -1],
@@ -214,7 +241,11 @@ export function placementIssues(project: Project): PlacementIssue[] {
             ? "문 앞 여유 공간을 막고 있어요."
             : boxes.some(
                   (other, otherIndex) =>
-                    otherIndex !== index && other && overlaps(box, other)
+                    otherIndex !== index &&
+                    other &&
+                    Boolean(other.floorCovering) ===
+                      Boolean(box.floorCovering) &&
+                    overlaps(box, other)
                 )
               ? "다른 가구와 겹쳐 있어요."
               : null

@@ -13,6 +13,7 @@ import { bindCatalogDrop } from "./scene-catalog-drop"
 import type { CatalogPlacement } from "./catalog-drag"
 import { roomAtPoint, roomCenter } from "./house-navigation"
 import { upgradeFurnitureModel } from "./furniture-models"
+import { upgradePlanFurniture } from "./plan-furniture-image"
 import {
   animateDoors,
   setManualDoorStates,
@@ -565,6 +566,18 @@ export function RoomScene({
               },
               zoomCamera,
               panCamera: (dx, dy) => controls.pan(dx, dy),
+              orbitCamera:
+                mode === "3d"
+                  ? (dx, dy) => {
+                      const height = renderer.domElement.clientHeight
+                      if (!height) return
+                      // Match OrbitControls' existing right-drag sensitivity.
+                      const radiansPerPixel =
+                        (2 * Math.PI * controls.rotateSpeed) / height
+                      controls.rotateLeft(dx * radiansPerPixel)
+                      controls.rotateUp(dy * radiansPerPixel)
+                    }
+                  : undefined,
               setCameraEnabled(enabled) {
                 controls.enabled = enabled
               },
@@ -1015,8 +1028,10 @@ export function RoomScene({
         const { group, catalogItem } = makeFurnitureModel(item, bounds, mode)
         models.set(item.id, { group, key: furnitureModelKey(item) })
         furnitureGroup.add(group)
-        if (!catalogItem || mode === "2d") continue
-        void upgradeFurnitureModel(
+        if (!catalogItem?.modelUrl) continue
+        const upgrade =
+          mode === "2d" ? upgradePlanFurniture : upgradeFurnitureModel
+        void upgrade(
           group,
           catalogItem,
           () => group.parent === furnitureGroup,

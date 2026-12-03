@@ -78,6 +78,12 @@
   overscroll-behavior: contain;
 }
 
+.photo-add {
+  display: flex;
+  flex-direction: column;
+  padding: var(--seed-dimension-x1) var(--seed-dimension-x5);
+}
+
 .catalog-list {
   padding-bottom: var(--seed-dimension-x3);
 }

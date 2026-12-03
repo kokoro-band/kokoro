@@ -15,11 +15,8 @@ import {
   IconChevronRightLine,
   IconCorner4InwardLine,
   IconCorner4OutwardLine,
-  IconHandPointUpLine,
-  IconHandWaveLine,
   IconHouseLine,
   IconMapLine,
-  IconSofaLine,
 } from "@karrotmarket/react-monochrome-icon"
 import { ActionButton, Icon } from "@seed-design/react"
 import {
@@ -82,10 +79,10 @@ const viewModes: { value: ViewMode; label: string }[] = [
   { value: "vr", label: "VR" },
 ]
 
-const cursorTools: { value: CursorTool; label: string; icon: ReactNode }[] = [
-  { value: "select", label: "선택", icon: <IconHandPointUpLine /> },
-  { value: "move", label: "가구 이동", icon: <IconSofaLine /> },
-  { value: "pan", label: "화면 이동", icon: <IconHandWaveLine /> },
+const cursorTools: { value: CursorTool; label: string }[] = [
+  { value: "select", label: "선택" },
+  { value: "move", label: "가구 이동" },
+  { value: "pan", label: "화면 이동" },
 ]
 
 const cursorShortcuts: Record<CursorTool, ShortcutId> = {
@@ -649,7 +646,7 @@ export function SceneEditor({
         {mode !== "vr" && (
           <SnackbarAvoidOverlap>
             <div className="viewport-overlay viewport-cursor-dock">
-              <PanOnboarding />
+              <PanOnboarding mode={mode} />
               <div className="viewport-cursor-tools">
                 <ToolbarChoice
                   items={cursorTools.map((item) => ({

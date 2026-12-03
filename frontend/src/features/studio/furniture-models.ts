@@ -1,9 +1,10 @@
 import * as THREE from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 
+import { sharedFurnitureSurfaces } from "./furniture-surface-textures"
 import type { CatalogItem } from "./types"
 
-const loader = new GLTFLoader()
+const loader = new GLTFLoader().register(sharedFurnitureSurfaces())
 const templates = new Map<string, Promise<THREE.Group>>()
 
 async function loadTemplate(assetUrl: string) {
@@ -34,7 +35,7 @@ function instantiateFurnitureModel(template: THREE.Group, item: CatalogItem) {
   const bounds = template.userData.bounds as THREE.Box3
   const size = bounds.getSize(new THREE.Vector3())
   const center = bounds.getCenter(new THREE.Vector3())
-  const scale = Math.min(
+  const uniformScale = Math.min(
     size.x > 0 ? item.width / size.x : 1,
     size.z > 0 ? item.depth / size.z : 1
   )
@@ -43,7 +44,10 @@ function instantiateFurnitureModel(template: THREE.Group, item: CatalogItem) {
   model.traverse((object) => {
     object.userData.sharedAsset = true
     if (object instanceof THREE.Mesh) {
-      object.castShadow = true
+      const materials = Array.isArray(object.material)
+        ? object.material
+        : [object.material]
+      object.castShadow = materials.some((material) => !material.transparent)
       object.receiveShadow = true
     }
   })
@@ -54,7 +58,7 @@ function instantiateFurnitureModel(template: THREE.Group, item: CatalogItem) {
   // Match both horizontal catalog dimensions used by the placement footprint.
   wrapper.scale.set(
     size.x > 0 ? item.width / size.x : 1,
-    scale,
+    uniformScale,
     size.z > 0 ? item.depth / size.z : 1
   )
   return wrapper

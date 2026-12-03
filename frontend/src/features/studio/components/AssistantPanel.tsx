@@ -5,9 +5,8 @@ import {
   type Ref,
   type SubmitEvent,
 } from "react"
-import { IconPaperplaneTiltedFill } from "@karrotmarket/react-monochrome-icon"
+import { IconPaperplaneTiltedLine } from "@karrotmarket/react-monochrome-icon"
 import { ActionButton, Chip, Icon, ScrollFog } from "@seed-design/react"
-import { Badge } from "seed-design/ui/badge"
 import { ProgressCircle } from "seed-design/ui/progress-circle"
 import { TextField, TextFieldTextarea } from "seed-design/ui/text-field"
 
@@ -89,19 +88,17 @@ export function AssistantPanel({
             ? `${roomName}에 놓을 가구를 요청해요`
             : "집 전체에 가구를 요청해요"}
         </Type>
-        <Badge
-          tone={isServerMode ? "informative" : "neutral"}
-          variant="weak"
-          size="medium"
-        >
-          {isServerMode
-            ? engine === "ollama"
-              ? "Ollama 배치"
-              : "서버 배치"
-            : engine === "webgpu"
-              ? "브라우저 AI"
-              : "규칙 기반 데모"}
-        </Badge>
+        {!onEngineChange && (
+          <Type variant="caption">
+            {isServerMode
+              ? engine === "ollama"
+                ? "Ollama 배치"
+                : "서버 배치"
+              : engine === "webgpu"
+                ? "브라우저 AI"
+                : "규칙 기반 데모"}
+          </Type>
+        )}
       </div>
       {onEngineChange && (
         <div
@@ -226,7 +223,7 @@ export function AssistantPanel({
           aria-label="요청 보내기"
           disabled={Boolean(error) || busy}
         >
-          <Icon svg={<IconPaperplaneTiltedFill />} size="x5" />
+          <Icon svg={<IconPaperplaneTiltedLine />} size="x5" />
         </ActionButton>
       </form>
     </div>

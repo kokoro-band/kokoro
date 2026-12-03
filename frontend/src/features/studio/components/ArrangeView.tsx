@@ -11,7 +11,7 @@ import {
   IconHouseLine,
   IconPlusLine,
   IconSlider2HorizontalLine,
-  IconSparkle2Line,
+  IconDot3HorizontalChatbubbleLeftLine,
   IconSquare2StackedLine,
   IconTrashcanLine,
   IconXmarkLine,
@@ -46,6 +46,7 @@ import { FurnitureRoomMenu } from "./FurnitureRoomMenu"
 import { FurnitureThumb } from "./FurnitureThumb"
 import { FurnitureShortcuts } from "./FurnitureShortcuts"
 import { HouseMap } from "./HouseMap"
+import { PhotoFurnitureDialog } from "./PhotoFurnitureDialog"
 import { RoomNavigator } from "./RoomNavigator"
 import { SceneEditor } from "./SceneEditor"
 
@@ -67,6 +68,7 @@ export function ArrangeView({
   onOpenStructure: () => void
 }) {
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>("selection")
+  const [photoOpen, setPhotoOpen] = useState(false)
   const [sheet, setSheet] = useState<MobileSheet>(null)
   const houseRoom = studio.project.room
   const rooms = houseRoom?.rooms ?? []
@@ -331,14 +333,13 @@ export function ArrangeView({
     )
   }
 
-  const addFurniture = (catalogId: string) => {
-    if (
-      !studio.addFurniture(catalogId, room ? roomCenter(room) : undefined, room)
-    )
-      return
+  const addFurniture = (source: string | Furniture) => {
+    if (!studio.addFurniture(source, room ? roomCenter(room) : undefined, room))
+      return false
     setInspectorTab("selection")
     // 방금 놓은 가구를 화면에서 바로 보고 옮길 수 있게 시트를 닫습니다.
     if (isMobile) setSheet(null)
+    return true
   }
 
   const send = (text: string) => {
@@ -359,6 +360,7 @@ export function ArrangeView({
       onCategoryChange={studio.setCategory}
       onSetFinish={studio.setFinish}
       onAddFurniture={addFurniture}
+      onAddFromPhoto={() => setPhotoOpen(true)}
       allowCatalogDrag={!isMobile && studio.mode !== "vr"}
       onSelectFurniture={selectFurniture}
       issues={issues}
@@ -497,6 +499,14 @@ export function ArrangeView({
     />
   )
 
+  const photoDialog = (
+    <PhotoFurnitureDialog
+      open={photoOpen}
+      onOpenChange={setPhotoOpen}
+      onAdd={addFurniture}
+    />
+  )
+
   if (isMobile) {
     const sheetTitle =
       sheet === "navigator"
@@ -608,7 +618,7 @@ export function ArrangeView({
               size="medium"
               onClick={openAssistant}
             >
-              <PrefixIcon svg={<IconSparkle2Line />} />
+              <PrefixIcon svg={<IconDot3HorizontalChatbubbleLeftLine />} />
               AI 배치
             </ActionButton>
             {selected && (
@@ -666,6 +676,7 @@ export function ArrangeView({
             </BottomSheet.Content>
           </BottomSheet.Positioner>
         </BottomSheet.Root>
+        {photoDialog}
       </div>
     )
   }
@@ -705,6 +716,7 @@ export function ArrangeView({
           </TabsContent>
         </TabsRoot>
       </aside>
+      {photoDialog}
     </div>
   )
 }

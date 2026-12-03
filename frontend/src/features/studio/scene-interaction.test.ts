@@ -15,7 +15,7 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-function setup(tool: CursorTool = "move") {
+function setup(tool: CursorTool = "move", orbitEnabled = true) {
   const element = document.createElement("canvas")
   document.body.append(element)
   Object.defineProperties(element, {
@@ -31,11 +31,14 @@ function setup(tool: CursorTool = "move") {
     captures.delete(id)
   }
   const camera = new PerspectiveCamera(40, 1.5, 0.1, 100)
-  camera.position.set(0, 10, 10)
+  camera.position.set(2, 10, 11)
   // Match production registration order: OrbitControls binds first, then our
   // capture listener must prevent it from starting a competing gesture.
   const controls = new OrbitControls(camera, element)
   controls.enableDamping = false
+  controls.enableRotate = orbitEnabled
+  controls.target.set(2, 0, 1)
+  controls.update()
   controls.mouseButtons.LEFT = MOUSE.PAN
   controls.mouseButtons.RIGHT = MOUSE.ROTATE
   controls.touches.ONE = TOUCH.PAN
@@ -47,7 +50,14 @@ function setup(tool: CursorTool = "move") {
   const onMove = vi.fn(() => true)
   const onCommit = vi.fn()
   const onToggleDoor = vi.fn()
+  const orbitCamera = orbitEnabled
+    ? (dx: number, dy: number) => {
+        controls.rotateLeft((2 * Math.PI * dx) / element.clientHeight)
+        controls.rotateUp((2 * Math.PI * dy) / element.clientHeight)
+      }
+    : undefined
   const interaction = bindSceneInteraction({
+    orbitCamera,
     element,
     initialTool: tool,
     pick,
@@ -88,6 +98,7 @@ function setup(tool: CursorTool = "move") {
       ...options,
     })
     element.dispatchEvent(event)
+    return event
   }
   const position = () => [
     ...camera.position.toArray(),
@@ -111,6 +122,112 @@ function setup(tool: CursorTool = "move") {
 }
 
 describe("scene gesture ownership", () => {
+  it.each(["select", "move", "pan"] as const)(
+    "orbits both camera axes around the existing target with Ctrl in %s mode",
+    (tool) => {
+      const s = setup(tool)
+      const target = s.controls.target.clone()
+      const radius = s.camera.position.distanceTo(target)
+      const azimuth = s.controls.getAzimuthalAngle()
+      const polar = s.controls.getPolarAngle()
+      s.pointer("pointerdown", 100, 100, { ctrlKey: true })
+      s.pointer("pointermove", 120, 110, { ctrlKey: true })
+      s.pointer("pointerup", 120, 110, { ctrlKey: true })
+
+      expect(s.controls.getAzimuthalAngle()).toBeLessThan(azimuth)
+      expect(s.controls.getPolarAngle()).toBeLessThan(polar)
+      expect(s.controls.target).toEqual(target)
+      expect(s.camera.position.distanceTo(target)).toBeCloseTo(radius)
+      expect(s.pick).not.toHaveBeenCalled()
+      expect(s.onSelect).not.toHaveBeenCalled()
+      expect(s.onMove).not.toHaveBeenCalled()
+      expect(s.onCommit).not.toHaveBeenCalled()
+      expect(s.captures.size).toBe(0)
+
+      const lastPose = s.position()
+      s.pointer("pointerdown")
+      s.pointer("pointermove", 125, 110)
+      s.pointer("pointerup", 125, 110)
+      if (tool === "pan") {
+        expect(s.controls.target).not.toEqual(target)
+        expect(s.onSelect).not.toHaveBeenCalled()
+      } else {
+        expect(s.onSelect).toHaveBeenCalledExactlyOnceWith("chair")
+        expect(s.position()).toEqual(lastPose)
+        expect(s.onCommit).toHaveBeenCalledTimes(tool === "move" ? 1 : 0)
+      }
+    }
+  )
+
+  it("orbits when macOS reports Ctrl+click as secondary and suppresses its menu", () => {
+    const s = setup("move")
+    const target = s.controls.target.clone()
+    const pose = s.position()
+    s.pointer("pointerdown", 100, 100, { ctrlKey: true, button: 2, buttons: 2 })
+    expect(
+      s.pointer("contextmenu", 100, 100, { button: 2 }).defaultPrevented
+    ).toBe(true)
+    s.pointer("pointermove", 120, 112, {
+      ctrlKey: true,
+      button: -1,
+      buttons: 2,
+    })
+    s.pointer("pointerup", 120, 112, { ctrlKey: true, button: 2 })
+    expect(s.position()).not.toEqual(pose)
+    expect(s.controls.target).toEqual(target)
+    expect(
+      s.pointer("contextmenu", 120, 112, { ctrlKey: true, button: 2 })
+        .defaultPrevented
+    ).toBe(true)
+    expect(
+      s.pointer("contextmenu", 120, 112, { button: 2 }).defaultPrevented
+    ).toBe(false)
+    expect(s.onCommit).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    "pointercancel",
+    "lostpointercapture",
+    "blur",
+    "Control",
+    "no modifier",
+  ] as const)(
+    "stops Ctrl orbit on %s and resumes the selected tool on the next drag",
+    (end) => {
+      const s = setup("move")
+      s.pointer("pointerdown", 100, 100, { ctrlKey: true })
+      s.pointer("pointermove", 120, 110, { ctrlKey: true })
+      const pose = s.position()
+      if (end === "blur") window.dispatchEvent(new Event("blur"))
+      else if (end === "Control")
+        window.dispatchEvent(new KeyboardEvent("keyup", { key: end }))
+      else if (end === "no modifier") s.pointer("pointermove", 140, 130)
+      else s.pointer(end, 120, 110)
+      s.pointer("pointermove", 160, 150, { ctrlKey: true })
+      s.pointer("pointerup", 160, 150)
+      expect(s.position()).toEqual(pose)
+      expect(s.captures.size).toBe(0)
+      expect(s.onMove).not.toHaveBeenCalled()
+      expect(s.onCommit).not.toHaveBeenCalled()
+      s.pointer("pointerdown")
+      s.pointer("pointermove", 120, 115)
+      s.pointer("pointerup", 120, 115)
+      expect(s.onCommit).toHaveBeenCalledOnce()
+    }
+  )
+
+  it("keeps ordinary furniture interaction when orbit is unavailable in 2D", () => {
+    const s = setup("move", false)
+    const pose = s.position()
+    s.pointer("pointerdown", 100, 100, { ctrlKey: true })
+    s.pointer("pointermove", 120, 110, { ctrlKey: true })
+    s.pointer("pointerup", 120, 110, { ctrlKey: true })
+
+    expect(s.position()).toEqual(pose)
+    expect(s.onSelect).toHaveBeenCalledExactlyOnceWith("chair")
+    expect(s.onCommit).toHaveBeenCalledOnce()
+  })
+
   it.each([
     ["select", "metaKey"],
     ["move", "shiftKey"],

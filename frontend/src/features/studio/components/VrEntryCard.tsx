@@ -1,6 +1,5 @@
 import type { ReactNode, RefObject } from "react"
 import { ActionButton } from "@seed-design/react"
-import { Glasses } from "lucide-react"
 
 import { Type } from "@/components/kokoro/Type"
 import { roomAtPoint } from "../house-navigation"
@@ -30,17 +29,14 @@ export function VrEntryCard({
     <div className="viewport-overlay vr-entry-overlay">
       <section className="vr-entry-card" aria-labelledby="vr-entry-title">
         <header>
-          <Glasses size={24} strokeWidth={1.65} aria-hidden />
-          <div>
-            <Type variant="title" as="h2" id="vr-entry-title">
-              VR 둘러보기
-            </Type>
-            <Type variant="description" as="p">
-              {startRoom
-                ? `${startRoom.name}에서 시작해요.`
-                : "도면의 시작 위치에서 출발해요."}
-            </Type>
-          </div>
+          <Type variant="title" as="h2" id="vr-entry-title">
+            VR 둘러보기
+          </Type>
+          <Type variant="description" as="p">
+            {startRoom
+              ? `${startRoom.name}에서 시작해요.`
+              : "도면의 시작 위치에서 출발해요."}
+          </Type>
         </header>
         {minimap && (
           <details className="vr-start-room">

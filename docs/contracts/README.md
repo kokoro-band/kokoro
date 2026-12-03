@@ -13,15 +13,16 @@ Shared fixture: `fixtures/room-v2.json`.
 
 ## Furniture catalog and GLB scaling
 
-- The frontend bundles [the shared catalog](furniture-catalog.json). At startup the backend reads its packaged copy and syncs it into `furniture_catalog` and `furniture_source_assets` for `GET /api/furniture-catalog`. The catalog includes placement examples and products with manufacturer specifications. In the packaged 32-item collection, the compact toilet and sink use example dimensions and prices. Items with `commerce` include the brand, article number, manufacturer page and height in meters. `priceObservedOn` records the date of the manufacturer's displayed price, and `offers` link to retailer pages matched by article number. The API marks the catalog `mixed` and distinguishes `manufacturer` dimensions and `retail-snapshot` prices from `example` values in each item's provenance. The prices are snapshots in KRW. Rendered height for example furniture is for display.
+- The frontend bundles [the shared catalog](furniture-catalog.json). At startup the backend reads its packaged copy and syncs it into `furniture_catalog` and `furniture_source_assets` for `GET /api/furniture-catalog`. The catalog includes placement examples and products with manufacturer specifications. Items with `commerce` include the brand, article number, manufacturer page and height in meters. `priceObservedOn` records the date of the manufacturer's displayed price, and `offers` link to retailer pages matched by article number. The API marks the catalog `mixed` and distinguishes `manufacturer` dimensions and `retail-snapshot` prices from `example` values in each item's provenance. The prices are snapshots in KRW. Rendered height for example furniture is for display.
 - Keep `modelUrl` under `/models/`. The loader applies `VITE_BASE_PATH`, centers X and Z, aligns the floor to Y = 0 and sizes the model to the catalog footprint. It scales height by the smaller horizontal scale factor. The selectable placeholder keeps the same footprint during loading and after a failure.
-- Blender exports a GLB facing +Z and a WebP thumbnail for each catalog ID. From the repo root with Blender 4.5 LTS, run the command below. Omit the IDs to regenerate the whole collection.
+- Blender exports a GLB facing +Z and a WebP thumbnail for each catalog ID. From the repo root with Blender 4.5 LTS, these commands regenerate the collection and render the overhead images for the 2D plan.
 
 ```bash
-blender -b --factory-startup -P tools/blender/furniture.py -- --output /tmp/kokoro-models bed-linen storage-open
+blender -b --factory-startup -P tools/blender/furniture.py -- --output /tmp/kokoro-models
+blender -b --factory-startup -P tools/blender/plan_images.py -- docs/contracts/furniture-catalog.json /tmp/kokoro-models
 ```
 
-Copy the GLBs and their `thumbnails/` directory into `frontend/public/models/`. Update the deployed GLB checksum in the catalog when the file changes. For the original eight entries, `modelAsset` and `modelSha256` record the Kenney Furniture Kit 2.0 source name and checksum. `publishedModelSha256` records the deployed GLB checksum. Entries with `provenance.kind` set to `kokoro-blender` use `modelAsset` and `modelSha256` for the deployed GLB name and checksum. [Source and license](../../frontend/public/models/LICENSE.txt)
+Copy the GLBs and their `thumbnails/`, `plan/` and `surfaces/` directories into `frontend/public/models/`. The GLBs reference the shared surface textures by relative path. Update the deployed GLB checksum in the catalog when the file changes. For the original eight entries, `modelAsset` and `modelSha256` record the Kenney Furniture Kit 2.0 source name and checksum. `publishedModelSha256` records the deployed GLB checksum. Entries with `provenance.kind` set to `kokoro-blender` use `modelAsset` and `modelSha256` for the deployed GLB name and checksum. [Source and license](../../frontend/public/models/LICENSE.txt)
 
 The web tests read every GLB and thumbnail and check model dimensions, floor alignment and fallback behavior. The server tests compare the shipped models with the catalog checksums. Run both suites after changing an asset. [Web model tests](../../frontend/src/features/studio/furniture-models.test.ts) and [server registry tests](../../backend/src/test/java/com/kokoro/room/FurnitureRegistryTest.java).
 
@@ -31,6 +32,11 @@ The web tests read every GLB and thumbnail and check model dimensions, floor ali
 - **AI placement (`POST /layout/commands`, `POST /layout/intents`):** Validated strictly. Any failure applies nothing and returns `400` with one of `OUTSIDE_ROOM`, `WALL_COLLISION`, `DOOR_CLEARANCE`, `FURNITURE_OVERLAP`, `NO_ANCHOR`, or `NO_VALID_PLACEMENT`. Door clearance is `0.8m` on both sides of the opening. In `/layout/intents`, unanchored `ADD` searches for the nearest free slot if the default spot is occupied (returning `NO_VALID_PLACEMENT` only when none fits).
 - **Local AI intent (`local-layout-intent.schema.json`):** Models emit intent only and cannot supply `x`, `z`, or other undeclared fields. The server owns coordinate resolution (including relative placement to doors/windows) and persistence.
 - **Fractional rotation:** Manual saves and API responses round-trip 64-bit floating-point degrees without clamping or rounding (`fixtures/furniture-rotation.json`). Rule commands and `/layout/intents` accept integer rotation degrees only.
+
+## Photo-measured furniture (`custom-box`)
+
+- `custom-box` is a reserved `catalogId` that is not in the catalog. Furniture measured from a photo uses it with category `기타` and its own `size` `{"width", "depth", "height"}` in meters.
+- `size` is required for `custom-box` and rejected for every other item. Each side must be finite and between `0.05m` and `5m`. Room bounds, wall, door clearance and overlap checks use this size.
 
 ## Project names and copies
 

@@ -8,13 +8,17 @@ Pass catalog IDs after the output path to rebuild individual pieces.
 import argparse
 import json
 import random
+import runpy
 import sys
+from functools import partial
 from itertools import pairwise, product
 from math import cos, pi, radians, sin
 from pathlib import Path
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
+
+surfaces = runpy.run_path(str(Path(__file__).with_name("furniture_surfaces.py")))
 
 
 def rgba(color):
@@ -54,7 +58,7 @@ def bevel(obj, width, segments):
     return obj
 
 
-def box(name, xyz, size, material, radius=0.008, segments=2):
+def box(name, xyz, size, material, radius=0.008, segments=2, *, smooth=False):
     points = [
         (x * size[0] / 2, y * size[1] / 2, z * size[2] / 2)
         for x, y, z in [
@@ -82,6 +86,9 @@ def box(name, xyz, size, material, radius=0.008, segments=2):
         material,
     )
     obj.location = xyz
+    if smooth:
+        for face in obj.data.polygons:
+            face.use_smooth = True
     return bevel(obj, radius, segments) if radius else obj
 
 
@@ -247,6 +254,7 @@ def sofa(item, modular):
         base,
         0.061,
         3,
+        smooth=not modular,
     )
     arm = 0.19 if modular else 0.245
     arm_height = 0.39 if modular else 0.46
@@ -258,6 +266,7 @@ def sofa(item, modular):
             fabric,
             0.079,
             3,
+            smooth=not modular,
         )
     box(
         "Back frame",
@@ -266,6 +275,7 @@ def sofa(item, modular):
         base,
         0.045,
         3,
+        smooth=not modular,
     )
     count = 2 if modular else 3
     cushion = (w - 2 * arm - 0.025) / count
@@ -278,6 +288,7 @@ def sofa(item, modular):
             fabric,
             0.068,
             3,
+            smooth=not modular,
         )
         back = box(
             "Back cushion",
@@ -286,6 +297,7 @@ def sofa(item, modular):
             fabric,
             0.085,
             3,
+            smooth=not modular,
         )
         back.rotation_euler.x = -0.13 if modular else -0.17
     if modular:
@@ -409,38 +421,82 @@ def quilted_profile(profile, pattern):
     return [*result, profile[-1]]
 
 
-def furniture_from_parts(item):
-    filename = "fixture-parts.json" if item["category"] == "설비" else "retail-table-parts.json"
+def upright_panel(label, outline, depth, surface):
+    # The common outline is seen from the front in X/Y. Blender uses -Y for depth.
+    n = len(outline)
+    verts = [(x, -z, y) for z in (-depth / 2, depth / 2) for x, y in outline]
+    faces = [tuple(reversed(range(n))), tuple(range(n, n * 2))]
+    for i in range(n):
+        j = (i + 1) % n
+        faces.append((i, j, j + n, i + n))
+    return mesh(label, verts, faces, surface)
+
+
+def furniture_from_parts(item, filename=None):
+    if filename is None:
+        if item.get("floorCovering"):
+            filename = "rug-parts.json"
+        elif item["category"] == "설비":
+            filename = "fixture-parts.json"
+        else:
+            filename = "retail-table-parts.json"
     recipes = Path(__file__).resolve().parents[2] / "frontend/src/features/studio" / filename
     parts = json.loads(recipes.read_text())[item["id"]]
     for part in parts:
         label = part["label"]
         metal = part.get("metal", 0)
-        surface = mat(label, part.get("color", item["color"]), 0.4 if metal else 0.65, metal)
-        if "path" in part:
-            points = [(x, -z, y) for x, y, z in part["path"]]
-            for start, end in pairwise(points):
-                rod(label, start, end, part["radius"], part["radius"], surface, 16)
-            continue
-        if "bar" in part:
-            start, end = [(x, -z, y) for x, y, z in part["bar"]]
-            rod(label, start, end, part["radius"], part["radius"], surface, 12)
-            continue
+        surface = mat(label, part.get("color", item["color"]), part.get("rough", 0.4 if metal else 0.65), metal)
+        if "emissive" in part:
+            bsdf = surface.node_tree.nodes.get("Principled BSDF")
+            bsdf.inputs["Emission Color"].default_value = rgba(part["emissive"])
+            bsdf.inputs["Emission Strength"].default_value = 1
+        if "opacity" in part:
+            surface.node_tree.nodes.get("Principled BSDF").inputs["Alpha"].default_value = part["opacity"]
+            surface.surface_render_method = "BLENDED"
+        radial = part.get("radial")
+        if radial:
+            before = set(scene.objects)
         for x, y, z in product(*(part.get(axis, [0]) for axis in "xyz")):
             center = (x, -z, y)
-            if "box" in part:
+            if "path" in part or "bar" in part:
+                points = [(px + x, -pz - z, py + y)
+                          for px, py, pz in (part.get("path") or part["bar"])]
+                sides = part.get("segments", 16 if "path" in part else 12)
+                for start, end in pairwise(points):
+                    rod(label, start, end, part["radius"], part["radius"], surface, sides)
+                continue
+            if "panel" in part:
+                obj = upright_panel(label, part["panel"], part["thickness"], surface)
+                obj.rotation_euler.x = radians(part.get("tilt", 0))
+                obj.location = center
+            elif "box" in part:
                 width, height, depth = part["box"]
                 box(label, center, (width, depth, height), surface, part.get("bevel", 0))
             else:
                 profile = [(height, radius) for radius, height in part["profile"]]
+                segments = part.get("segments", 64)
                 if "stretch" in part:
-                    obj = ring(label, (0, 0, 0), profile, surface, 64, caps=False)
+                    obj = ring(label, (0, 0, 0), profile, surface, segments, caps=False)
                     sx, sy, sz = part["stretch"]
                     obj.scale = (sx, sz, sy)
                     obj.rotation_euler.x = radians(part.get("tilt", 0))
                     obj.location = center
                 else:
-                    ring(label, center, profile, surface, 64, caps=False)
+                    ring(label, center, profile, surface, segments, caps=False)
+
+        if radial:
+            bpy.context.view_layer.update()
+            originals = [obj for obj in scene.objects if obj not in before]
+            x, y, z = radial["center"]
+            origin = Vector((x, -z, y))
+            axis = Vector((0, 0, 1) if radial["axis"] == "y" else (0, -1, 0))
+            for i in range(1, radial["count"]):
+                rotation = Matrix.Rotation(2 * pi * i / radial["count"], 4, axis)
+                transform = Matrix.Translation(origin) @ rotation @ Matrix.Translation(-origin)
+                for original in originals:
+                    duplicate = original.copy()
+                    scene.collection.objects.link(duplicate)
+                    duplicate.matrix_world = transform @ original.matrix_world
 
 
 def poang_chair(item):
@@ -678,6 +734,7 @@ def finish_model(item, height):
         obj for obj in bpy.context.selected_objects if obj.type == "MESH"
     )
     bpy.ops.object.convert(target="MESH")
+    textured = not item["id"].startswith("ikea-") and surfaces["unwrap"](bpy.context.selected_objects)
     bpy.ops.object.join()
     obj = bpy.context.object
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
@@ -701,8 +758,12 @@ def finish_model(item, height):
         export_yup=True,
         export_cameras=False,
         export_lights=False,
-        export_texcoords=False,
+        export_texcoords=textured,
     )
+    if textured:
+        if not surface_images:
+            surfaces["write_maps"](output / "surfaces")
+        surfaces["publish"](output / f"{item['id']}.glb", obj, surface_images)
     return obj
 
 
@@ -1017,6 +1078,7 @@ def trestle(item):
             base,
             0.018,
         )
+        box("Trestle end tie", (side * w * 0.33, 0, 0.29), (0.085, d * 0.59, 0.082), base, 0.009)
     box("Cross rail", (0, 0, 0.29), (w * 0.68, 0.07, 0.092), base, 0.01)
 
 
@@ -1078,6 +1140,8 @@ def bench(item):
     box("Bench rail", (0, 0, 0.348), (w - 0.045, d - 0.025, 0.075), wood, 0.021)
     box("Long seat pad", (0, 0, 0.407), (w, d, 0.104), cloth, 0.046, 4)
     legs(wood, w * 0.39, d * 0.30, 0.342, 0.041, 1.06)
+    for side in (-1, 1):
+        box("Bench end tie", (side * w * 0.40, 0, 0.144), (0.057, d * 0.66, 0.054), wood, 0.007)
     box("Lower stretcher", (0, 0, 0.144), (w * 0.79, 0.055, 0.063), wood, 0.01)
 
 
@@ -1129,11 +1193,26 @@ def lounge(item):
             walnut,
             0.029,
             4,
+            smooth=True,
         )
     box("Seat rail", (0, 0, 0.314), (0.72, 0.72, 0.107), walnut, 0.039, 3)
-    box("Lounge cushion", (0, -0.077, 0.417), (0.656, 0.672, 0.169), fabric, 0.075, 4)
+    box(
+        "Lounge cushion",
+        (0, -0.077, 0.417),
+        (0.656, 0.672, 0.169),
+        fabric,
+        0.075,
+        4,
+        smooth=True,
+    )
     back = box(
-        "Deep padded back", (0, 0.253, 0.613), (0.688, 0.199, 0.444), fabric, 0.085, 4
+        "Deep padded back",
+        (0, 0.253, 0.613),
+        (0.688, 0.199, 0.444),
+        fabric,
+        0.085,
+        4,
+        smooth=True,
     )
     back.rotation_euler.x = -0.20
 
@@ -1371,6 +1450,9 @@ def washstand(item):
     )
 
 
+bedroom_furniture = partial(furniture_from_parts, filename="bedroom-parts.json")
+entryway_furniture = partial(furniture_from_parts, filename="entryway-parts.json")
+
 builders = {
     "sofa-cloud": (lambda i: sofa(i, False), 0.86),
     "sofa-moss": (lambda i: sofa(i, True), 0.78),
@@ -1404,11 +1486,30 @@ builders = {
     "ikea-90534003": (furniture_from_parts, 0.53),
     "bath-compact-toilet": (furniture_from_parts, 0.78),
     "kitchen-sink-unit": (furniture_from_parts, 1.14),
+    "rug-stripe": (furniture_from_parts, 0.0118),
+    "rug-round": (furniture_from_parts, 0.014),
+    "kitchen-fridge": (furniture_from_parts, 1.72),
+    "bath-slim-vanity": (furniture_from_parts, 0.98),
+    "bath-glass-shower": (furniture_from_parts, 2.02),
+    "kitchen-induction-base": (furniture_from_parts, 0.9),
+    "bed-single-storage": (bedroom_furniture, 0.9),
+    "table-reading-nightstand": (bedroom_furniture, 1.04),
+    "decor-standing-mirror": (bedroom_furniture, 1.66),
+    "storage-entry-shoe-cabinet": (entryway_furniture, 0.99),
+    "chair-entry-shoe-bench": (entryway_furniture, 0.46),
+    "storage-entry-coat-rack": (entryway_furniture, 1.67),
+    "air-floor-ac": (furniture_from_parts, 1.74),
+    "air-cylinder-purifier": (furniture_from_parts, 0.56),
+    "air-pedestal-fan": (furniture_from_parts, 1.12),
+    "laundry-drum-washer": (furniture_from_parts, 0.8),
+    "laundry-woven-basket": (furniture_from_parts, 0.52),
+    "laundry-drying-rack": (furniture_from_parts, 0.95),
 }
 
 
 def generate(catalog, output_dir, ids):
-    global output, scene
+    global output, scene, surface_images
+    surface_images = {}
     output = Path(output_dir).resolve()
     (output / "thumbnails").mkdir(parents=True, exist_ok=True)
     items = {item["id"]: item for item in catalog}
@@ -1417,7 +1518,7 @@ def generate(catalog, output_dir, ids):
         raise ValueError("Unknown catalog item or missing builder")
     # An MCP call may share a Blender session with an open user project.
     # Keep existing datablocks, including unused ones the user has kept for later.
-    resources = (bpy.data.meshes, bpy.data.cameras, bpy.data.lights, bpy.data.materials)
+    resources = (bpy.data.meshes, bpy.data.cameras, bpy.data.lights, bpy.data.materials, bpy.data.images)
     existing = {block.as_pointer() for library in resources for block in library}
     previous = bpy.context.window.scene
     scene = bpy.data.scenes.new("Kokoro product photography")

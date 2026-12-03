@@ -1,0 +1,4 @@
+# torch는 GPU에 맞는 빌드를 먼저 설치한다 (README 참고)
+-r requirements-test.txt
+transformers>=5
+-r requirements-moge.txt

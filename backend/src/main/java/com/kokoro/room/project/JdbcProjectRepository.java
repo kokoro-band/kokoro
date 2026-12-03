@@ -4,6 +4,7 @@ import com.kokoro.room.project.ProjectModels.ConversionStatus;
 import com.kokoro.room.project.ProjectModels.Dimensions;
 import com.kokoro.room.project.ProjectModels.FloorPlan;
 import com.kokoro.room.project.ProjectModels.FurnitureItem;
+import com.kokoro.room.project.ProjectModels.FurnitureSize;
 import com.kokoro.room.project.ProjectModels.RenovationProject;
 import com.kokoro.room.project.ProjectModels.RoomModel;
 import tools.jackson.databind.ObjectMapper;
@@ -31,7 +32,8 @@ import java.util.Optional;
 @DependsOn("flyway")
 public class JdbcProjectRepository implements ProjectRepository {
     private static final String FURNITURE_SELECT =
-            "SELECT project_id, id, catalog_id, name, category, x, z, rotation, color FROM furniture_items";
+            "SELECT project_id, id, catalog_id, name, category, x, z, rotation, color, size_width, size_depth, size_height"
+                    + " FROM furniture_items";
     private final JdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
 
@@ -202,7 +204,9 @@ public class JdbcProjectRepository implements ProjectRepository {
     private static FurnitureItem mapFurniture(ResultSet rs) throws SQLException {
         return new FurnitureItem(rs.getString("id"), rs.getString("catalog_id"), rs.getString("name"),
                 rs.getString("category"), rs.getDouble("x"), rs.getDouble("z"),
-                rs.getDouble("rotation"), rs.getString("color"));
+                rs.getDouble("rotation"), rs.getString("color"),
+                rs.getObject("size_width") == null ? null : new FurnitureSize(rs.getDouble("size_width"),
+                        rs.getDouble("size_depth"), rs.getDouble("size_height")));
     }
 
     private void insertFurniture(RenovationProject project) {
@@ -212,12 +216,16 @@ public class JdbcProjectRepository implements ProjectRepository {
         for (int index = 0; index < furniture.size(); index++) {
             FurnitureItem item = furniture.get(index);
             rows.add(new Object[] {project.id(), item.id(), item.catalogId(), item.name(), item.category(),
-                    item.x(), item.z(), item.rotation(), item.color(), index});
+                    item.x(), item.z(), item.rotation(), item.color(), index,
+                    item.size() == null ? null : item.size().width(),
+                    item.size() == null ? null : item.size().depth(),
+                    item.size() == null ? null : item.size().height()});
         }
         jdbc.batchUpdate("""
                 INSERT INTO furniture_items (
-                    project_id, id, catalog_id, name, category, x, z, rotation, color, item_order
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    project_id, id, catalog_id, name, category, x, z, rotation, color, item_order,
+                    size_width, size_depth, size_height
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, rows);
     }
 

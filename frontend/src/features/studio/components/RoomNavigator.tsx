@@ -26,7 +26,8 @@ import {
 import type { PlacementIssue } from "@/features/studio/placement-issues"
 
 import { FurnitureThumb } from "./FurnitureThumb"
-import { FurnitureLibrary, type CatalogSort } from "./FurnitureLibrary"
+import type { CatalogSort } from "../catalog-search"
+import { FurnitureLibrary } from "./FurnitureLibrary"
 import { RoomChoices } from "./RoomChoices"
 import { PlacementIssueList } from "./PlacementIssueList"
 
@@ -45,6 +46,7 @@ export function RoomNavigator({
   onCategoryChange,
   onSetFinish,
   onAddFurniture,
+  onAddFromPhoto,
   allowCatalogDrag,
   onSelectFurniture,
   issues,
@@ -60,6 +62,8 @@ export function RoomNavigator({
   onSetFinish?: (index: number | null, surface: Surface, id: string) => void
   onCategoryChange: (category: Category) => void
   onAddFurniture: (catalogId: string) => void
+  /** 사진으로 크기를 재서 가구를 추가합니다. 없으면 버튼을 숨깁니다. */
+  onAddFromPhoto?: () => void
   allowCatalogDrag: boolean
   onSelectFurniture: (id: string) => void
   issues: PlacementIssue[]
@@ -197,6 +201,7 @@ export function RoomNavigator({
                     onQueryChange={setQuery}
                     onSortChange={setSort}
                     onCategoryChange={onCategoryChange}
+                    onAddFromPhoto={onAddFromPhoto}
                     onAddFurniture={onAddFurniture}
                   />
                 </div>
